@@ -9,8 +9,6 @@
   import type { Op } from "$lib/project/plan";
   import { prefixFor } from "$lib/project/styles";
 
-  let navFocus = $state(false);
-
   // Keep the row of the reading position in view when the paper scrolls.
   $effect(() => {
     const id = doc.readingId;
@@ -18,14 +16,6 @@
     document.querySelector(`[data-row-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
   });
   let dropTarget = $state<{ id: string; pos: "before" | "after" | "into" } | null>(null);
-
-  // Copying and cutting are still in-memory only (step 4c of PLAN-DEV), so a
-  // real project refuses them rather than showing changes that were never written.
-  const locked = () => {
-    if (!doc.structureLocked) return false;
-    toast.show("Copier et couper ne sont pas encore possibles sur un vrai projet.");
-    return true;
-  };
 
   /** Inserts or deletes, then takes the cursor to the new item (or, after a
    * deletion, to the neighbour — only when the cursor was in what was deleted). */
@@ -114,43 +104,48 @@
     }
   }
 
-  function onCopy(cut: boolean) {
-    if (locked()) return;
-    const res = doc.copy(cut);
-    if (res === "unloaded") toast.show("Chapitre non chargé : impossible de le copier ou de le couper.");
+  // Copy, cut and paste are in the context menu only: after a click in the
+  // navigation the focus is in the text, where Ctrl+C / Ctrl+X / Ctrl+V are the
+  // text's own. The paste goes after the row the menu was opened on.
+  function onCopy(cut: boolean, kind: "chapter" | "scene", id: string) {
+    if (doc.setClipboard(cut, kind, id) === "unloaded") toast.show("Chapitre non chargé : impossible de le copier ou de le couper.");
     // A successful copy/cut gets no toast — it's not a "final" action (GUIDE.md, popin de retour).
   }
-  function onPaste() {
-    if (locked()) return;
-    const res = doc.paste();
-    if (res === "no-clip" || res === null) return;
-    if (res === "no-target") {
-      toast.show("Sélectionnez d’abord un emplacement dans la navigation.");
-      return;
+  async function onPaste(targetId: string) {
+    const clip = doc.clipboard;
+    if (!clip) return;
+    const targetChapter = doc.chapters.find((c) => c.id === targetId);
+    let op: Op;
+    if (clip.kind === "chapter") {
+      const target = targetChapter?.id ?? doc.chapterOf(targetId)?.id;
+      if (!target) return;
+      op = { kind: clip.cut ? "move-chapter" : "copy-chapter", id: clip.id, target, where: "after" } as Op;
+    } else if (targetChapter) {
+      op = { kind: clip.cut ? "move-scene" : "copy-scene", id: clip.id, target: targetChapter.id, where: "into" } as Op;
+    } else {
+      op = { kind: clip.cut ? "move-scene" : "copy-scene", id: clip.id, target: targetId, where: "after" } as Op;
     }
-    if (res === "unloaded-target") {
-      toast.show("Chapitre non chargé : impossible d’y coller une scène.");
-      return;
-    }
-    toast.show(
-      (res.cut ? "Déplacé : " : "Collé : ") +
-        res.movedLabel +
-        (res.synced ? " — numérotation et feuille mises à jour." : " — numérotation mise à jour.")
-    );
+    const res = await runStructure(op);
+    if (!res) return;
+    if (clip.cut) doc.clipboard = null; // pasted: it is no longer waiting
+    if (res.noop) return;
+    const id = res.createdId ?? clip.id;
+    const chapter = doc.chapters.find((c) => c.id === id);
+    const label = chapter ? doc.chapterTitle(chapter) : (doc.findScene(id)?.title ?? "");
+    toast.show((clip.cut ? "Déplacé : " : "Collé : ") + label + " — numérotation mise à jour.");
   }
 
   function chapterMenu(c: Chapter, e: MouseEvent) {
     e.preventDefault();
     doc.select(c.id);
-    navFocus = true;
     const items: MenuEntry[] = [
       { label: "Insérer un chapitre avant", action: () => structure({ kind: "insert-chapter", target: c.id, where: "before" }) },
       { label: "Insérer un chapitre après", action: () => structure({ kind: "insert-chapter", target: c.id, where: "after" }) },
       { label: "Ajouter une scène", action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) },
       { sep: true },
-      { label: "Couper", shortcut: "Ctrl+X", action: () => onCopy(true) },
-      { label: "Copier", shortcut: "Ctrl+C", action: () => onCopy(false) },
-      { label: "Coller", shortcut: "Ctrl+V", disabled: !doc.clipboard, action: onPaste },
+      { label: "Couper", action: () => onCopy(true, "chapter", c.id) },
+      { label: "Copier", action: () => onCopy(false, "chapter", c.id) },
+      { label: "Coller", disabled: !doc.clipboard, action: () => onPaste(c.id) },
       { sep: true },
       { label: "Renommer", action: () => rename(c.id) },
       { sep: true },
@@ -161,14 +156,13 @@
   function sceneMenu(sceneId: string, e: MouseEvent) {
     e.preventDefault();
     doc.select(sceneId);
-    navFocus = true;
     const items: MenuEntry[] = [
       { label: "Insérer une scène avant", action: () => structure({ kind: "insert-scene", target: sceneId, where: "before" }) },
       { label: "Insérer une scène après", action: () => structure({ kind: "insert-scene", target: sceneId, where: "after" }) },
       { sep: true },
-      { label: "Couper", shortcut: "Ctrl+X", action: () => onCopy(true) },
-      { label: "Copier", shortcut: "Ctrl+C", action: () => onCopy(false) },
-      { label: "Coller", shortcut: "Ctrl+V", disabled: !doc.clipboard, action: onPaste },
+      { label: "Couper", action: () => onCopy(true, "scene", sceneId) },
+      { label: "Copier", action: () => onCopy(false, "scene", sceneId) },
+      { label: "Coller", disabled: !doc.clipboard, action: () => onPaste(sceneId) },
       { sep: true },
       { label: "Renommer", action: () => rename(sceneId) },
       { sep: true },
@@ -264,29 +258,12 @@
   }
 </script>
 
-<svelte:window
-  onmousedown={(e) => {
-    navFocus = e.target instanceof Element && !!e.target.closest(".tree");
-  }}
-  onkeydown={(e) => {
-    if (!navFocus || !(e.ctrlKey || e.metaKey) || e.altKey) return;
-    const t = e.target;
-    if (t instanceof Element && t.closest("input, textarea, select, [contenteditable]")) return;
-    const k = e.key.toLowerCase();
-    if (k === "c") onCopy(false);
-    else if (k === "x") onCopy(true);
-    else if (k === "v") onPaste();
-    else return;
-    e.preventDefault();
-  }}
-/>
-
 <div class="side-head">
   <span class="label">Navigation</span>
 </div>
 <div class="tree" ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop}>
   {#each doc.chapters as c (c.id)}
-    <div class="group" class:cut={doc.clipboard?.kind === "chapter" && doc.clipboard.id === c.id}>
+    <div class="group" class:cut={doc.clipboard?.cut && doc.clipboard.kind === "chapter" && doc.clipboard.id === c.id}>
       <div
         class="row chapter"
         class:current={doc.currentChapterId === c.id}
@@ -339,7 +316,7 @@
               class:current={doc.currentSceneId === s.id}
               class:reading={doc.readingId === s.id}
               class:selected={doc.selectedId === s.id}
-              class:cut={doc.clipboard?.kind === "scene" && doc.clipboard.id === s.id}
+              class:cut={doc.clipboard?.cut && doc.clipboard.kind === "scene" && doc.clipboard.id === s.id}
               class:dragging={doc.dragKind === "scene" && doc.dragId === s.id}
               class:drop-before={dropTarget?.id === s.id && dropTarget.pos === "before"}
               class:drop-after={dropTarget?.id === s.id && dropTarget.pos === "after"}

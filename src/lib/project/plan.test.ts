@@ -211,3 +211,43 @@ describe("moving a scene", () => {
     expect(planStructure(chapters, { kind: "move-scene", id: "01-alpha.md/s0", target: "id-03-gamma.md", where: "into" }, ctx)).toHaveProperty("error");
   });
 });
+
+describe("copying", () => {
+  it("copies a chapter after another: same text, a title that tells it apart, the original's name without its number", () => {
+    const chapters = project();
+    const p = plan(chapters, { kind: "copy-chapter", id: "id-02-beta.md", target: "id-01-alpha.md", where: "after" });
+    expect(p.chapters.map((c) => c.filename)).toEqual(["01-alpha.md", "02-beta.md", "03-beta.md", "04-gamma.md"]);
+    const copy = p.chapters[1];
+    expect(copy.chapter.name).toBe("B (copie)");
+    expect(copy.scenes.map((s) => s.title)).toEqual(["S B 0", "S B 1"]); // the scenes inside keep their titles
+    expect(copy.scenes.map((s) => s.paragraphs)).toEqual(chapters[1].scenes.map((s) => s.paragraphs));
+    expect(copy.scenes.every((s, i) => s.id !== chapters[1].scenes[i].id)).toBe(true);
+    expect(p.createdId).toBe(copy.chapter.id);
+    expect(p.write[0].filename).toBe("02-beta.md");
+    expect(p.write[0].text.startsWith("# Chapitre 2 – B (copie)\n")).toBe(true);
+    expect(p.remove).toEqual(["02-beta.md", "03-gamma.md"]); // the disk side skips the names that are written again
+    expect(p.archive).toEqual([]);
+  });
+
+  it("copies a scene after another, or at the end of a chapter, without touching the original", () => {
+    const chapters = project();
+    const after = plan(chapters, { kind: "copy-scene", id: "01-alpha.md/s0", target: "02-beta.md/s1", where: "after" });
+    expect(after.chapters[1].scenes.map((s) => s.title)).toEqual(["S B 0", "S B 1", "S A 0 (copie)"]);
+    expect(after.chapters[0].scenes).toBe(chapters[0].scenes);
+    const into = plan(chapters, { kind: "copy-scene", id: "01-alpha.md/s0", target: "id-03-gamma.md", where: "into" });
+    expect(into.chapters[2].scenes.map((s) => s.title)).toEqual(["S C 0", "S A 0 (copie)"]);
+    expect(into.createdId).toBe(into.chapters[2].scenes[1].id);
+  });
+
+  it("copies into the same chapter", () => {
+    const p = plan(project(), { kind: "copy-scene", id: "01-alpha.md/s0", target: "01-alpha.md/s0", where: "after" });
+    expect(p.chapters[0].scenes.map((s) => s.title)).toEqual(["S A 0", "S A 0 (copie)", "S A 1"]);
+  });
+
+  it("refuses to copy an online-only chapter", () => {
+    const chapters = project();
+    chapters[2].unloaded = true;
+    chapters[2].scenes = [];
+    expect(planStructure(chapters, { kind: "copy-chapter", id: "id-03-gamma.md", target: "id-01-alpha.md", where: "after" }, ctx)).toHaveProperty("error");
+  });
+});

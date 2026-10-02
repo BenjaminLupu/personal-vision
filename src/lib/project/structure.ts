@@ -33,9 +33,17 @@ function confirmationFor(id: string): { message: string; label: string } {
   };
 }
 
-/** Runs a structure operation. Resolves to the id the cursor should go to
- * (the new item, or one next to the deleted one), or null if nothing changed. */
-export async function runStructure(op: Op): Promise<{ focusId: string | null } | null> {
+export type StructureResult = {
+  /** Where the cursor should go: the new item, or one next to the deleted one. */
+  focusId: string | null;
+  /** The chapter or scene a copy created. */
+  createdId?: string;
+  /** The operation was valid but changed nothing (an item dropped where it already is). */
+  noop?: boolean;
+};
+
+/** Runs a structure operation. Resolves to null when it was refused, failed or cancelled. */
+export async function runStructure(op: Op): Promise<StructureResult | null> {
   if (busy) return null;
   busy = true;
   try {
@@ -47,7 +55,7 @@ export async function runStructure(op: Op): Promise<{ focusId: string | null } |
     const real = doc.project !== null;
     const run = async () => {
       const plan = planStructure(doc.chapters, op, { numbering: doc.numbering, real, now: new Date() });
-      if ("noop" in plan) return null;
+      if ("noop" in plan) return { focusId: null, noop: true };
       if ("error" in plan) {
         toast.show(plan.error);
         return null;
@@ -68,7 +76,7 @@ export async function runStructure(op: Op): Promise<{ focusId: string | null } |
         await tick(); // its editor is rebuilt in the new chapter
         activeEditor.focusStart(op.id);
       }
-      return { focusId: plan.focusId };
+      return { focusId: plan.focusId, createdId: plan.createdId };
     };
     return real ? await save.exclusive(run) : await run();
   } finally {

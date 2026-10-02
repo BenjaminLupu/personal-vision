@@ -134,12 +134,6 @@ class DocumentStore {
   numbering = $state<Numbering>(DEFAULT_NUMBERING);
   project = $state<ProjectMeta | null>(null);
 
-  /** Moves, copies and cuts are not written to disk yet (phase 4b/4c), so they
-   * are refused while a real project is open rather than silently diverging. */
-  get structureLocked() {
-    return this.project !== null;
-  }
-
   /** The chapter the page is being read in, from the scroll position. */
   readingChapterId = $derived(
     this.readingId ? (this.chapters.find((c) => c.id === this.readingId)?.id ?? this.chapterOf(this.readingId)?.id ?? null) : null
@@ -372,17 +366,13 @@ class DocumentStore {
     this.selectedId = id;
   }
 
-  // ---- copy / cut / paste (see GUIDE.md, B4) ----
-  copy(cut: boolean) {
-    if (!this.selectedId) return;
-    const chapter = this.chapters.find((c) => c.id === this.selectedId);
-    if (chapter) {
-      if (chapter.unloaded) return "unloaded";
-      this.clipboard = { cut, kind: "chapter", id: chapter.id };
-      return;
-    }
-    const scene = this.findScene(this.selectedId);
-    if (scene) this.clipboard = { cut, kind: "scene", id: scene.id };
+  // ---- copy / cut (the paste is a structure operation: project/structure.ts) ----
+  /** Puts a chapter or a scene on the clipboard. A cut one stays where it is,
+   * dimmed, until it is pasted (GUIDE.md, B4). Returns "unloaded" for a chapter
+   * that cannot be read. */
+  setClipboard(cut: boolean, kind: "chapter" | "scene", id: string): "unloaded" | undefined {
+    if (kind === "chapter" && this.chapters.find((c) => c.id === id)?.unloaded) return "unloaded";
+    this.clipboard = { cut, kind, id };
   }
 
   findScene(id: string): Scene | undefined {
@@ -391,65 +381,6 @@ class DocumentStore {
       if (s) return s;
     }
     return undefined;
-  }
-
-  /** Paste the clipboard after the current selection. Returns a short outcome
-   * for the caller to turn into a toast message, or null if nothing happened. */
-  paste(): { movedLabel: string; synced: boolean; cut: boolean } | "no-clip" | "no-target" | "unloaded-target" | null {
-    if (!this.clipboard) return "no-clip";
-    if (!this.selectedId) return "no-target";
-    const { cut, kind, id } = this.clipboard;
-
-    if (kind === "chapter") {
-      const srcIdx = this.chapterIndex(id);
-      const chapter = this.chapters[srcIdx];
-      const targetChapterId = this.chapters.find((c) => c.id === this.selectedId)?.id ?? this.chapterOf(this.selectedId)?.id;
-      const targetIdx = this.chapterIndex(targetChapterId!);
-      if (cut && targetChapterId === id) {
-        this.clipboard = null;
-        return null;
-      }
-      const toInsert = cut ? chapter : cloneChapter(chapter);
-      if (cut) this.chapters.splice(srcIdx, 1);
-      const insertAfter = cut && srcIdx < targetIdx ? targetIdx - 1 : targetIdx;
-      this.chapters.splice(insertAfter + 1, 0, toInsert);
-      if (cut) this.clipboard = null;
-      const synced = toInsert.id === this.currentChapterId; // reordering only shows up in the paper if it's the chapter being written in (deliberate simplification, see chat)
-      this.select(toInsert.id);
-      return { movedLabel: this.chapterTitle(toInsert), synced, cut };
-    }
-
-    // kind === "scene"
-    const scene = this.findScene(id)!;
-    const srcChapter = this.chapterOf(id)!;
-    const targetChapter = this.chapters.find((c) => c.id === this.selectedId);
-    const targetScene = targetChapter ? null : this.findScene(this.selectedId!);
-    const destChapter = targetChapter ?? (targetScene ? this.chapterOf(targetScene.id)! : undefined);
-    if (!destChapter) return "no-target";
-    if (destChapter.unloaded) return "unloaded-target";
-
-    const wasCurrent = scene.id === this.currentSceneId;
-    const toInsert = cut ? scene : cloneScene(scene);
-    if (cut) srcChapter.scenes = srcChapter.scenes.filter((s) => s.id !== scene.id);
-    if (targetScene) {
-      const idx = destChapter.scenes.findIndex((s) => s.id === targetScene.id);
-      destChapter.scenes.splice(idx + 1, 0, toInsert);
-    } else {
-      destChapter.scenes.push(toInsert);
-    }
-    if (cut) this.clipboard = null;
-    this.select(toInsert.id);
-
-    let synced = false;
-    if (wasCurrent) {
-      this.currentChapterId = destChapter.id;
-      this.currentSceneId = toInsert.id;
-      destChapter.mounted = true;
-      synced = true;
-    } else if (destChapter.mounted || srcChapter.mounted) {
-      synced = true; // appears/disappears from an already-mounted chapter, automatic
-    }
-    return { movedLabel: scene.title, synced, cut };
   }
 
   // ---- drag and drop ----
@@ -474,17 +405,15 @@ class DocumentStore {
         if ((chapter.version ?? 0) === written.version) chapter.dirty = false;
       }
     }
+    // a chapter created here joins the paper when a neighbour is in it (the paper
+    // shows a run of chapters; a hole would never fill)
+    entries.forEach((e, i) => {
+      if (!this.chapters.includes(e.chapter)) e.chapter.mounted = !!(entries[i - 1]?.chapter.mounted || entries[i + 1]?.chapter.mounted);
+    });
     this.chapters = entries.map((e) => e.chapter);
     if (this.selectedId && removedIds.includes(this.selectedId)) this.selectedId = null;
     if (this.clipboard && removedIds.includes(this.clipboard.id)) this.clipboard = null;
   }
-}
-
-function cloneChapter(c: Chapter): Chapter {
-  return { ...c, id: newId("c"), occurrences: undefined, scenes: c.scenes.map(cloneScene) };
-}
-function cloneScene(s: Scene): Scene {
-  return { ...s, id: newId("s"), occurrences: undefined };
 }
 
 export const doc = new DocumentStore();

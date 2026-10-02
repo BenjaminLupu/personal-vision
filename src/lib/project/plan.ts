@@ -13,12 +13,16 @@ export type Op =
   | { kind: "insert-scene"; target: string; where: "before" | "after" | "end" } // "end": target is a chapter
   | { kind: "delete"; id: string }
   | { kind: "move-chapter"; id: string; target: string; where: "before" | "after" }
+  | { kind: "copy-chapter"; id: string; target: string; where: "after" }
+  | { kind: "copy-scene"; id: string; target: string; where: "after" | "into" }
   | { kind: "move-scene"; id: string; target: string; where: "before" | "after" | "into" }; // "into": target is a chapter, the scene goes last
 
 export type PlannedChapter = {
   chapter: Chapter;
   scenes: Scene[];
   filename?: string; // undefined without a project (demo data)
+  isNew?: boolean; // created by this operation: it has no file yet
+  from?: string; // for a copy: the file whose name (without its number) the copy keeps
   /** Present when the chapter file is written: its text, and the version it was made from. */
   written?: { text: string; version: number };
 };
@@ -31,9 +35,14 @@ export type Plan = {
   removedIds: string[];
   /** Where the cursor goes afterwards: the new item, or what is next to the deleted one. */
   focusId: string | null;
+  /** What a copy created (a chapter or a scene), for the message. */
+  createdId?: string;
 };
 
 export type PlanContext = { numbering: Numbering; real: boolean; now: Date };
+
+/** A copy of a chapter or a scene is told from the original by its title. */
+export const COPY_SUFFIX = " (copie)";
 
 const FILE = /^(\d+)([-_ ]*)(.*?)(\.md)$/i;
 export const NEW_CHAPTER_SLUG = "sans-titre";
@@ -93,6 +102,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
   const removedIds: string[] = [];
   const remove: string[] = [];
   let focusId: string | null = null;
+  let createdId: string | undefined;
   const when = stamp(ctx.now);
 
   if (op.kind === "insert-chapter") {
@@ -105,7 +115,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       if (i < 0) return { error: "Chapitre introuvable." };
       at = op.where === "after" ? i + 1 : i;
     }
-    drafts.splice(at, 0, { chapter, scenes: chapter.scenes });
+    drafts.splice(at, 0, { chapter, scenes: chapter.scenes, isNew: true });
     focusId = scene.id;
   } else if (op.kind === "insert-scene") {
     const byChapter = op.where === "end";
@@ -118,6 +128,26 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     scenes.splice(at, 0, scene);
     draft.scenes = scenes;
     focusId = scene.id;
+  } else if (op.kind === "copy-chapter") {
+    const src = drafts.find((d) => d.chapter.id === op.id);
+    const at = drafts.findIndex((d) => d.chapter.id === op.target);
+    if (!src || at < 0) return { error: "Chapitre introuvable." };
+    if (src.chapter.unloaded || src.chapter.note) return { error: unavailable(src.chapter) };
+    const scenes = src.scenes.map((s): Scene => ({ id: newId("s"), title: s.title, collapsed: false, paragraphs: [...s.paragraphs] }));
+    const chapter: Chapter = { id: newId("c"), name: `${src.chapter.name}${COPY_SUFFIX}`, unloaded: false, mounted: false, scenes, version: 0 };
+    drafts.splice(at + 1, 0, { chapter, scenes, isNew: true, from: src.chapter.filename });
+    createdId = chapter.id;
+  } else if (op.kind === "copy-scene") {
+    const src = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
+    const dest = drafts.find((d) => (op.where === "into" ? d.chapter.id === op.target : d.scenes.some((s) => s.id === op.target)));
+    if (!src || !dest) return { error: "Emplacement introuvable." };
+    for (const { chapter } of [src, dest]) if (chapter.unloaded || chapter.note) return { error: unavailable(chapter) };
+    const original = src.scenes.find((s) => s.id === op.id)!;
+    const copy: Scene = { id: newId("s"), title: `${original.title}${COPY_SUFFIX}`, collapsed: false, paragraphs: [...original.paragraphs] };
+    const list = dest.scenes.slice();
+    list.splice(op.where === "into" ? list.length : list.findIndex((s) => s.id === op.target) + 1, 0, copy);
+    dest.scenes = list;
+    createdId = copy.id;
   } else if (op.kind === "move-chapter") {
     const from = drafts.findIndex((d) => d.chapter.id === op.id);
     if (from < 0 || !drafts.some((d) => d.chapter.id === op.target)) return { error: "Chapitre introuvable." };
@@ -182,8 +212,8 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     for (const [i, d] of drafts.entries()) {
       const old = d.chapter;
       const rank = i + 1;
-      d.filename = filenameFor(rank, width, old.filename);
-      const isNew = !old.filename;
+      d.filename = filenameFor(rank, width, d.from ?? old.filename);
+      const isNew = d.isNew === true;
       const renamed = !isNew && d.filename !== old.filename;
       // the numbers written inside the file follow the chapter's and its scenes' places
       const shifted = !isNew && (chapters.indexOf(old) + 1 !== rank || firstScene(chapters, old.id) !== first);
@@ -201,5 +231,5 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     }
   }
 
-  return { chapters: drafts, write, remove, archive, removedIds, focusId };
+  return { chapters: drafts, write, remove, archive, removedIds, focusId, createdId };
 }
