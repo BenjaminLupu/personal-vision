@@ -12,13 +12,22 @@
   let dualSize: "" | "wide" | "narrow" = $state("");
   let dualRest: "" | "wide" | "narrow" = "";
 
-  // The size of the button reflects what the toggle is about to do: wide while
-  // it will close the open panel(s), narrow while it will reopen them. A click
-  // and the Tab key both go through here, so they leave the button the same.
   function toggleBothPanels() {
-    dualSize = dualRest = panels.anyOpen ? "wide" : "narrow";
     panels.toggleBoth();
   }
+
+  // The button keeps the size that matches the last time the panels went from
+  // "some open" to "all closed" (wide: the next press reopens) or back (narrow),
+  // whatever caused it — the button, the Tab key, the main menu, a panel's own
+  // chevron, closing the last tab. Toggling one panel while the other stays
+  // open changes nothing, like the chevrons.
+  let wasOpen = panels.anyOpen;
+  $effect(() => {
+    const open = panels.anyOpen;
+    if (open === wasOpen) return;
+    wasOpen = open;
+    dualSize = dualRest = open ? "narrow" : "wide";
+  });
 
   // Dual toggle width: wide while hovering if a panel is open (the click will
   // close), narrow while hovering if both are closed (the click will open). A
