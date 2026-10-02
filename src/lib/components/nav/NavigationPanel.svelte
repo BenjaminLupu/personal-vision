@@ -27,11 +27,11 @@
   };
 
   // A click takes the paper to that chapter or scene (GUIDE.md, B1).
-  // While a navigation moves the page, nothing else may move it: loading the
-  // previous chapter would pull the scroll back. The flag is raised before the
-  // chapters change (that change is what would trigger the loading) and lowered
-  // when the scroll ends, as soon as the reader takes over with the wheel or the
-  // touch screen, or after 4 s.
+  // A click jumps straight to the destination (no scrolling animation: with a
+  // hundred scenes it would cross pages that have nothing to do with it). The
+  // flag is raised before the chapters change — that change is what would
+  // trigger the loading of the previous chapter, whose scroll correction would
+  // pull the page back — and lowered once the jump has settled.
   /** A click puts the text cursor at the start of the scene — or, for a chapter, of
    * its first scene — unfolding the scene if it was folded, since a folded scene
    * has no editor to hold a cursor. An empty chapter has no scene: no cursor. */
@@ -55,32 +55,14 @@
     try {
       const target = doc.goTo(id);
       if (!target) return;
-      // the reading mark goes straight to the destination instead of sweeping
-      // through every row the page passes on its way; for a chapter that is its
-      // first scene, where the page will be reading once it has landed
+      // the reading mark is set to the destination at once; for a chapter that is
+      // its first scene, where the page will be reading once it has landed
       const chapter = doc.chapters.find((c) => c.id === id);
       doc.readingId = chapter ? (chapter.scenes[0]?.id ?? chapter.id) : id;
       await tick();
       await placeCursor(id);
-      const editor = document.querySelector<HTMLElement>(".editor");
-      const el = document.getElementById(target);
-      if (!editor || !el) return;
-      if (Math.abs(el.getBoundingClientRect().top - editor.getBoundingClientRect().top) <= 2) return; // already there
-      const settled = new Promise<void>((resolve) => {
-        const done = () => {
-          editor.removeEventListener("scrollend", done);
-          editor.removeEventListener("wheel", done);
-          editor.removeEventListener("touchstart", done);
-          clearTimeout(timer);
-          resolve();
-        };
-        const timer = setTimeout(done, 4000);
-        editor.addEventListener("scrollend", done);
-        editor.addEventListener("wheel", done, { passive: true });
-        editor.addEventListener("touchstart", done, { passive: true });
-      });
-      el.scrollIntoView({ block: "start" });
-      await settled;
+      document.getElementById(target)?.scrollIntoView({ block: "start", behavior: "instant" });
+      await new Promise((resolve) => setTimeout(resolve, 100));
     } finally {
       if (mine === navSeq) doc.navigating = false;
     }

@@ -84,8 +84,6 @@
       const first = doc.chapters.find((c) => c.mounted);
       const anchor = first ? document.getElementById("ch-" + first.id) : null;
       const before = anchor?.getBoundingClientRect().top ?? 0;
-      const smooth = editorEl.style.scrollBehavior;
-      editorEl.style.scrollBehavior = "auto"; // the correction must not animate
       doc.mountPrevious();
       await tick();
       const restore = () => {
@@ -95,7 +93,6 @@
       restore();
       await new Promise((r) => requestAnimationFrame(r)); // the editors have laid out by now
       restore();
-      editorEl.style.scrollBehavior = smooth;
     } finally {
       loadingUp = false;
     }
@@ -173,7 +170,6 @@
     overflow: auto;
     padding: 32px 20px 40px;
     background: var(--canvas);
-    scroll-behavior: smooth;
   }
   .paper {
     width: min(740px, 100%);
