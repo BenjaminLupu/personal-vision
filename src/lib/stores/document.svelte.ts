@@ -1,0 +1,301 @@
+// Phase 1 mock document: chapters/scenes held as a single reactive source of
+// truth, read directly by both the navigation tree and the paper. Numbers are
+// never stored — they are always derived from array position (chapter index,
+// and a running count of scenes across the whole document, per GUIDE.md's
+// "compteur de scène indépendant" rule) — so there is nothing to "renumber"
+// after a move, unlike the DOM-based mockup this ports from (main-screen-v46).
+// Content is not yet backed by real files (see PLAN-DEV.md, phase 2).
+
+export type Scene = {
+  id: string;
+  title: string;
+  occurrences?: number;
+  collapsed: boolean;
+  paragraphs: string[];
+};
+
+export type Chapter = {
+  id: string;
+  name: string; // title without the "Chapitre N – " prefix, which is derived
+  unloaded: boolean; // OneDrive "fichier en ligne uniquement" (see GUIDE.md, D1)
+  mounted: boolean; // currently loaded into the paper (see GUIDE.md, B2)
+  occurrences?: number;
+  scenes: Scene[];
+};
+
+let nextId = 100;
+const freshId = (prefix: string) => `${prefix}${++nextId}`;
+
+function initialChapters(): Chapter[] {
+  return [
+    {
+      id: "c1",
+      name: "L’arrivée",
+      unloaded: false,
+      mounted: true,
+      scenes: [
+        {
+          id: "s1",
+          title: "Le port au matin",
+          collapsed: false,
+          paragraphs: ["Le quai sentait le goudron et le poisson. Aldric posa son sac et chercha des yeux le bateau qui devait le mener de l’autre côté."]
+        },
+        {
+          id: "s2",
+          title: "La lettre scellée",
+          collapsed: false,
+          paragraphs: [
+            "Il retourna longtemps l’enveloppe entre ses doigts avant de se décider à l’ouvrir, comme si le sceau de cire pouvait encore changer d’avis."
+          ]
+        }
+      ]
+    },
+    {
+      id: "c2",
+      name: "La traversée",
+      unloaded: false,
+      mounted: true,
+      occurrences: 5,
+      scenes: [
+        { id: "s3", title: "Départ à l’aube", occurrences: 2, collapsed: true, paragraphs: ["…"] },
+        {
+          id: "s4",
+          title: "La tempête",
+          occurrences: 3,
+          collapsed: false,
+          paragraphs: [
+            "Le vent tourna avant midi. Aldric sentit la mer changer sous la coque, comme une bête qui se réveille, et il serra la barre à s’en blanchir les doigts.",
+            "« Reste près du mât », cria le pilote. Les vagues montaient déjà plus haut que le pont, et la mer avalait l’horizon par pans entiers. Personne à bord n’avait jamais vu un ciel pareil, noir comme de l’encre renversée.",
+            "Elle ne se calma qu’à la nuit tombée. Aldric compta les survivants dans la pénombre, puis il regarda longtemps la mer redevenue muette."
+          ]
+        },
+        {
+          id: "s5",
+          title: "Le naufragé",
+          collapsed: false,
+          paragraphs: ["À l’aube, on repêcha un homme accroché à un morceau de mât. Il ne dit pas son nom."]
+        }
+      ]
+    },
+    { id: "c3", name: "Les hauts plateaux", unloaded: true, mounted: false, scenes: [] },
+    { id: "c4", name: "Le col", unloaded: false, mounted: false, scenes: [] }
+  ];
+}
+
+export type ClipboardEntry = { cut: boolean; kind: "chapter" | "scene"; id: string };
+
+class DocumentStore {
+  chapters = $state<Chapter[]>(initialChapters());
+  currentChapterId = $state("c2");
+  currentSceneId = $state("s4");
+
+  selectedId = $state<string | null>(null);
+  clipboard = $state<ClipboardEntry | null>(null);
+
+  dragKind = $state<"chapter" | "scene" | null>(null);
+  dragId = $state<string | null>(null);
+
+  // ---- derived lookups ----
+  chapterOf(sceneId: string): Chapter | undefined {
+    return this.chapters.find((c) => c.scenes.some((s) => s.id === sceneId));
+  }
+  chapterIndex(chapterId: string): number {
+    return this.chapters.findIndex((c) => c.id === chapterId);
+  }
+  chapterNumber(chapterId: string): number {
+    return this.chapterIndex(chapterId) + 1;
+  }
+  sceneNumber(sceneId: string): number {
+    let n = 0;
+    for (const c of this.chapters) {
+      for (const s of c.scenes) {
+        n++;
+        if (s.id === sceneId) return n;
+      }
+    }
+    return 0;
+  }
+  chapterTitle(c: Chapter): string {
+    return `Chapitre ${this.chapterNumber(c.id)} – ${c.name}`;
+  }
+  isUnloaded(chapterId: string): boolean {
+    return this.chapters.find((c) => c.id === chapterId)?.unloaded ?? false;
+  }
+
+  // ---- selection ----
+  select(id: string) {
+    this.selectedId = id;
+  }
+
+  // ---- copy / cut / paste (see GUIDE.md, B4) ----
+  copy(cut: boolean) {
+    if (!this.selectedId) return;
+    const chapter = this.chapters.find((c) => c.id === this.selectedId);
+    if (chapter) {
+      if (chapter.unloaded) return "unloaded";
+      this.clipboard = { cut, kind: "chapter", id: chapter.id };
+      return;
+    }
+    const scene = this.findScene(this.selectedId);
+    if (scene) this.clipboard = { cut, kind: "scene", id: scene.id };
+  }
+
+  findScene(id: string): Scene | undefined {
+    for (const c of this.chapters) {
+      const s = c.scenes.find((s) => s.id === id);
+      if (s) return s;
+    }
+    return undefined;
+  }
+
+  /** Paste the clipboard after the current selection. Returns a short outcome
+   * for the caller to turn into a toast message, or null if nothing happened. */
+  paste(): { movedLabel: string; synced: boolean; cut: boolean } | "no-clip" | "no-target" | "unloaded-target" | null {
+    if (!this.clipboard) return "no-clip";
+    if (!this.selectedId) return "no-target";
+    const { cut, kind, id } = this.clipboard;
+
+    if (kind === "chapter") {
+      const srcIdx = this.chapterIndex(id);
+      const chapter = this.chapters[srcIdx];
+      const targetChapterId = this.chapters.find((c) => c.id === this.selectedId)?.id ?? this.chapterOf(this.selectedId)?.id;
+      const targetIdx = this.chapterIndex(targetChapterId!);
+      if (cut && targetChapterId === id) {
+        this.clipboard = null;
+        return null;
+      }
+      const toInsert = cut ? chapter : cloneChapter(chapter);
+      if (cut) this.chapters.splice(srcIdx, 1);
+      const insertAfter = cut && srcIdx < targetIdx ? targetIdx - 1 : targetIdx;
+      this.chapters.splice(insertAfter + 1, 0, toInsert);
+      if (cut) this.clipboard = null;
+      const synced = toInsert.id === this.currentChapterId; // reordering only shows up in the paper if it's the chapter being written in (deliberate simplification, see chat)
+      this.select(toInsert.id);
+      return { movedLabel: this.chapterTitle(toInsert), synced, cut };
+    }
+
+    // kind === "scene"
+    const scene = this.findScene(id)!;
+    const srcChapter = this.chapterOf(id)!;
+    const targetChapter = this.chapters.find((c) => c.id === this.selectedId);
+    const targetScene = targetChapter ? null : this.findScene(this.selectedId!);
+    const destChapter = targetChapter ?? (targetScene ? this.chapterOf(targetScene.id)! : undefined);
+    if (!destChapter) return "no-target";
+    if (destChapter.unloaded) return "unloaded-target";
+
+    const wasCurrent = scene.id === this.currentSceneId;
+    const toInsert = cut ? scene : cloneScene(scene);
+    if (cut) srcChapter.scenes = srcChapter.scenes.filter((s) => s.id !== scene.id);
+    if (targetScene) {
+      const idx = destChapter.scenes.findIndex((s) => s.id === targetScene.id);
+      destChapter.scenes.splice(idx + 1, 0, toInsert);
+    } else {
+      destChapter.scenes.push(toInsert);
+    }
+    if (cut) this.clipboard = null;
+    this.select(toInsert.id);
+
+    let synced = false;
+    if (wasCurrent) {
+      this.currentChapterId = destChapter.id;
+      this.currentSceneId = toInsert.id;
+      destChapter.mounted = true;
+      synced = true;
+    } else if (destChapter.mounted || srcChapter.mounted) {
+      synced = true; // appears/disappears from an already-mounted chapter, automatic
+    }
+    return { movedLabel: scene.title, synced, cut };
+  }
+
+  // ---- drag and drop ----
+  startDrag(kind: "chapter" | "scene", id: string) {
+    this.dragKind = kind;
+    this.dragId = id;
+  }
+  endDrag() {
+    this.dragKind = null;
+    this.dragId = null;
+  }
+
+  /** Drop the dragged chapter/scene relative to a target row. `pos` is
+   * "before"/"after" a scene or chapter, or "into" to append into a chapter. */
+  drop(targetId: string, pos: "before" | "after" | "into"): { movedLabel: string; synced: boolean } | null {
+    if (!this.dragKind || !this.dragId) return null;
+    const kind = this.dragKind;
+    const id = this.dragId;
+
+    if (kind === "chapter") {
+      const srcIdx = this.chapterIndex(id);
+      const chapter = this.chapters[srcIdx];
+      const targetIdx = this.chapterIndex(targetId);
+      if (targetIdx === srcIdx) return null;
+      this.chapters.splice(srcIdx, 1);
+      let insertAt = this.chapterIndex(targetId);
+      insertAt = pos === "before" ? insertAt : insertAt + 1;
+      this.chapters.splice(insertAt, 0, chapter);
+      const synced = chapter.id === this.currentChapterId;
+      return { movedLabel: this.chapterTitle(chapter), synced };
+    }
+
+    const scene = this.findScene(id)!;
+    const srcChapter = this.chapterOf(id)!;
+    const wasCurrent = scene.id === this.currentSceneId;
+
+    let destChapter: Chapter;
+    let insertAt: number;
+    if (pos === "into") {
+      destChapter = this.chapters.find((c) => c.id === targetId)!;
+      if (destChapter.unloaded) return null;
+      insertAt = destChapter.scenes.length;
+    } else {
+      const target = this.findScene(targetId)!;
+      destChapter = this.chapterOf(targetId)!;
+      const idx = destChapter.scenes.findIndex((s) => s.id === target.id);
+      insertAt = pos === "before" ? idx : idx + 1;
+    }
+
+    srcChapter.scenes = srcChapter.scenes.filter((s) => s.id !== scene.id);
+    if (destChapter.id === srcChapter.id && insertAt > srcChapter.scenes.length) insertAt = srcChapter.scenes.length;
+    destChapter.scenes.splice(insertAt, 0, scene);
+
+    let synced = false;
+    if (wasCurrent) {
+      this.currentChapterId = destChapter.id;
+      destChapter.mounted = true;
+      synced = true;
+    } else if (destChapter.mounted || srcChapter.mounted) {
+      synced = true;
+    }
+    return { movedLabel: scene.title, synced };
+  }
+
+  // ---- structure (menu: insert chapter/scene; see B4) ----
+  /** Create a brand-new scene/chapter, default title "…" (GUIDE.md, decision 84). */
+  insertScene(targetId: string, where: "before" | "after" | "end", title = "…") {
+    const scene: Scene = { id: freshId("s"), title, collapsed: false, paragraphs: [] };
+    const chapter = this.chapters.find((c) => c.id === targetId);
+    if (chapter) {
+      chapter.scenes.push(scene); // "Ajouter une scène" on a chapter row: added at the end
+    } else {
+      const owner = this.chapterOf(targetId)!;
+      const idx = owner.scenes.findIndex((s) => s.id === targetId);
+      owner.scenes.splice(where === "before" ? idx : idx + 1, 0, scene);
+    }
+    return scene;
+  }
+  insertChapter(targetId: string, where: "before" | "after", name = "…") {
+    const chapter: Chapter = { id: freshId("c"), name, unloaded: false, mounted: true, scenes: [] };
+    const idx = this.chapterIndex(targetId);
+    this.chapters.splice(where === "before" ? idx : idx + 1, 0, chapter);
+    return chapter;
+  }
+}
+
+function cloneChapter(c: Chapter): Chapter {
+  return { ...c, id: freshId("c"), occurrences: undefined, scenes: c.scenes.map(cloneScene) };
+}
+function cloneScene(s: Scene): Scene {
+  return { ...s, id: freshId("s"), occurrences: undefined };
+}
+
+export const doc = new DocumentStore();

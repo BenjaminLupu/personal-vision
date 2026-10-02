@@ -1,0 +1,155 @@
+<script lang="ts">
+  import Icon from "$lib/components/Icon.svelte";
+  import EyeLogo from "$lib/components/EyeLogo.svelte";
+  import { theme } from "$lib/stores/theme.svelte";
+  import { mainMenu } from "$lib/stores/mainMenu.svelte";
+  import { contextMenu } from "$lib/stores/contextMenu.svelte";
+
+  // Voluntary save (menu item and Ctrl+S): updates the status shown here.
+  let saveTime = $state("27/09/2026 14:32");
+  let flashDot = $state(false);
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+  export function save() {
+    const d = new Date();
+    saveTime = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    flashDot = true;
+    setTimeout(() => (flashDot = false), 300);
+  }
+
+  function openMenu(e: MouseEvent) {
+    e.stopPropagation();
+    const wasOpen = mainMenu.open;
+    mainMenu.close();
+    if (wasOpen) return; // clicking the eye again while the menu is open just closes it
+    contextMenu.close();
+    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    mainMenu.openAt(b.left, b.bottom + 4);
+  }
+</script>
+
+<svelte:window
+  onkeydown={(e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      save();
+    }
+  }}
+/>
+
+<header class="titlebar">
+  <button
+    class="logo-btn"
+    class:menu-open={mainMenu.open}
+    title="Menu"
+    aria-haspopup="true"
+    onclick={openMenu}
+    onmouseenter={() => mainMenu.cancelClose()}
+    onmouseleave={() => mainMenu.scheduleClose()}
+  >
+    <EyeLogo class="mark" size={20} />
+    <Icon name="down" class="chev" size={13} strokeWidth={2.2} />
+  </button>
+  <div class="title-group">
+    <span class="filename">02-la-traversee.md</span>
+    <span class="save-info">
+      <span class="dot" class:flash={flashDot}></span><span>{saveTime}</span>
+    </span>
+  </div>
+  <div class="right">
+    <button class="icon-btn" title="Basculer le thème clair/sombre" onclick={() => theme.toggle()}>
+      <Icon name={theme.dark ? "sun" : "moon"} size={16} />
+    </button>
+    <button class="win-btn" title="Réduire"><Icon name="min" size={16} /></button>
+    <button class="win-btn" title="Agrandir"><Icon name="max" size={16} /></button>
+    <button class="win-btn close" title="Fermer"><Icon name="x" size={16} /></button>
+  </div>
+</header>
+
+<style>
+  .titlebar {
+    display: flex;
+    align-items: center;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding-left: 4px;
+  }
+  .title-group {
+    flex: 1;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 10px;
+    user-select: none;
+    overflow: hidden;
+  }
+  .filename {
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .save-info {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .right {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .logo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    padding: 0 4px 0 8px;
+    height: 32px;
+    border-radius: var(--radius);
+    color: var(--text);
+  }
+  .logo-btn:hover {
+    background: var(--hover);
+    color: var(--accent);
+  }
+  .logo-btn :global(.chev) {
+    color: var(--muted);
+    transition: transform 0.15s;
+  }
+  .logo-btn:hover :global(.chev) {
+    color: var(--accent);
+  }
+  .logo-btn.menu-open :global(.chev) {
+    transform: rotate(180deg);
+  }
+  .win-btn {
+    width: 46px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+  }
+  .win-btn:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .win-btn.close:hover {
+    background: #c42b1c;
+    color: #fff;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ok);
+    display: inline-block;
+    margin-right: 6px;
+    transition: transform 0.2s;
+  }
+  .dot.flash {
+    transform: scale(1.8);
+  }
+</style>

@@ -14,4 +14,230 @@ body {
   background: var(--canvas);
   color: var(--text);
   font: 13px/1.4 var(--ui-font);
+  overflow: hidden;
+}
+
+svg.i {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------- Shared primitives (used across many components — see the
+   component-scoped <style> blocks for anything specific to one of them) ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.btn.primary:hover {
+  filter: brightness(1.08);
+  color: var(--on-accent);
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.icon-btn:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+.round-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+.round-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.round-btn.sm {
+  width: 28px;
+  height: 28px;
+}
+.round-btn.accept {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.round-btn.accept:hover {
+  background: var(--ok);
+  color: #fff;
+}
+.round-btn.reject:hover {
+  background: #c42b1c;
+  border-color: #c42b1c;
+  color: #fff;
+}
+
+/* Menus (main, context, flyout submenus) */
+.menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 240px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  padding: 4px;
+}
+.menu .item {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 4px;
+}
+.menu .item:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+.menu .item .kbd {
+  color: var(--muted);
+}
+.menu .item.disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.menu .item.danger:hover {
+  background: color-mix(in srgb, #c42b1c 14%, transparent);
+  color: #c42b1c;
+}
+.menu hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 4px 2px;
+}
+.menu .group-label {
+  padding: 4px 10px 2px;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.menu-footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 6px 4px 4px;
+  user-select: none;
+}
+
+/* Toast (feedback popin) */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 48px;
+  z-index: 60;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--paper);
+  font-size: 13px;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Right-panel tabs: sections, fields, and the warning callout shared by
+   several tabs (Mise en forme, Chercher/remplacer, Assistant IA). */
+.panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.panel-section + .panel-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.panel-section-label {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field label {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+input[type="text"],
+select,
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+  width: 100%;
+}
+.center-actions {
+  display: flex;
+  justify-content: center;
+}
+.warn[hidden] {
+  display: none;
+}
+.warn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
 }

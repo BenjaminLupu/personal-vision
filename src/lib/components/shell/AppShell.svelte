@@ -1,0 +1,303 @@
+<script lang="ts">
+  import Icon from "$lib/components/Icon.svelte";
+  import { panels } from "$lib/stores/panels.svelte";
+  import TitleBar from "./TitleBar.svelte";
+  import StatusBar from "./StatusBar.svelte";
+  import NavigationPanel from "$lib/components/nav/NavigationPanel.svelte";
+  import Paper from "$lib/components/editor/Paper.svelte";
+  import RightPanel from "$lib/components/right-panel/RightPanel.svelte";
+
+  let mainEl: HTMLDivElement | undefined = $state();
+
+  function toggleBothPanels() {
+    panels.toggleBoth();
+  }
+
+  // Dual toggle width: wide while hovering if a panel is open (the click will
+  // close), narrow while hovering if both are closed (the click will open). A
+  // click keeps the width it was showing; mouse-out without a click goes back
+  // to the last clicked width (normal before any click).
+  let dualSize: "" | "wide" | "narrow" = $state("");
+  let dualRest: "" | "wide" | "narrow" = "";
+  function dualEnter() {
+    dualSize = panels.anyOpen ? "wide" : "narrow";
+  }
+  function dualLeave() {
+    dualSize = dualRest;
+  }
+  function dualClick() {
+    dualRest = dualSize;
+    toggleBothPanels();
+  }
+
+  type Side = "left" | "right";
+  let dragSide: Side | null = $state(null);
+  function startResize(side: Side, e: PointerEvent) {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragSide = side;
+  }
+  function moveResize(e: PointerEvent) {
+    if (!dragSide || !mainEl) return;
+    const box = mainEl.getBoundingClientRect();
+    const px = dragSide === "left" ? e.clientX - box.left : box.right - e.clientX;
+    panels.setWidth(dragSide, px);
+  }
+  function stopResize() {
+    dragSide = null;
+  }
+
+  function isTextContext(t: EventTarget | null) {
+    return t instanceof Element && !!t.closest("input, textarea, select, [contenteditable], .editor");
+  }
+</script>
+
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key !== "Tab") return;
+    if (isTextContext(e.target)) return;
+    e.preventDefault();
+    toggleBothPanels();
+  }}
+  onpointermove={moveResize}
+  onpointerup={stopResize}
+  onpointercancel={stopResize}
+/>
+
+<div class="app">
+  <TitleBar />
+
+  <div class="main" bind:this={mainEl}>
+    {#if !panels.leftOpen}
+      <button class="edge left" title="Afficher le panneau de navigation" onclick={() => panels.set("left", true)}>
+        <Icon name="right" size={11} />
+      </button>
+    {/if}
+    {#if !panels.rightOpen}
+      <button class="edge right" title="Afficher le panneau de droite" onclick={() => panels.set("right", true)}>
+        <Icon name="left" size={11} />
+      </button>
+    {/if}
+    <button
+      class="dual-toggle"
+      class:wide={dualSize === "wide"}
+      class:narrow={dualSize === "narrow"}
+      title={panels.anyOpen ? "Masquer les panneaux latéraux" : "Afficher les panneaux latéraux"}
+      onmouseenter={dualEnter}
+      onmouseleave={dualLeave}
+      onclick={dualClick}
+    >
+      <Icon name={panels.anyOpen ? "left" : "right"} size={12} />
+      <span class="bars" aria-hidden="true"><i></i><i></i></span>
+      <Icon name={panels.anyOpen ? "right" : "left"} size={12} />
+    </button>
+
+    {#if panels.leftOpen}
+      <aside class="side left" style="width:{panels.leftWidth}px">
+        <button class="panel-toggle left" title="Masquer le panneau de navigation" onclick={() => panels.set("left", false)}>
+          <Icon name="left" size={11} />
+        </button>
+        <NavigationPanel />
+      </aside>
+      <div
+        class="resizer"
+        class:drag={dragSide === "left"}
+        title="Redimensionner (double-clic : taille par défaut)"
+        onpointerdown={(e) => startResize("left", e)}
+        ondblclick={() => panels.resetWidth("left")}
+      ></div>
+    {/if}
+
+    <Paper />
+
+    {#if panels.rightOpen}
+      <div
+        class="resizer"
+        class:drag={dragSide === "right"}
+        title="Redimensionner (double-clic : taille par défaut)"
+        onpointerdown={(e) => startResize("right", e)}
+        ondblclick={() => panels.resetWidth("right")}
+      ></div>
+      <aside class="side right" style="width:{panels.rightWidth}px">
+        <button class="panel-toggle right" title="Masquer le panneau de droite" onclick={() => panels.set("right", false)}>
+          <Icon name="right" size={11} />
+        </button>
+        <RightPanel />
+      </aside>
+    {/if}
+  </div>
+
+  <StatusBar />
+</div>
+
+<style>
+  .app {
+    display: grid;
+    grid-template-rows: 38px 1fr 26px;
+    height: 100vh;
+  }
+  .main {
+    display: flex;
+    min-height: 0;
+    position: relative;
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    min-height: 0;
+    min-width: 0;
+    position: relative;
+    flex: none;
+  }
+  .side.right {
+    flex-direction: row;
+  }
+
+  .panel-toggle {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 6;
+    width: 14px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--muted);
+    opacity: 0.6;
+    background: color-mix(in srgb, var(--panel) 78%, var(--text) 12%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+  }
+  .panel-toggle:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    opacity: 1;
+  }
+  .panel-toggle.left {
+    right: -7px;
+  }
+  .panel-toggle.right {
+    left: -7px;
+  }
+
+  .resizer {
+    flex: none;
+    width: 7px;
+    margin: 0 -3px;
+    z-index: 4;
+    cursor: col-resize;
+    position: relative;
+    touch-action: none;
+  }
+  .resizer::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 3px;
+    width: 1px;
+    background: var(--border);
+    transition: all 0.1s;
+  }
+  .resizer:hover::after,
+  .resizer.drag::after {
+    left: 2px;
+    width: 3px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  .edge {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 5;
+    width: 12px;
+    height: 56px;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+    background: color-mix(in srgb, var(--panel) 55%, var(--text) 30%);
+    border: 1px solid var(--border);
+    color: var(--text);
+    opacity: 0.8;
+  }
+  .edge:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    opacity: 1;
+  }
+  .edge.left {
+    left: 0;
+    border-left: 0;
+    border-radius: 0 6px 6px 0;
+  }
+  .edge.right {
+    right: 0;
+    border-right: 0;
+    border-radius: 6px 0 0 6px;
+  }
+
+  .dual-toggle {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translate(-50%, 50%);
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1px;
+    box-sizing: border-box;
+    width: 52px;
+    padding: 3px 8px;
+    overflow: hidden;
+    transition:
+      width 0.18s ease,
+      padding 0.18s ease,
+      opacity 0.12s,
+      color 0.12s,
+      border-color 0.12s;
+    background: color-mix(in srgb, var(--panel) 78%, var(--text) 12%);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--muted);
+    opacity: 0.6;
+  }
+  .dual-toggle:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    opacity: 1;
+  }
+  .dual-toggle.wide {
+    width: 92px;
+  }
+  .dual-toggle.narrow {
+    width: 42px;
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+  .dual-toggle :global(svg) {
+    width: 12px;
+    height: 12px;
+  }
+  .dual-toggle .bars {
+    display: inline-flex;
+    gap: 2px;
+    margin: 0 2px;
+  }
+  .dual-toggle .bars i {
+    display: block;
+    width: 1.5px;
+    height: 9px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+</style>
