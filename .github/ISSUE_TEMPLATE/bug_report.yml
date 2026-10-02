@@ -1,0 +1,35 @@
+name: Bug
+description: Signaler un bug dans PersonalVision
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: textarea
+    id: repro
+    attributes:
+      label: Étapes pour reproduire
+      description: Ce qu'il faut faire, dans l'ordre, pour voir le bug.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportement attendu
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Comportement observé
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version (ou commit)
+      placeholder: ex. 0.1.0, ou le hash du commit
+    validations:
+      required: false
