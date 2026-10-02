@@ -83,8 +83,12 @@
     >
     <hr />
     <div class="group-label">Affichage</div>
-    <button class="item" onclick={() => panels.set("left", !panels.leftOpen)}>Navigation</button>
-    <button class="item" onclick={() => panels.set("right", !panels.rightOpen)}>Outils</button>
+    <button class="item" role="menuitemcheckbox" aria-checked={panels.leftOpen} onclick={() => panels.set("left", !panels.leftOpen)}>
+      Navigation<span class="kbd" style="visibility:{panels.leftOpen ? 'visible' : 'hidden'}"><Icon name="check" size={14} /></span>
+    </button>
+    <button class="item" role="menuitemcheckbox" aria-checked={panels.rightOpen} onclick={() => panels.set("right", !panels.rightOpen)}>
+      Outils<span class="kbd" style="visibility:{panels.rightOpen ? 'visible' : 'hidden'}"><Icon name="check" size={14} /></span>
+    </button>
     <button
       class="item"
       aria-haspopup="true"
