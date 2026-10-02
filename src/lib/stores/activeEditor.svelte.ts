@@ -1,6 +1,6 @@
 // The scene editor the user is working in: Mise en forme (bold/italic) acts on
 // it, and its selection decides whether the buttons read as pressed.
-import type { EditorState } from "prosemirror-state";
+import { Selection, type EditorState } from "prosemirror-state";
 import type { MarkType } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import { toggleMark } from "prosemirror-commands";
@@ -18,6 +18,24 @@ class ActiveEditor {
   view = $state.raw<EditorView | null>(null);
   strong = $state(false);
   em = $state(false);
+
+  /** Every mounted scene editor, so a click in the navigation can put the cursor in one. */
+  private views = new Map<string, EditorView>();
+
+  register(sceneId: string, view: EditorView) {
+    this.views.set(sceneId, view);
+  }
+  unregister(sceneId: string, view: EditorView) {
+    if (this.views.get(sceneId) === view) this.views.delete(sceneId);
+  }
+  /** Puts the cursor at the very start of a scene and gives it the focus, without scrolling. */
+  focusStart(sceneId: string): boolean {
+    const view = this.views.get(sceneId);
+    if (!view) return false;
+    view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)));
+    view.focus();
+    return true;
+  }
 
   attach(view: EditorView) {
     this.view = view;

@@ -4,6 +4,7 @@
   import { doc, type Chapter } from "$lib/stores/document.svelte";
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
+  import { activeEditor } from "$lib/stores/activeEditor.svelte";
 
   let navFocus = $state(false);
 
@@ -31,6 +32,21 @@
   // chapters change (that change is what would trigger the loading) and lowered
   // when the scroll ends, as soon as the reader takes over with the wheel or the
   // touch screen, or after 4 s.
+  /** A click puts the text cursor at the start of the scene — or, for a chapter, of
+   * its first scene — unfolding the scene if it was folded, since a folded scene
+   * has no editor to hold a cursor. An empty chapter has no scene: no cursor. */
+  async function placeCursor(id: string) {
+    const chapter = doc.chapters.find((c) => c.id === id);
+    const sceneId = chapter ? chapter.scenes[0]?.id : id;
+    const scene = sceneId ? doc.findScene(sceneId) : undefined;
+    if (!sceneId || !scene) return;
+    if (scene.collapsed) {
+      scene.collapsed = false;
+      await tick();
+    }
+    activeEditor.focusStart(sceneId);
+  }
+
   let navSeq = 0;
   async function navigate(id: string) {
     doc.select(id);
@@ -45,6 +61,7 @@
       const chapter = doc.chapters.find((c) => c.id === id);
       doc.readingId = chapter ? (chapter.scenes[0]?.id ?? chapter.id) : id;
       await tick();
+      await placeCursor(id);
       const editor = document.querySelector<HTMLElement>(".editor");
       const el = document.getElementById(target);
       if (!editor || !el) return;

@@ -80,8 +80,11 @@
       doc.setSceneBlocks(sceneId, docToBlocks(view.state.doc));
     }
 
+    activeEditor.register(sceneId, view);
+
     return () => {
       if (pending) sync(); // typing not yet reported must not be lost
+      activeEditor.unregister(sceneId, view);
       activeEditor.detach(view);
       view.destroy();
     };
