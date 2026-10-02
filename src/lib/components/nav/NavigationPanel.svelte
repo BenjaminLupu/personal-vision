@@ -39,6 +39,11 @@
     try {
       const target = doc.goTo(id);
       if (!target) return;
+      // the reading mark goes straight to the destination instead of sweeping
+      // through every row the page passes on its way; for a chapter that is its
+      // first scene, where the page will be reading once it has landed
+      const chapter = doc.chapters.find((c) => c.id === id);
+      doc.readingId = chapter ? (chapter.scenes[0]?.id ?? chapter.id) : id;
       await tick();
       const editor = document.querySelector<HTMLElement>(".editor");
       const el = document.getElementById(target);

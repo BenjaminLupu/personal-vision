@@ -50,7 +50,7 @@
   function updateReading() {
     cancelAnimationFrame(readingFrame);
     readingFrame = requestAnimationFrame(() => {
-      if (!editorEl) return;
+      if (!editorEl || doc.navigating) return; // a navigation sets it to its destination
       const box = editorEl.getBoundingClientRect();
       const line = box.top + editorEl.clientHeight * 0.33;
       const heads = editorEl.querySelectorAll<HTMLElement>("h1[id], h2[id]");
@@ -64,8 +64,9 @@
     });
   }
   $effect(() => {
-    // the page changes when chapters are mounted or unmounted
+    // the page changes when chapters are mounted or unmounted, and when a navigation ends
     void mountedChapters.length;
+    void doc.navigating;
     updateReading();
   });
 
