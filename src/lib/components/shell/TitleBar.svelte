@@ -153,12 +153,11 @@
     margin-right: 6px;
     transition: transform 0.2s;
   }
-  /* Unsaved changes: an empty ring, in a neutral grey. The shape tells it apart
-     from "saved" (filled green) without borrowing a colour — the terracotta
-     accent marks the current scene in the navigation, and orange read as it. */
+  /* Unsaved changes: a neutral grey dot. The terracotta accent marks the
+     current scene in the navigation and orange read as it, so no accent or
+     warning colour is used here. */
   .dot.dirty {
-    background: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--muted);
+    background: var(--muted);
   }
   .dot.error {
     background: #c42b1c;
