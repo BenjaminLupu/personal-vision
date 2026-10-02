@@ -7,6 +7,7 @@
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { runStructure } from "$lib/project/structure";
   import type { Op } from "$lib/project/plan";
+  import { prefixFor } from "$lib/project/styles";
 
   let navFocus = $state(false);
 
@@ -41,18 +42,34 @@
     }
   }
 
-  /** Renaming happens in the paper, where the title is: go there and select it. */
-  async function rename(id: string) {
-    const chapter = doc.chapters.find((c) => c.id === id);
-    if (chapter?.unloaded) {
+  // Renaming is done in the navigation, on the row itself: the page does not
+  // move. Enter or leaving the field keeps the new title, Escape drops it.
+  let renaming = $state<string | null>(null);
+
+  function rename(id: string) {
+    if (doc.chapters.find((c) => c.id === id)?.unloaded) {
       toast.show("Chapitre non chargé : impossible de le renommer.");
       return;
     }
-    await navigate(id);
-    const title = document.getElementById((chapter ? "ch-" : "sc-") + id)?.querySelector<HTMLElement>(".title-text");
-    if (!title) return;
-    title.focus();
-    getSelection()?.selectAllChildren(title);
+    renaming = id;
+  }
+  function endRename(id: string, value: string | null) {
+    if (renaming !== id) return; // already ended: Enter, then the field losing focus
+    renaming = null;
+    if (value === null) return;
+    const title = value.replace(/\s+/g, " ").trim() || "…";
+    if (doc.chapters.some((c) => c.id === id)) doc.setChapterName(id, title);
+    else doc.setSceneTitle(id, title);
+  }
+  /** Puts the field into edit mode with the whole title selected. */
+  function startEdit(node: HTMLInputElement) {
+    node.focus();
+    node.select();
+  }
+  function renameKeys(id: string, e: KeyboardEvent) {
+    e.stopPropagation(); // typing here is not a navigation shortcut
+    if (e.key === "Enter") endRename(id, (e.currentTarget as HTMLInputElement).value);
+    else if (e.key === "Escape") endRename(id, null);
   }
 
   // A click takes the paper to that chapter or scene (GUIDE.md, B1).
@@ -282,14 +299,27 @@
         class:drop-after={dropTarget?.id === c.id && dropTarget.pos === "after"}
         data-row-id={c.id}
         data-row-kind="chapter"
-        draggable="true"
+        draggable={renaming !== c.id}
         title={c.unloaded ? "Fichier en ligne uniquement : non chargé" : undefined}
         onclick={() => navigate(c.id)}
         oncontextmenu={(e) => chapterMenu(c, e)}
         ondragstart={(e) => onDragStart("chapter", c.id, c.unloaded, e)}
         ondragend={onDragEnd}
       >
-        <span class="name">{doc.chapterTitle(c)}</span>
+        {#if renaming === c.id}
+          <span class="prefix">{prefixFor(doc.numbering.chapter, doc.chapterNumber(c.id))}</span>
+          <input
+            class="rename"
+            aria-label="Titre du chapitre"
+            value={c.name}
+            use:startEdit
+            onclick={(e) => e.stopPropagation()}
+            onkeydown={(e) => renameKeys(c.id, e)}
+            onblur={(e) => endRename(c.id, e.currentTarget.value)}
+          />
+        {:else}
+          <span class="name">{doc.chapterTitle(c)}</span>
+        {/if}
         {#if c.unloaded}
           <Icon name="cloud-off" size={16} />
         {:else if c.scenes.length === 0}
@@ -317,13 +347,25 @@
               class:drop-into={dropTarget?.id === c.id && dropTarget.pos === "into"}
               data-row-id={s.id}
               data-row-kind="scene"
-              draggable="true"
+              draggable={renaming !== s.id}
               onclick={() => navigate(s.id)}
               oncontextmenu={(e) => sceneMenu(s.id, e)}
               ondragstart={(e) => onDragStart("scene", s.id, false, e)}
               ondragend={onDragEnd}
             >
-              <span class="scene-num">{doc.sceneNumber(s.id)}</span><span class="name">{s.title}</span>
+              <span class="scene-num">{doc.sceneNumber(s.id)}</span>{#if renaming === s.id}
+                <input
+                  class="rename"
+                  aria-label="Titre de la scène"
+                  value={s.title}
+                  use:startEdit
+                  onclick={(e) => e.stopPropagation()}
+                  onkeydown={(e) => renameKeys(s.id, e)}
+                  onblur={(e) => endRename(s.id, e.currentTarget.value)}
+                />
+              {:else}
+                <span class="name">{s.title}</span>
+              {/if}
               {#if s.occurrences}<span class="badge">{s.occurrences}</span>{/if}
             </div>
           {/each}
@@ -422,6 +464,21 @@
   }
   .row.muted {
     color: var(--muted);
+  }
+  .row .prefix {
+    flex: none;
+    white-space: pre;
+  }
+  .row .rename {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    color: var(--text);
+    background: var(--paper);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 0 4px;
+    outline: none;
   }
   .row .badge {
     background: var(--hit);
