@@ -63,7 +63,7 @@
   function updateReading() {
     cancelAnimationFrame(readingFrame);
     readingFrame = requestAnimationFrame(() => {
-      if (!editorEl || doc.navigating) return; // a navigation sets it to its destination
+      if (!editorEl || doc.navigating || doc.readingPinned) return; // a navigation sets it to its destination
       const box = editorEl.getBoundingClientRect();
       const line = box.top + editorEl.clientHeight * 0.33;
       const heads = editorEl.querySelectorAll<HTMLElement>("h1[id], h2[id]");
@@ -76,6 +76,14 @@
       doc.readingId = found ? found.id.slice(3) : null; // "ch-…" / "sc-…"
     });
   }
+  /** The reader scrolls: the reading position is measured again. */
+  function unpin() {
+    if (!doc.readingPinned) return;
+    doc.readingPinned = false;
+    updateReading();
+  }
+  const SCROLL_KEYS = ["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "];
+
   $effect(() => {
     // the page changes when chapters are mounted or unmounted, and when a navigation ends
     void mountedChapters.length;
@@ -134,7 +142,16 @@
   });
 </script>
 
-<main class="editor" bind:this={editorEl} oncontextmenu={textMenu} onscroll={updateReading}>
+<main
+  class="editor"
+  bind:this={editorEl}
+  oncontextmenu={textMenu}
+  onscroll={updateReading}
+  onwheel={unpin}
+  ontouchmove={unpin}
+  onmousedown={(e) => e.target === editorEl && unpin()}
+  onkeydown={(e) => SCROLL_KEYS.includes(e.key) && unpin()}
+>
   <article class="paper" style:--zoom={formatState.screenZoom / 100}>
     <div class="top-sentinel" bind:this={topSentinel}></div>
     {#each mountedChapters as c, ci (c.id)}

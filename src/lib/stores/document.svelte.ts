@@ -125,6 +125,11 @@ class DocumentStore {
    * its title is at the top. Separate from the current scene/chapter, which is
    * where the text cursor is. */
   readingId = $state<string | null>(null);
+  /** A click in the navigation has set the reading position to its destination: it
+   * stays there until the reader scrolls. (A short scene lands at the top of the
+   * page with later headings above the reading line; measuring would then mark a
+   * later chapter, not the one that was clicked.) */
+  readingPinned = false;
 
   numbering = $state<Numbering>(DEFAULT_NUMBERING);
   project = $state<ProjectMeta | null>(null);

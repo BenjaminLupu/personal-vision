@@ -105,6 +105,7 @@
       // its first scene, where the page will be reading once it has landed
       const chapter = doc.chapters.find((c) => c.id === id);
       doc.readingId = chapter ? (chapter.scenes[0]?.id ?? chapter.id) : id;
+      doc.readingPinned = true;
       await tick();
       await placeCursor(id);
       document.getElementById(target)?.scrollIntoView({ block: "start", behavior: "instant" });
