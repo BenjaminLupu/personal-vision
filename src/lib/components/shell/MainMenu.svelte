@@ -3,7 +3,7 @@
   import { mainMenu } from "$lib/stores/mainMenu.svelte";
   import { panels } from "$lib/stores/panels.svelte";
   import { rightTabs, TAB_TITLES, type TabName } from "$lib/stores/rightTabs.svelte";
-  import { openProjectFromDialog } from "$lib/project/session";
+  import { closeWindow, openProjectFromDialog } from "$lib/project/session";
   import { save } from "$lib/stores/save.svelte";
 
   let menuEl: HTMLDivElement | undefined = $state();
@@ -74,6 +74,13 @@
     <button class="item">Ouvrir dans une nouvelle fenêtre</button>
     <button class="item">Instantané</button>
     <button class="item">Exporter</button>
+    <button
+      class="item"
+      onclick={() => {
+        mainMenu.close();
+        void closeWindow();
+      }}>Fermer</button
+    >
     <hr />
     <div class="group-label">Affichage</div>
     <button class="item" onclick={() => panels.set("left", !panels.leftOpen)}>Navigation</button>

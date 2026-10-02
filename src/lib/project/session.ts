@@ -74,6 +74,16 @@ export async function openProjectFromDialog() {
   if (path) await openProject(path);
 }
 
+/** Closes the window — and with it the project, since one window holds one project.
+ * Unsaved typing is written first by the close handler set up in `startProjectSession`. */
+export async function closeWindow() {
+  if (!api.inTauri()) {
+    toast.show("Fermer n’a d’effet que dans l’application (pas dans le navigateur).");
+    return;
+  }
+  await getCurrentWindow().close();
+}
+
 /** Folds a change made outside the app into the open project. */
 async function syncExternal(paths: string[]) {
   const project = doc.project;
