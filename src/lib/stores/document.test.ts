@@ -11,9 +11,18 @@ const chapter = (n: number, scenes: number): Chapter => ({
   scenes: Array.from({ length: scenes }, (_, i) => ({ id: `0${n}.md#${i}`, title: `S ${i}`, collapsed: false, paragraphs: ["x"] }))
 });
 
-function open() {
-  doc.loadProject({ path: "p", name: "p", provider: "plain" }, [1, 2, 3, 4, 5].map((n) => chapter(n, 2)), DEFAULT_NUMBERING);
+let projects = 0;
+/** Opens a fresh five-chapter project (a new path each time, so nothing carries over from the previous test). */
+function open(onlineOnly: number[] = []) {
+  const chapters = [1, 2, 3, 4, 5].map((n) => chapter(n, 2));
+  for (const i of onlineOnly) {
+    chapters[i].unloaded = true;
+    chapters[i].scenes = [];
+  }
+  doc.loadProject({ path: `p${++projects}`, name: "p", provider: "plain" }, chapters, DEFAULT_NUMBERING);
 }
+
+const mounted = () => doc.chapters.map((c) => c.mounted);
 
 describe("positions in the novel", () => {
   it("shows the file being read, following the scroll, and falls back to the cursor's chapter", () => {
@@ -30,34 +39,12 @@ describe("positions in the novel", () => {
 
   it("moves the cursor's position without touching what is mounted", () => {
     open();
-    const mounted = doc.chapters.map((c) => c.mounted);
+    const before = mounted();
     doc.setCurrentScene("02.md#1");
     expect([doc.currentChapterId, doc.currentSceneId]).toEqual(["02.md", "02.md#1"]);
     doc.setCurrentChapter("01.md");
     expect([doc.currentChapterId, doc.currentSceneId]).toEqual(["01.md", "01.md#0"]);
-    expect(doc.chapters.map((c) => c.mounted)).toEqual(mounted);
-  });
-
-  it("mounts the current chapter and one neighbour each side, then grows both ways", () => {
-    open();
-    doc.goTo("04.md");
-    expect(doc.chapters.map((c) => c.mounted)).toEqual([false, false, true, true, true]);
-    expect(doc.hasUnmountedBefore).toBe(true);
-    expect(doc.mountPrevious()).toBe(true);
-    expect(doc.mountPrevious()).toBe(true);
-    expect(doc.hasUnmountedBefore).toBe(false);
-    expect(doc.mountPrevious()).toBe(false);
-    expect(doc.hasUnmountedAfter).toBe(false);
-  });
-
-  it("skips online-only chapters when going back or forward", () => {
-    open();
-    doc.chapters[1].unloaded = true; // chapter 2 is online-only
-    doc.goTo("03.md");
-    expect(doc.chapters.map((c) => c.mounted)).toEqual([false, false, true, true, false]);
-    doc.mountPrevious();
-    expect(doc.chapters.map((c) => c.mounted)).toEqual([true, false, true, true, false]);
-    expect(doc.goTo("02.md")).toBeNull(); // cannot be visited
+    expect(mounted()).toEqual(before);
   });
 
   it("numbers chapters from 1 and scenes over the whole novel", () => {
@@ -65,5 +52,53 @@ describe("positions in the novel", () => {
     expect(doc.chapterNumber("03.md")).toBe(3);
     expect(doc.sceneNumber("03.md#1")).toBe(6);
     expect(doc.firstSceneNumber("04.md")).toBe(7);
+  });
+});
+
+describe("which chapters are mounted", () => {
+  it("starts with the first chapter and its neighbour", () => {
+    open();
+    expect(mounted()).toEqual([true, true, false, false, false]);
+  });
+
+  it("mounts the target and its neighbours on a jump, and drops what is far", () => {
+    open();
+    doc.goTo("05.md"); // 1 is 4 away: gone; 2 is 3 away: kept
+    expect(mounted()).toEqual([false, true, false, true, true]);
+  });
+
+  it("does not remove the chapter above the page when moving one chapter on (it would bring it straight back)", () => {
+    open();
+    doc.goTo("02.md");
+    expect(mounted()).toEqual([true, true, true, false, false]);
+    doc.goTo("03.md"); // the window is 2, 3, 4 — chapter 1 is only 2 away and stays
+    expect(mounted()).toEqual([true, true, true, true, false]);
+    doc.goTo("05.md"); // 1 is now 4 away
+    expect(mounted()).toEqual([false, true, true, true, true]);
+  });
+
+  it("grows towards both ends as the reader scrolls", () => {
+    open();
+    doc.chapters.forEach((c, i) => (c.mounted = i === 3)); // only chapter 4
+    expect(doc.mountPrevious()).toBe(true);
+    expect(doc.mountPrevious()).toBe(true);
+    expect(doc.mountPrevious()).toBe(true);
+    expect(doc.hasUnmountedBefore).toBe(false);
+    expect(doc.mountPrevious()).toBe(false);
+    expect(doc.hasUnmountedAfter).toBe(true);
+    expect(doc.mountNext()).toBe(true);
+    expect(doc.hasUnmountedAfter).toBe(false);
+    expect(mounted()).toEqual([true, true, true, true, true]);
+  });
+
+  it("skips online-only chapters when scrolling back, and cannot visit them", () => {
+    open([1]); // chapter 2 is online-only
+    doc.goTo("05.md");
+    expect(mounted()).toEqual([false, false, false, true, true]);
+    expect(doc.mountPrevious()).toBe(true); // chapter 3
+    expect(doc.mountPrevious()).toBe(true); // chapter 2 is skipped: chapter 1
+    expect(mounted()).toEqual([true, false, true, true, true]);
+    expect(doc.hasUnmountedBefore).toBe(false);
+    expect(doc.goTo("02.md")).toBeNull();
   });
 });

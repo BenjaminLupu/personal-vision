@@ -26,12 +26,42 @@
   };
 
   // A click takes the paper to that chapter or scene (GUIDE.md, B1).
+  // While a navigation moves the page, nothing else may move it: loading the
+  // previous chapter would pull the scroll back. The flag is raised before the
+  // chapters change (that change is what would trigger the loading) and lowered
+  // when the scroll ends, as soon as the reader takes over with the wheel or the
+  // touch screen, or after 4 s.
+  let navSeq = 0;
   async function navigate(id: string) {
     doc.select(id);
-    const target = doc.goTo(id);
-    if (!target) return;
-    await tick();
-    document.getElementById(target)?.scrollIntoView({ block: "start" });
+    const mine = ++navSeq;
+    doc.navigating = true;
+    try {
+      const target = doc.goTo(id);
+      if (!target) return;
+      await tick();
+      const editor = document.querySelector<HTMLElement>(".editor");
+      const el = document.getElementById(target);
+      if (!editor || !el) return;
+      if (Math.abs(el.getBoundingClientRect().top - editor.getBoundingClientRect().top) <= 2) return; // already there
+      const settled = new Promise<void>((resolve) => {
+        const done = () => {
+          editor.removeEventListener("scrollend", done);
+          editor.removeEventListener("wheel", done);
+          editor.removeEventListener("touchstart", done);
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(done, 4000);
+        editor.addEventListener("scrollend", done);
+        editor.addEventListener("wheel", done, { passive: true });
+        editor.addEventListener("touchstart", done, { passive: true });
+      });
+      el.scrollIntoView({ block: "start" });
+      await settled;
+    } finally {
+      if (mine === navSeq) doc.navigating = false;
+    }
   }
 
   function onCopy(cut: boolean) {

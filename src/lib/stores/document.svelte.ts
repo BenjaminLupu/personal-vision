@@ -98,6 +98,11 @@ export type ProjectMeta = { path: string; name: string; provider: string };
 /** Chapters kept mounted on each side of the one being read (GUIDE.md, B2:
  * "chapitre courant + voisins"). */
 const MOUNT_RADIUS = 1;
+/** A mounted chapter is only unmounted once it is farther than this from the
+ * one being read. The margin keeps a click on the next chapter from removing
+ * the chapter above the page (which would shift everything and, being close to
+ * the top, immediately bring it back). */
+const KEEP_RADIUS = MOUNT_RADIUS + 2;
 
 export type ClipboardEntry = { cut: boolean; kind: "chapter" | "scene"; id: string };
 
@@ -105,6 +110,10 @@ class DocumentStore {
   chapters = $state<Chapter[]>(initialChapters());
   currentChapterId = $state("c2");
   currentSceneId = $state("s4");
+
+  /** A click in the navigation is scrolling the page to its target: nothing else
+   * may move the scroll position meanwhile (loading the previous chapter would). */
+  navigating = $state(false);
 
   /** Where the page is being read (scroll position): a scene, or a chapter while
    * its title is at the top. Separate from the current scene/chapter, which is
@@ -265,11 +274,13 @@ class DocumentStore {
     this.currentSceneId = c.scenes[0]?.id ?? "";
   }
 
-  /** Mounts the chapter and its neighbours in the paper, unmounts the rest. */
+  /** Mounts the chapter and its neighbours in the paper, and unmounts the
+   * chapters that are far from it (see KEEP_RADIUS). */
   mountAround(chapterId: string) {
     const idx = this.chapterIndex(chapterId);
     this.chapters.forEach((c, i) => {
-      c.mounted = !c.unloaded && Math.abs(i - idx) <= MOUNT_RADIUS;
+      const distance = Math.abs(i - idx);
+      c.mounted = !c.unloaded && (distance <= MOUNT_RADIUS || (c.mounted && distance <= KEEP_RADIUS));
     });
   }
 

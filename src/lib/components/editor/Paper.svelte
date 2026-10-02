@@ -77,7 +77,7 @@
   let loadingUp = false;
 
   async function loadPrevious() {
-    if (loadingUp || !editorEl || !doc.hasUnmountedBefore) return;
+    if (loadingUp || doc.navigating || !editorEl || !doc.hasUnmountedBefore) return;
     loadingUp = true;
     try {
       const first = doc.chapters.find((c) => c.mounted);
@@ -88,7 +88,8 @@
       doc.mountPrevious();
       await tick();
       const restore = () => {
-        if (anchor && editorEl) editorEl.scrollTop += anchor.getBoundingClientRect().top - before;
+        // a navigation that started meanwhile owns the scroll position
+        if (!doc.navigating && anchor && editorEl) editorEl.scrollTop += anchor.getBoundingClientRect().top - before;
       };
       restore();
       await new Promise((r) => requestAnimationFrame(r)); // the editors have laid out by now
@@ -102,6 +103,12 @@
       void loadPrevious();
     }
   }
+
+  // A navigation scroll has ended: the previous chapter may now be needed.
+  $effect(() => {
+    if (doc.navigating || !topSentinel || !editorEl) return;
+    if (topSentinel.getBoundingClientRect().bottom > editorEl.getBoundingClientRect().top - LOOK_AHEAD) void loadPrevious();
+  });
 
   $effect(() => {
     if (!topSentinel || !editorEl) return;
