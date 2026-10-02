@@ -61,7 +61,7 @@
       class="item"
       onclick={() => {
         mainMenu.close();
-        void save.saveAll();
+        void save.saveNow();
       }}>Enregistrer<span class="kbd">Ctrl+S</span></button
     >
     <button

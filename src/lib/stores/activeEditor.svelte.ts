@@ -21,12 +21,23 @@ class ActiveEditor {
 
   /** Every mounted scene editor, so a click in the navigation can put the cursor in one. */
   private views = new Map<string, EditorView>();
+  private flushers = new Map<string, () => void>();
 
-  register(sceneId: string, view: EditorView) {
+  /** `flush` reports the editor's pending typing to the document right away. */
+  register(sceneId: string, view: EditorView, flush: () => void) {
     this.views.set(sceneId, view);
+    this.flushers.set(sceneId, flush);
   }
   unregister(sceneId: string, view: EditorView) {
-    if (this.views.get(sceneId) === view) this.views.delete(sceneId);
+    if (this.views.get(sceneId) === view) {
+      this.views.delete(sceneId);
+      this.flushers.delete(sceneId);
+    }
+  }
+  /** Typing is reported to the document a moment after it happens; saving or
+   * closing must not leave out that last moment. */
+  flushAll() {
+    for (const flush of this.flushers.values()) flush();
   }
   /** Puts the cursor at the very start of a scene and gives it the focus, without scrolling. */
   focusStart(sceneId: string): boolean {

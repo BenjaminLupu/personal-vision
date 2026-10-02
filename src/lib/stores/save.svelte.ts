@@ -2,6 +2,7 @@
 // between two saves; only the chapters that changed are rewritten; the
 // indicator shows saved / unsaved / error and when the last save happened.
 import { doc } from "./document.svelte";
+import { activeEditor } from "./activeEditor.svelte";
 import { toast } from "./toast.svelte";
 import { serializeChapter } from "$lib/project/serialize";
 import * as api from "$lib/project/api";
@@ -15,6 +16,8 @@ class SaveStore {
   state = $state<SaveState>("saved");
   lastSaved = $state<Date | null>(null);
   error = $state("");
+  /** Counts voluntary saves that found nothing to save: the indicator blinks once for each. */
+  pulse = $state(0);
 
   private idle: ReturnType<typeof setTimeout> | undefined;
   private maxWait: ReturnType<typeof setTimeout> | undefined;
@@ -38,8 +41,19 @@ class SaveStore {
     this.maxWait ??= setTimeout(() => void this.saveAll(), MAX_MS);
   }
 
+  /** Voluntary save (Ctrl+S, the menu): saves now, and when there was nothing to
+   * save — the dot is already green — makes it blink once as feedback. */
+  async saveNow(): Promise<boolean> {
+    activeEditor.flushAll();
+    const nothingToSave = this.state === "saved" && !doc.dirtyChapters.length && !this.saving;
+    const ok = await this.saveAll();
+    if (ok && nothingToSave && doc.project) this.pulse++;
+    return ok;
+  }
+
   /** Writes every changed chapter now. Resolves to false if any write failed. */
   async saveAll(): Promise<boolean> {
+    activeEditor.flushAll();
     this.clearTimers();
     if (!doc.project) return true;
     if (this.saving) {

@@ -33,7 +33,7 @@
   onkeydown={(e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
-      void save.saveAll();
+      void save.saveNow();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") {
       e.preventDefault();
       openProjectFromDialog();
@@ -57,7 +57,9 @@
   <div class="title-group">
     <span class="filename">{doc.currentFilename}</span>
     <span class="save-info">
-      <span class="dot" class:dirty={save.state === "dirty"} class:error={save.state === "error"} title={saveTitle}></span><span>{saveText}</span>
+      {#key save.pulse}
+        <span class="dot" class:dirty={save.state === "dirty"} class:error={save.state === "error"} class:blink={save.pulse > 0} title={saveTitle}></span>
+      {/key}<span>{saveText}</span>
     </span>
   </div>
   <div class="right">
@@ -156,6 +158,22 @@
   /* Unsaved changes: a neutral grey dot. The terracotta accent marks the
      current scene in the navigation and orange read as it, so no accent or
      warning colour is used here. */
+  /* Voluntary save with nothing to save: one blink, so the press is acknowledged.
+     The element is rebuilt for each press (keyed on the counter), which restarts it. */
+  .dot.blink {
+    animation: dot-blink 0.5s ease-in-out 1;
+  }
+  @keyframes dot-blink {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    40% {
+      opacity: 0.1;
+      transform: scale(1.4);
+    }
+  }
   .dot.dirty {
     background: var(--muted);
   }

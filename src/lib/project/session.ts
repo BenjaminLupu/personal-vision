@@ -6,6 +6,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { doc, type Chapter, type Scene } from "$lib/stores/document.svelte";
 import { save } from "$lib/stores/save.svelte";
+import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { parseChapter, type ParsedChapter } from "./markdown";
 import { parseNumbering, type Numbering } from "./styles";
@@ -149,6 +150,7 @@ export async function startProjectSession(): Promise<() => void> {
 
   const win = getCurrentWindow();
   const unlistenClose = await win.onCloseRequested(async (event) => {
+    activeEditor.flushAll(); // typing from the last moment is not in the document yet
     if (!doc.dirtyChapters.length) return;
     event.preventDefault();
     if ((await save.saveAll()) || (await api.askQuitAnyway())) await win.destroy();
