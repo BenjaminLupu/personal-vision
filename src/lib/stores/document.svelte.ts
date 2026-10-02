@@ -106,6 +106,11 @@ class DocumentStore {
   currentChapterId = $state("c2");
   currentSceneId = $state("s4");
 
+  /** Where the page is being read (scroll position): a scene, or a chapter while
+   * its title is at the top. Separate from the current scene/chapter, which is
+   * where the text cursor is. */
+  readingId = $state<string | null>(null);
+
   numbering = $state<Numbering>(DEFAULT_NUMBERING);
   project = $state<ProjectMeta | null>(null);
 
@@ -235,6 +240,21 @@ class DocumentStore {
     this.clipboard = null;
     this.endDrag();
     this.mountAround(this.currentChapterId);
+  }
+
+  /** The text cursor is in this scene: it becomes the current one (and its chapter). */
+  setCurrentScene(sceneId: string) {
+    const owner = this.chapterOf(sceneId);
+    if (!owner) return;
+    this.currentChapterId = owner.id;
+    this.currentSceneId = sceneId;
+  }
+  /** The text cursor is in a chapter title. */
+  setCurrentChapter(chapterId: string) {
+    const c = this.chapters.find((c) => c.id === chapterId);
+    if (!c || c.unloaded) return;
+    this.currentChapterId = c.id;
+    this.currentSceneId = c.scenes[0]?.id ?? "";
   }
 
   /** Mounts the chapter and its neighbours in the paper, unmounts the rest. */

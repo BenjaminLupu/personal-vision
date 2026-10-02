@@ -1,7 +1,7 @@
 <script lang="ts">
   // A chapter or scene title: one line of plain text, edited in place. Empty
   // means "…", the default title (GUIDE.md, decision 84).
-  let { value, onchange }: { value: string; onchange: (value: string) => void } = $props();
+  let { value, onchange, onfocus }: { value: string; onchange: (value: string) => void; onfocus?: () => void } = $props();
 
   let el: HTMLSpanElement | undefined = $state();
 
@@ -23,6 +23,7 @@
   tabindex="0"
   aria-label="Titre"
   spellcheck="true"
+  onfocus={() => onfocus?.()}
   oninput={() => onchange(oneLine(el?.textContent ?? ""))}
   onkeydown={(e) => {
     if (e.key === "Enter") {

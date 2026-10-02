@@ -53,6 +53,7 @@
         if (view.hasFocus()) {
           activeEditor.refresh(next);
           editorCursor.set(sceneId, next.selection.$head.index(0));
+          doc.setCurrentScene(sceneId);
         }
       },
       // whatever is pasted becomes plain text (GUIDE.md, A3)
@@ -67,6 +68,7 @@
         focus(v) {
           activeEditor.attach(v);
           editorCursor.set(sceneId, v.state.selection.$head.index(0));
+          doc.setCurrentScene(sceneId);
           return false;
         }
       }

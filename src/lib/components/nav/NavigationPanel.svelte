@@ -6,6 +6,13 @@
   import { toast } from "$lib/stores/toast.svelte";
 
   let navFocus = $state(false);
+
+  // Keep the row of the reading position in view when the paper scrolls.
+  $effect(() => {
+    const id = doc.readingId;
+    if (!id) return;
+    document.querySelector(`[data-row-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+  });
   let dropTarget = $state<{ id: string; pos: "before" | "after" | "into" } | null>(null);
 
   const notYet = () => toast.show("Pas encore disponible dans cette phase.");
@@ -204,6 +211,7 @@
       <div
         class="row chapter"
         class:current={doc.currentChapterId === c.id}
+        class:reading={doc.readingId === c.id}
         class:muted={c.unloaded || c.scenes.length === 0}
         class:selected={doc.selectedId === c.id}
         class:dragging={doc.dragKind === "chapter" && doc.dragId === c.id}
@@ -237,6 +245,7 @@
             <div
               class="row scene"
               class:current={doc.currentSceneId === s.id}
+              class:reading={doc.readingId === s.id}
               class:selected={doc.selectedId === s.id}
               class:cut={doc.clipboard?.kind === "scene" && doc.clipboard.id === s.id}
               class:dragging={doc.dragKind === "scene" && doc.dragId === s.id}
@@ -364,6 +373,18 @@
     color: var(--muted);
     font-weight: 400;
     font-style: italic;
+  }
+  /* Where the page is being read: a bar on the left edge and a firmer text,
+     neutral on purpose — the terracotta marks the cursor, not the page. */
+  .row.reading {
+    box-shadow: inset 3px 0 0 var(--muted);
+    background: var(--hover);
+  }
+  .row.reading .name {
+    color: var(--text);
+  }
+  .row.chapter.current.reading .name {
+    color: var(--accent);
   }
   .row.selected {
     background: var(--accent-soft);

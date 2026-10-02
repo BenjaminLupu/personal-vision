@@ -42,6 +42,33 @@
     return () => watcher.disconnect();
   });
 
+  // Reading position: the last chapter title or scene title that has passed a
+  // line a third of the way down the page. The navigation marks it, apart from
+  // the cursor's own position (terracotta), so the reader always sees where
+  // the page is in the novel, scrolling or not.
+  let readingFrame = 0;
+  function updateReading() {
+    cancelAnimationFrame(readingFrame);
+    readingFrame = requestAnimationFrame(() => {
+      if (!editorEl) return;
+      const box = editorEl.getBoundingClientRect();
+      const line = box.top + editorEl.clientHeight * 0.33;
+      const heads = editorEl.querySelectorAll<HTMLElement>("h1[id], h2[id]");
+      let found: HTMLElement | undefined;
+      for (const h of heads) {
+        if (h.getBoundingClientRect().top <= line) found = h;
+        else break;
+      }
+      found ??= heads[0];
+      doc.readingId = found ? found.id.slice(3) : null; // "ch-…" / "sc-…"
+    });
+  }
+  $effect(() => {
+    // the page changes when chapters are mounted or unmounted
+    void mountedChapters.length;
+    updateReading();
+  });
+
   // Going back: a chapter inserted above the one being read would push the
   // text down and lose the reader's place. So the heading of the first chapter
   // on screen is the anchor: once the new chapter is in, the scroll position is
@@ -89,7 +116,7 @@
   });
 </script>
 
-<main class="editor" bind:this={editorEl} oncontextmenu={textMenu}>
+<main class="editor" bind:this={editorEl} oncontextmenu={textMenu} onscroll={updateReading}>
   <article class="paper" style:--zoom={formatState.screenZoom / 100}>
     <div class="top-sentinel" bind:this={topSentinel}></div>
     {#each mountedChapters as c, ci (c.id)}
@@ -98,6 +125,7 @@
         <span class="prefix">{prefixFor(doc.numbering.chapter, doc.chapterNumber(c.id))}</span><EditableTitle
           value={c.name}
           onchange={(v) => doc.setChapterName(c.id, v)}
+          onfocus={() => doc.setCurrentChapter(c.id)}
         />
       </h1>
       {#each c.scenes as s (s.id)}
@@ -109,7 +137,11 @@
           >
             <Icon name="down" class="chev" size={14} />
           </button>
-          <span class="scene-num">{doc.sceneNumber(s.id)}</span><EditableTitle value={s.title} onchange={(v) => doc.setSceneTitle(s.id, v)} />
+          <span class="scene-num">{doc.sceneNumber(s.id)}</span><EditableTitle
+            value={s.title}
+            onchange={(v) => doc.setSceneTitle(s.id, v)}
+            onfocus={() => doc.setCurrentScene(s.id)}
+          />
         </h2>
         <!-- a folded scene shows its title only and needs no editor (GUIDE.md, B3);
              the key rebuilds the editors when the chapter is replaced from disk -->
