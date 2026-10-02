@@ -19,12 +19,11 @@
   });
   let dropTarget = $state<{ id: string; pos: "before" | "after" | "into" } | null>(null);
 
-  // Moving, copying and cutting are still in-memory only (steps 4b and 4c of
-  // PLAN-DEV), so a real project refuses them rather than showing changes that
-  // were never written.
+  // Copying and cutting are still in-memory only (step 4c of PLAN-DEV), so a
+  // real project refuses them rather than showing changes that were never written.
   const locked = () => {
     if (!doc.structureLocked) return false;
-    toast.show("Déplacer, copier et couper ne sont pas encore possibles sur un vrai projet.");
+    toast.show("Copier et couper ne sont pas encore possibles sur un vrai projet.");
     return true;
   };
 
@@ -179,10 +178,6 @@
   }
 
   function onDragStart(kind: "chapter" | "scene", id: string, unloaded: boolean, e: DragEvent) {
-    if (locked()) {
-      e.preventDefault();
-      return;
-    }
     if (unloaded) {
       e.preventDefault();
       toast.show("Chapitre non chargé : impossible de le déplacer.");
@@ -224,17 +219,20 @@
     const related = e.relatedTarget as Node | null;
     if (!(e.currentTarget as HTMLElement).contains(related)) dropTarget = null;
   }
-  function onDrop(e: DragEvent) {
+  async function onDrop(e: DragEvent) {
     const t = dropTarget;
     dropTarget = null;
-    if (!t) return;
-    e.preventDefault();
-    const res = doc.drop(t.id, t.pos);
+    const { dragKind, dragId } = doc;
     doc.endDrag();
-    if (!res) return;
-    toast.show(
-      "Déplacé : " + res.movedLabel + (res.synced ? " — numérotation et feuille mises à jour." : " — numérotation mise à jour.")
-    );
+    if (!t || !dragKind || !dragId) return;
+    e.preventDefault();
+    const op: Op =
+      dragKind === "chapter"
+        ? { kind: "move-chapter", id: dragId, target: t.id, where: t.pos === "before" ? "before" : "after" }
+        : { kind: "move-scene", id: dragId, target: t.id, where: t.pos };
+    if (!(await runStructure(op))) return;
+    const label = dragKind === "chapter" ? doc.chapterTitle(doc.chapters.find((c) => c.id === dragId)!) : (doc.findScene(dragId)?.title ?? "");
+    toast.show(`Déplacé : ${label} — numérotation mise à jour.`);
   }
   function onDragEnd() {
     dropTarget = null;

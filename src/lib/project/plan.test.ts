@@ -17,6 +17,7 @@ const project = () => [chapter("01-alpha.md", "A", 2), chapter("02-beta.md", "B"
 const ctx = { numbering: DEFAULT_NUMBERING, real: true, now: new Date(2026, 9, 3, 14, 32) };
 const plan = (chapters: Chapter[], op: Parameters<typeof planStructure>[1]) => {
   const p = planStructure(chapters, op, ctx);
+  if ("noop" in p) throw new Error("nothing to do");
   if ("error" in p) throw new Error(p.error);
   return p as Plan;
 };
@@ -152,5 +153,61 @@ describe("chapters that cannot be rewritten", () => {
     expect(p.write).toEqual([]);
     expect(p.archive).toEqual([]);
     expect(p.remove).toEqual([]);
+  });
+});
+
+describe("moving a chapter", () => {
+  it("renames and renumbers every chapter between the old and the new place", () => {
+    const p = plan(project(), { kind: "move-chapter", id: "id-03-gamma.md", target: "id-01-alpha.md", where: "before" });
+    expect(p.chapters.map((c) => c.filename)).toEqual(["01-gamma.md", "02-alpha.md", "03-beta.md"]);
+    expect(p.write.map((w) => w.filename)).toEqual(["01-gamma.md", "02-alpha.md", "03-beta.md"]);
+    expect([...p.remove].sort()).toEqual(["01-alpha.md", "02-beta.md", "03-gamma.md"]);
+    expect(p.write[0].text.startsWith("# Chapitre 1 – C\n\n## -1- S C 0")).toBe(true);
+    expect(p.write[1].text).toContain("## -2- S A 0"); // the scenes of the chapters that moved down are renumbered too
+    expect(p.archive).toEqual([]);
+  });
+
+  it("does nothing when it is dropped where it already is", () => {
+    expect(planStructure(project(), { kind: "move-chapter", id: "id-02-beta.md", target: "id-01-alpha.md", where: "after" }, ctx)).toEqual({ noop: true });
+    expect(planStructure(project(), { kind: "move-chapter", id: "id-02-beta.md", target: "id-02-beta.md", where: "after" }, ctx)).toEqual({ noop: true });
+  });
+
+  it("refuses to move an online-only chapter, or to shift one", () => {
+    const chapters = project();
+    chapters[1].unloaded = true;
+    chapters[1].scenes = [];
+    expect(planStructure(chapters, { kind: "move-chapter", id: "id-02-beta.md", target: "id-01-alpha.md", where: "before" }, ctx)).toHaveProperty("error");
+    expect(planStructure(chapters, { kind: "move-chapter", id: "id-03-gamma.md", target: "id-01-alpha.md", where: "before" }, ctx)).toHaveProperty("error");
+  });
+});
+
+describe("moving a scene", () => {
+  it("takes it to another chapter and rewrites both, and the chapters between", () => {
+    const p = plan(project(), { kind: "move-scene", id: "03-gamma.md/s0", target: "id-01-alpha.md", where: "into" });
+    expect(p.chapters[0].scenes.map((s) => s.id)).toEqual(["01-alpha.md/s0", "01-alpha.md/s1", "03-gamma.md/s0"]);
+    expect(p.chapters[2].scenes).toEqual([]);
+    expect(p.write.map((w) => w.filename)).toEqual(["01-alpha.md", "02-beta.md", "03-gamma.md"]);
+    expect(p.write[2].text).toBe("# Chapitre 3 – C\n"); // the chapter it left is now empty
+    expect(p.write[1].text).toContain("## -4- S B 0"); // beta's scenes come after one more
+  });
+
+  it("reorders inside a chapter", () => {
+    const p = plan(project(), { kind: "move-scene", id: "01-alpha.md/s1", target: "01-alpha.md/s0", where: "before" });
+    expect(p.chapters[0].scenes.map((s) => s.id)).toEqual(["01-alpha.md/s1", "01-alpha.md/s0"]);
+    expect(p.write.map((w) => w.filename)).toEqual(["01-alpha.md"]); // nothing else changes
+    expect(p.write[0].text).toContain("## -1- S A 1");
+  });
+
+  it("does nothing when dropped next to where it already is", () => {
+    expect(planStructure(project(), { kind: "move-scene", id: "01-alpha.md/s0", target: "01-alpha.md/s1", where: "before" }, ctx)).toEqual({ noop: true });
+    expect(planStructure(project(), { kind: "move-scene", id: "01-alpha.md/s1", target: "id-01-alpha.md", where: "into" }, ctx)).toEqual({ noop: true });
+    expect(planStructure(project(), { kind: "move-scene", id: "01-alpha.md/s0", target: "01-alpha.md/s0", where: "after" }, ctx)).toEqual({ noop: true });
+  });
+
+  it("refuses to go in or out of an online-only chapter", () => {
+    const chapters = project();
+    chapters[2].unloaded = true;
+    chapters[2].scenes = [];
+    expect(planStructure(chapters, { kind: "move-scene", id: "01-alpha.md/s0", target: "id-03-gamma.md", where: "into" }, ctx)).toHaveProperty("error");
   });
 });

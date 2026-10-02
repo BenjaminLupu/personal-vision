@@ -11,7 +11,9 @@ import { serializeChapter } from "./serialize";
 export type Op =
   | { kind: "insert-chapter"; target: string | null; where: "before" | "after" } // null target: at the end
   | { kind: "insert-scene"; target: string; where: "before" | "after" | "end" } // "end": target is a chapter
-  | { kind: "delete"; id: string };
+  | { kind: "delete"; id: string }
+  | { kind: "move-chapter"; id: string; target: string; where: "before" | "after" }
+  | { kind: "move-scene"; id: string; target: string; where: "before" | "after" | "into" }; // "into": target is a chapter, the scene goes last
 
 export type PlannedChapter = {
   chapter: Chapter;
@@ -82,7 +84,10 @@ function firstScene(chapters: Chapter[], chapterId: string): number {
   return n;
 }
 
-export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Plan | { error: string } {
+/** What the operation would change nothing about (a drop where the item already is). */
+export type Nothing = { noop: true };
+
+export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Plan | { error: string } | Nothing {
   const drafts: PlannedChapter[] = chapters.map((chapter) => ({ chapter, scenes: chapter.scenes, filename: chapter.filename }));
   const archive: Plan["archive"] = [];
   const removedIds: string[] = [];
@@ -113,6 +118,28 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     scenes.splice(at, 0, scene);
     draft.scenes = scenes;
     focusId = scene.id;
+  } else if (op.kind === "move-chapter") {
+    const from = drafts.findIndex((d) => d.chapter.id === op.id);
+    if (from < 0 || !drafts.some((d) => d.chapter.id === op.target)) return { error: "Chapitre introuvable." };
+    if (op.id === op.target) return { noop: true };
+    const { chapter } = drafts[from];
+    if (chapter.unloaded || chapter.note) return { error: unavailable(chapter) };
+    const [moved] = drafts.splice(from, 1);
+    drafts.splice(drafts.findIndex((d) => d.chapter.id === op.target) + (op.where === "after" ? 1 : 0), 0, moved);
+    if (drafts.every((d, i) => d.chapter === chapters[i])) return { noop: true };
+  } else if (op.kind === "move-scene") {
+    const src = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
+    const dest = drafts.find((d) => (op.where === "into" ? d.chapter.id === op.target : d.scenes.some((s) => s.id === op.target)));
+    if (!src || !dest) return { error: "Emplacement introuvable." };
+    if (op.where !== "into" && op.id === op.target) return { noop: true };
+    for (const { chapter } of [src, dest]) if (chapter.unloaded || chapter.note) return { error: unavailable(chapter) };
+    const scene = src.scenes.find((s) => s.id === op.id)!;
+    src.scenes = src.scenes.filter((s) => s !== scene); // when both are the same chapter, `dest` sees this too
+    const list = dest.scenes.slice();
+    list.splice(op.where === "into" ? list.length : list.findIndex((s) => s.id === op.target) + (op.where === "after" ? 1 : 0), 0, scene);
+    dest.scenes = list;
+    const unchanged = src === dest && list.length === src.chapter.scenes.length && list.every((s, i) => s === src.chapter.scenes[i]);
+    if (unchanged) return { noop: true };
   } else {
     const chapterIdx = drafts.findIndex((d) => d.chapter.id === op.id);
     if (chapterIdx >= 0) {

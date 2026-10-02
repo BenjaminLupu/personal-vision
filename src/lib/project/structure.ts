@@ -3,6 +3,7 @@
 // (the Rust side writes everything to temporary files first), and only then
 // shown in the document, so the navigation and the paper never get ahead of
 // the files.
+import { tick } from "svelte";
 import { doc } from "$lib/stores/document.svelte";
 import { save } from "$lib/stores/save.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
@@ -46,6 +47,7 @@ export async function runStructure(op: Op): Promise<{ focusId: string | null } |
     const real = doc.project !== null;
     const run = async () => {
       const plan = planStructure(doc.chapters, op, { numbering: doc.numbering, real, now: new Date() });
+      if ("noop" in plan) return null;
       if ("error" in plan) {
         toast.show(plan.error);
         return null;
@@ -59,6 +61,13 @@ export async function runStructure(op: Op): Promise<{ focusId: string | null } |
         }
       }
       doc.commitStructure(plan.chapters, plan.removedIds);
+      // the cursor follows a scene that has moved to another chapter
+      if (op.kind === "move-scene" && doc.currentSceneId === op.id) {
+        doc.setCurrentScene(op.id);
+        doc.mountAround(doc.currentChapterId);
+        await tick(); // its editor is rebuilt in the new chapter
+        activeEditor.focusStart(op.id);
+      }
       return { focusId: plan.focusId };
     };
     return real ? await save.exclusive(run) : await run();

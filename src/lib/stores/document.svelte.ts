@@ -5,10 +5,10 @@
 // "compteur de scène indépendant" rule) — so there is nothing to "renumber"
 // after a move, unlike the DOM-based mockup this ports from (main-screen-v46).
 // Chapters come either from the demo data below (no project open) or from a
-// real project folder (`loadProject`, phase 2). Inserting and deleting are real
-// file operations (project/structure.ts, phase 4a); moving, copying and cutting
-// are still in-memory only, so they are locked while a real project is open
-// (steps 4b and 4c, see PLAN-DEV.md).
+// real project folder (`loadProject`, phase 2). Inserting, deleting and moving
+// are real file operations (project/structure.ts, phase 4a/4b); copying and
+// cutting are still in-memory only, so they are locked while a real project is
+// open (step 4c, see PLAN-DEV.md).
 import { DEFAULT_NUMBERING, prefixFor, type Numbering } from "$lib/project/styles";
 import { plainText } from "$lib/project/inline";
 
@@ -460,58 +460,6 @@ class DocumentStore {
   endDrag() {
     this.dragKind = null;
     this.dragId = null;
-  }
-
-  /** Drop the dragged chapter/scene relative to a target row. `pos` is
-   * "before"/"after" a scene or chapter, or "into" to append into a chapter. */
-  drop(targetId: string, pos: "before" | "after" | "into"): { movedLabel: string; synced: boolean } | null {
-    if (!this.dragKind || !this.dragId) return null;
-    const kind = this.dragKind;
-    const id = this.dragId;
-
-    if (kind === "chapter") {
-      const srcIdx = this.chapterIndex(id);
-      const chapter = this.chapters[srcIdx];
-      const targetIdx = this.chapterIndex(targetId);
-      if (targetIdx === srcIdx) return null;
-      this.chapters.splice(srcIdx, 1);
-      let insertAt = this.chapterIndex(targetId);
-      insertAt = pos === "before" ? insertAt : insertAt + 1;
-      this.chapters.splice(insertAt, 0, chapter);
-      const synced = chapter.id === this.currentChapterId;
-      return { movedLabel: this.chapterTitle(chapter), synced };
-    }
-
-    const scene = this.findScene(id)!;
-    const srcChapter = this.chapterOf(id)!;
-    const wasCurrent = scene.id === this.currentSceneId;
-
-    let destChapter: Chapter;
-    let insertAt: number;
-    if (pos === "into") {
-      destChapter = this.chapters.find((c) => c.id === targetId)!;
-      if (destChapter.unloaded) return null;
-      insertAt = destChapter.scenes.length;
-    } else {
-      const target = this.findScene(targetId)!;
-      destChapter = this.chapterOf(targetId)!;
-      const idx = destChapter.scenes.findIndex((s) => s.id === target.id);
-      insertAt = pos === "before" ? idx : idx + 1;
-    }
-
-    srcChapter.scenes = srcChapter.scenes.filter((s) => s.id !== scene.id);
-    if (destChapter.id === srcChapter.id && insertAt > srcChapter.scenes.length) insertAt = srcChapter.scenes.length;
-    destChapter.scenes.splice(insertAt, 0, scene);
-
-    let synced = false;
-    if (wasCurrent) {
-      this.currentChapterId = destChapter.id;
-      destChapter.mounted = true;
-      synced = true;
-    } else if (destChapter.mounted || srcChapter.mounted) {
-      synced = true;
-    }
-    return { movedLabel: scene.title, synced };
   }
 
   /** Puts the document into the shape a structure plan describes (after the
