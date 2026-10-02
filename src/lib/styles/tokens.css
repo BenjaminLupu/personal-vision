@@ -1,0 +1,50 @@
+/* Design tokens — one place to change the whole look.
+   Ported from mockups/main-screen-v46.html (003-markdown-editor), the reference
+   mockup validated through v1–v46. Keep this file in sync with that source of
+   truth rather than diverging; GUIDE.md records every visual decision made on it. */
+:root {
+  --panel: #f2f0e9; /* side panels, title bar, status bar */
+  --canvas: #fffefb; /* area around the page — identical to the page */
+  --paper: #fffefb; /* the page */
+  --surface: #ffffff; /* inputs, menus */
+  --border: #dfdcd1;
+  --hover: #e6e3d8; /* neutral hover background */
+  --text: #2a2926;
+  --muted: #6f6c63;
+  --faint: #8b877d; /* scene names */
+  --accent: #b5522f; /* clay: everything that is clickable/active */
+  --accent-soft: #f4e3d9;
+  --on-accent: #ffffff;
+  --hit: #f6df8a; /* search hits */
+  --hit-current: #efb35a;
+  --hit-text: #3a2f00;
+  --ai-tint: #f6e6dd; /* AI modifications */
+  --ok: #2e8b57;
+  --warn: #a86a12;
+  --shadow: 0 1px 2px rgba(60, 50, 30, 0.08), 0 10px 30px rgba(60, 50, 30, 0.14);
+  --radius: 6px;
+  --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-font: "Times New Roman", "Liberation Serif", Times, serif;
+}
+
+:root[data-theme="dark"] {
+  --panel: #1f1e1d;
+  --canvas: #2b2a28;
+  --paper: #2b2a28;
+  --surface: #30302e;
+  --border: #3a3936;
+  --hover: #34332f;
+  --text: #ece9e1;
+  --muted: #a09d93;
+  --faint: #8a877d;
+  --accent: #e08a63;
+  --accent-soft: #46302a;
+  --on-accent: #1a1918;
+  --hit: #6a5717;
+  --hit-current: #94701a;
+  --hit-text: #fff3c4;
+  --ai-tint: #43322b;
+  --ok: #59c08a;
+  --warn: #e0b45c;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.5);
+}

@@ -1,0 +1,17 @@
+@import "./lib/styles/tokens.css";
+
+/* Minimal global reset — component-level styles (buttons, panels, etc.) live
+   with their Svelte components, not here. */
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--canvas);
+  color: var(--text);
+  font: 13px/1.4 var(--ui-font);
+}
