@@ -14,7 +14,6 @@
   import { blocksToDoc, docToBlocks, textToSlice } from "$lib/editor/convert";
   import { doc } from "$lib/stores/document.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
-  import { editorCursor } from "$lib/stores/editorCursor.svelte";
 
   let { sceneId, blocks }: { sceneId: string; blocks: string[] } = $props();
 
@@ -52,7 +51,6 @@
         }
         if (view.hasFocus()) {
           activeEditor.refresh(next);
-          editorCursor.set(sceneId, next.selection.$head.index(0));
           doc.setCurrentScene(sceneId);
         }
       },
@@ -67,7 +65,6 @@
       handleDOMEvents: {
         focus(v) {
           activeEditor.attach(v);
-          editorCursor.set(sceneId, v.state.selection.$head.index(0));
           doc.setCurrentScene(sceneId);
           return false;
         }

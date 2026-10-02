@@ -13,10 +13,6 @@ export type Op =
   | { kind: "insert-scene"; target: string; where: "before" | "after" | "end" } // "end": target is a chapter
   | { kind: "delete"; id: string }
   | { kind: "move-chapter"; id: string; target: string; where: "before" | "after" }
-  // Sc and Cp (GUIDE.md, Mise en forme): the line at the cursor becomes a title, the text after it
-  // goes under it. `id` is the scene the cursor is in; `before` and `after` are its text on each side.
-  | { kind: "split-scene"; id: string; title: string; before: string[]; after: string[] }
-  | { kind: "split-chapter"; id: string; title: string; before: string[]; after: string[] }
   | { kind: "copy-chapter"; id: string; target: string; where: "after" }
   | { kind: "copy-scene"; id: string; target: string; where: "after" | "into" }
   | { kind: "move-scene"; id: string; target: string; where: "before" | "after" | "into" }; // "into": target is a chapter, the scene goes last
@@ -26,7 +22,6 @@ export type PlannedChapter = {
   scenes: Scene[];
   filename?: string; // undefined without a project (demo data)
   isNew?: boolean; // created by this operation: it has no file yet
-  rebuild?: boolean; // the text of one of its scenes was replaced: its editors are built again
   from?: string; // for a copy: the file whose name (without its number) the copy keeps
   /** Present when the chapter file is written: its text, and the version it was made from. */
   written?: { text: string; version: number };
@@ -133,30 +128,6 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     scenes.splice(at, 0, scene);
     draft.scenes = scenes;
     focusId = scene.id;
-  } else if (op.kind === "split-scene" || op.kind === "split-chapter") {
-    const at = drafts.findIndex((d) => d.scenes.some((s) => s.id === op.id));
-    if (at < 0) return { error: "Scène introuvable." };
-    const draft = drafts[at];
-    if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
-    const k = draft.scenes.findIndex((s) => s.id === op.id);
-    const scene = draft.scenes[k];
-    const title = oneLine(op.title);
-    const head: Scene = { ...scene, paragraphs: op.before }; // keeps its title and identity
-    draft.rebuild = true;
-    if (op.kind === "split-scene") {
-      const next: Scene = { id: newId("s"), title, collapsed: false, paragraphs: op.after };
-      draft.scenes = [...draft.scenes.slice(0, k), head, next, ...draft.scenes.slice(k + 1)];
-      focusId = next.id;
-    } else {
-      // the chapter is cut here: what follows — the rest of this scene, under its own title, and the
-      // scenes after it — goes into a new chapter that takes the line as its title
-      const rest: Scene = { id: newId("s"), title: scene.title, collapsed: false, paragraphs: op.after };
-      const scenes = [rest, ...draft.scenes.slice(k + 1)];
-      const chapter: Chapter = { id: newId("c"), name: title, unloaded: false, mounted: false, scenes, version: 0 };
-      draft.scenes = [...draft.scenes.slice(0, k), head];
-      drafts.splice(at + 1, 0, { chapter, scenes, isNew: true });
-      focusId = rest.id;
-    }
   } else if (op.kind === "copy-chapter") {
     const src = drafts.find((d) => d.chapter.id === op.id);
     const at = drafts.findIndex((d) => d.chapter.id === op.target);
