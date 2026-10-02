@@ -158,8 +158,9 @@
   /* Unsaved changes: a neutral grey dot. The terracotta accent marks the
      current scene in the navigation and orange read as it, so no accent or
      warning colour is used here. */
-  /* Voluntary save with nothing to save: one blink, so the press is acknowledged.
-     The element is rebuilt for each press (keyed on the counter), which restarts it. */
+  /* The end of every save: one blink (also a voluntary save with nothing to save, so
+     the press is acknowledged). The element is rebuilt each time (keyed on the
+     counter), which restarts the animation. */
   .dot.blink {
     animation: dot-blink 0.5s ease-in-out 1;
   }

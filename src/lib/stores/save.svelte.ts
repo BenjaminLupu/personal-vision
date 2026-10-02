@@ -16,7 +16,8 @@ class SaveStore {
   state = $state<SaveState>("saved");
   lastSaved = $state<Date | null>(null);
   error = $state("");
-  /** Counts voluntary saves that found nothing to save: the indicator blinks once for each. */
+  /** Counts the saves that have just ended (and the voluntary ones that found nothing
+   * to save): the indicator blinks once for each. */
   pulse = $state(0);
 
   private idle: ReturnType<typeof setTimeout> | undefined;
@@ -80,6 +81,7 @@ class SaveStore {
     }
     this.saving = true;
     let ok = true;
+    let wrote = false;
     try {
       for (const chapter of doc.dirtyChapters) {
         const version = chapter.version ?? 0;
@@ -87,6 +89,7 @@ class SaveStore {
         try {
           await api.writeChapter(chapter.filename!, text);
           chapter.savedText = text;
+          wrote = true;
           // typing that happened while the file was being written stays unsaved
           if ((chapter.version ?? 0) === version) chapter.dirty = false;
         } catch (e) {
@@ -107,6 +110,7 @@ class SaveStore {
       this.state = "saved";
       this.error = "";
       this.lastSaved = new Date();
+      if (wrote) this.pulse++; // the end of a save, automatic or not
     }
     return ok;
   }
