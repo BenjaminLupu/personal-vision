@@ -101,6 +101,13 @@ fn write_chapter(filename: String, text: String, state: State<AppState>) -> Resu
 }
 
 #[tauri::command]
+fn apply_changes(changes: project::Changes, state: State<AppState>) -> Result<(), AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    project::apply_changes(&open.root, &changes)
+}
+
+#[tauri::command]
 fn close_project(state: State<AppState>) {
     *state.project.lock().unwrap() = None;
 }
@@ -111,7 +118,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, apply_changes, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

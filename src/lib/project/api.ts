@@ -27,6 +27,20 @@ export const closeProject = () => invoke<void>("close_project");
 export const readChapter = (filename: string, force = false) => invoke<string>("read_chapter", { filename, force });
 export const writeChapter = (filename: string, text: string) => invoke<void>("write_chapter", { filename, text });
 
+/** A structure operation as files: see `Changes` in src-tauri/src/project.rs. */
+export type Changes = {
+  write: { filename: string; text: string }[];
+  remove: string[];
+  archive: { name: string; text: string }[];
+};
+export const applyChanges = (changes: Changes) => invoke<void>("apply_changes", { changes });
+
+/** Asks before something is deleted; a plain browser confirm outside the app. */
+export async function confirmDelete(message: string, okLabel = "Supprimer"): Promise<boolean> {
+  if (!inTauri()) return window.confirm(message);
+  return ask(message, { title: "Supprimer", kind: "warning", okLabel, cancelLabel: "Annuler" });
+}
+
 export async function pickProjectFolder(): Promise<string | null> {
   const picked = await open({ directory: true, multiple: false, title: "Ouvrir un projet" });
   return typeof picked === "string" ? picked : null;

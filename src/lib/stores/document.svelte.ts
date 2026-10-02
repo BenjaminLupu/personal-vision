@@ -5,9 +5,10 @@
 // "compteur de scène indépendant" rule) — so there is nothing to "renumber"
 // after a move, unlike the DOM-based mockup this ports from (main-screen-v46).
 // Chapters come either from the demo data below (no project open) or from a
-// real project folder (`loadProject`, phase 2). Structural edits are still
-// in-memory only, so they are locked while a real project is open: they
-// become real file operations in phase 4 (see PLAN-DEV.md).
+// real project folder (`loadProject`, phase 2). Inserting and deleting are real
+// file operations (project/structure.ts, phase 4a); moving, copying and cutting
+// are still in-memory only, so they are locked while a real project is open
+// (steps 4b and 4c, see PLAN-DEV.md).
 import { DEFAULT_NUMBERING, prefixFor, type Numbering } from "$lib/project/styles";
 import { plainText } from "$lib/project/inline";
 
@@ -35,7 +36,9 @@ export type Chapter = {
 };
 
 let nextId = 100;
-const freshId = (prefix: string) => `${prefix}${++nextId}`;
+/** Ids are stable for the life of a chapter or scene: they do not follow file
+ * names, which change whenever the structure does (GUIDE.md, section 4). */
+export const newId = (prefix: string) => `${prefix}${++nextId}`;
 
 function initialChapters(): Chapter[] {
   return [
@@ -104,6 +107,9 @@ const MOUNT_RADIUS = 1;
  * the top, immediately bring it back). */
 const KEEP_RADIUS = MOUNT_RADIUS + 2;
 
+/** What `commitStructure` needs of a plan entry (see project/plan.ts). */
+export type PlannedEntry = { chapter: Chapter; scenes: Scene[]; filename?: string; written?: { text: string; version: number } };
+
 export type ClipboardEntry = { cut: boolean; kind: "chapter" | "scene"; id: string };
 
 class DocumentStore {
@@ -123,8 +129,8 @@ class DocumentStore {
   numbering = $state<Numbering>(DEFAULT_NUMBERING);
   project = $state<ProjectMeta | null>(null);
 
-  /** Structure changes are not written to disk yet (phase 4), so they are
-   * refused while a real project is open rather than silently diverging. */
+  /** Moves, copies and cuts are not written to disk yet (phase 4b/4c), so they
+   * are refused while a real project is open rather than silently diverging. */
   get structureLocked() {
     return this.project !== null;
   }
@@ -243,17 +249,32 @@ class DocumentStore {
    * current position survive a reload (external change) when they still exist. */
   loadProject(meta: ProjectMeta, chapters: Chapter[], numbering: Numbering) {
     const sameProject = this.project?.path === meta.path;
-    const keepChapter = sameProject && chapters.some((c) => c.id === this.currentChapterId && !c.unloaded);
-    const keepScene = sameProject && chapters.some((c) => c.scenes.some((s) => s.id === this.currentSceneId));
-    const keepSelection = sameProject && this.selectedId && (chapters.some((c) => c.id === this.selectedId) || chapters.some((c) => c.scenes.some((s) => s.id === this.selectedId)));
+    // ids belong to one load: a place is found again by its file and the scene's rank in it
+    const place = (id: string) => {
+      const chapter = this.chapters.find((c) => c.id === id);
+      if (chapter) return { file: chapter.filename, index: -1 };
+      const owner = this.chapterOf(id);
+      return owner ? { file: owner.filename, index: owner.scenes.findIndex((s) => s.id === id) } : null;
+    };
+    const find = (at: { file?: string; index: number } | null): string | null => {
+      const c = at && chapters.find((c) => c.filename === at.file);
+      return c ? (at.index < 0 ? c.id : (c.scenes[at.index]?.id ?? null)) : null;
+    };
+    const was = sameProject
+      ? { chapter: place(this.currentChapterId), scene: place(this.currentSceneId), selected: this.selectedId ? place(this.selectedId) : null }
+      : null;
+    const keepChapter = was && find(was.chapter);
+    const keepScene = was && find(was.scene);
+    const keepSelection = was && find(was.selected);
     this.project = meta;
     this.numbering = numbering;
     this.chapters = chapters;
     const first = chapters.find((c) => !c.unloaded) ?? chapters[0];
-    this.currentChapterId = keepChapter ? this.currentChapterId : (first?.id ?? "");
+    const kept = chapters.find((c) => c.id === keepChapter && !c.unloaded);
+    this.currentChapterId = kept?.id ?? first?.id ?? "";
     const current = chapters.find((c) => c.id === this.currentChapterId);
-    this.currentSceneId = keepScene ? this.currentSceneId : (current?.scenes[0]?.id ?? "");
-    if (!keepSelection) this.selectedId = null;
+    this.currentSceneId = (kept && keepScene) || (current?.scenes[0]?.id ?? "");
+    this.selectedId = keepSelection || null;
     this.clipboard = null;
     this.endDrag();
     this.mountAround(this.currentChapterId);
@@ -488,33 +509,29 @@ class DocumentStore {
     return { movedLabel: scene.title, synced };
   }
 
-  // ---- structure (menu: insert chapter/scene; see B4) ----
-  /** Create a brand-new scene/chapter, default title "…" (GUIDE.md, decision 84). */
-  insertScene(targetId: string, where: "before" | "after" | "end", title = "…") {
-    const scene: Scene = { id: freshId("s"), title, collapsed: false, paragraphs: [] };
-    const chapter = this.chapters.find((c) => c.id === targetId);
-    if (chapter) {
-      chapter.scenes.push(scene); // "Ajouter une scène" on a chapter row: added at the end
-    } else {
-      const owner = this.chapterOf(targetId)!;
-      const idx = owner.scenes.findIndex((s) => s.id === targetId);
-      owner.scenes.splice(where === "before" ? idx : idx + 1, 0, scene);
+  /** Puts the document into the shape a structure plan describes (after the
+   * disk has taken it): chapter order, scenes, file names, what was written. */
+  commitStructure(entries: PlannedEntry[], removedIds: string[]) {
+    for (const { chapter, scenes, filename, written } of entries) {
+      if (chapter.scenes !== scenes) chapter.scenes = scenes;
+      if (filename && chapter.filename !== filename) chapter.filename = filename;
+      if (written) {
+        chapter.savedText = written.text;
+        // typing that happened while the files were being written stays unsaved
+        if ((chapter.version ?? 0) === written.version) chapter.dirty = false;
+      }
     }
-    return scene;
-  }
-  insertChapter(targetId: string, where: "before" | "after", name = "…") {
-    const chapter: Chapter = { id: freshId("c"), name, unloaded: false, mounted: true, scenes: [] };
-    const idx = this.chapterIndex(targetId);
-    this.chapters.splice(where === "before" ? idx : idx + 1, 0, chapter);
-    return chapter;
+    this.chapters = entries.map((e) => e.chapter);
+    if (this.selectedId && removedIds.includes(this.selectedId)) this.selectedId = null;
+    if (this.clipboard && removedIds.includes(this.clipboard.id)) this.clipboard = null;
   }
 }
 
 function cloneChapter(c: Chapter): Chapter {
-  return { ...c, id: freshId("c"), occurrences: undefined, scenes: c.scenes.map(cloneScene) };
+  return { ...c, id: newId("c"), occurrences: undefined, scenes: c.scenes.map(cloneScene) };
 }
 function cloneScene(s: Scene): Scene {
-  return { ...s, id: freshId("s"), occurrences: undefined };
+  return { ...s, id: newId("s"), occurrences: undefined };
 }
 
 export const doc = new DocumentStore();

@@ -3,7 +3,8 @@
 
 use crate::error::AppError;
 use crate::sync_provider::{FileState, SyncProvider};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -78,6 +79,114 @@ pub fn write_chapter(root: &Path, name: &str, text: &str) -> Result<(), AppError
     if let Err(e) = fs::rename(&tmp, &path) {
         let _ = fs::remove_file(&tmp);
         return Err(e.into());
+    }
+    Ok(())
+}
+
+/// A structure operation (insert, move, delete…) expressed as the files to write.
+/// The interface works out the new files and their contents; this applies them.
+#[derive(Debug, Deserialize, Default)]
+pub struct Changes {
+    /// Chapters to write, under their final names (renumbered, renamed, new).
+    #[serde(default)]
+    pub write: Vec<FileWrite>,
+    /// Old chapter files that no longer exist under that name.
+    #[serde(default)]
+    pub remove: Vec<String>,
+    /// Text cut out of the project (a deleted scene or chapter), kept in
+    /// `resources/little-darlings/` (GUIDE.md, B5).
+    #[serde(default)]
+    pub archive: Vec<Archive>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FileWrite {
+    pub filename: String,
+    pub text: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Archive {
+    pub name: String,
+    pub text: String,
+}
+
+fn is_valid_archive_name(name: &str) -> bool {
+    name.len() <= 200 && !name.starts_with('.') && !name.contains(['/', '\\', '\0', ':', '*', '?', '"', '<', '>', '|']) && name.to_lowercase().ends_with(".md")
+}
+
+/// `name.md` → `name (2).md`, `name (3).md`… until it is free.
+fn free_name(dir: &Path, name: &str) -> PathBuf {
+    let first = dir.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let stem = name.strip_suffix(".md").unwrap_or(name);
+    (2..).map(|n| dir.join(format!("{stem} ({n}).md"))).find(|p| !p.exists()).expect("an unused name exists")
+}
+
+/// Applies a structure operation. Every new text is first written to a hidden
+/// temporary file, and nothing existing is touched until all of them are on
+/// disk: a failure while writing leaves the project as it was. Only then are
+/// the old files removed and the temporary files renamed to their final names
+/// (which may be the old names of other chapters, hence that order).
+pub fn apply_changes(root: &Path, changes: &Changes) -> Result<(), AppError> {
+    for w in &changes.write {
+        chapter_path(root, &w.filename)?;
+    }
+    for r in &changes.remove {
+        chapter_path(root, r)?;
+    }
+    for a in &changes.archive {
+        if !is_valid_archive_name(&a.name) {
+            return Err(AppError::new("invalid-name", format!("Nom de fichier invalide : {}", a.name)));
+        }
+    }
+
+    if !changes.archive.is_empty() {
+        let dir = root.join("resources").join("little-darlings");
+        fs::create_dir_all(&dir)?;
+        for a in &changes.archive {
+            fs::write(free_name(&dir, &a.name), a.text.as_bytes())?;
+        }
+    }
+
+    let mut temps: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for (i, w) in changes.write.iter().enumerate() {
+        let tmp = root.join(format!(".{i}.pvtmp"));
+        let written = fs::File::create(&tmp).and_then(|mut f| {
+            f.write_all(w.text.as_bytes())?;
+            f.sync_all()
+        });
+        if let Err(e) = written {
+            let _ = fs::remove_file(&tmp);
+            for (t, _) in &temps {
+                let _ = fs::remove_file(t);
+            }
+            return Err(e.into());
+        }
+        temps.push((tmp, root.join(&w.filename)));
+    }
+
+    // renaming over an existing file replaces it, so chapters can swap names
+    let mut first_error = None;
+    for (tmp, target) in temps {
+        if let Err(e) = fs::rename(&tmp, &target) {
+            let _ = fs::remove_file(&tmp);
+            first_error.get_or_insert(e);
+        }
+    }
+    if let Some(e) = first_error {
+        return Err(e.into()); // the old files are still there: nothing is lost
+    }
+
+    let targets: HashSet<&str> = changes.write.iter().map(|w| w.filename.as_str()).collect();
+    for r in changes.remove.iter().filter(|r| !targets.contains(r.as_str())) {
+        match fs::remove_file(root.join(r)) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
     }
     Ok(())
 }
@@ -166,6 +275,89 @@ mod tests {
         let leftovers: Vec<_> = fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
         assert_eq!(leftovers.len(), 1);
         assert!(write_chapter(dir.path(), "../evil.md", "x").is_err());
+    }
+
+    #[test]
+    fn a_renumbering_shifts_files_without_losing_any() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("01-a.md"), "A").unwrap();
+        fs::write(dir.path().join("02-b.md"), "B").unwrap();
+        // a chapter is inserted in second place: b moves to 03
+        apply_changes(
+            dir.path(),
+            &Changes {
+                write: vec![
+                    FileWrite { filename: "02-new.md".into(), text: "N".into() },
+                    FileWrite { filename: "03-b.md".into(), text: "B2".into() },
+                ],
+                remove: vec!["02-b.md".into()],
+                archive: vec![],
+            },
+        )
+        .unwrap();
+        assert_eq!(fs::read_to_string(dir.path().join("01-a.md")).unwrap(), "A");
+        assert_eq!(fs::read_to_string(dir.path().join("02-new.md")).unwrap(), "N");
+        assert_eq!(fs::read_to_string(dir.path().join("03-b.md")).unwrap(), "B2");
+        assert!(!dir.path().join("02-b.md").exists());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 3, "no temporary file is left");
+    }
+
+    #[test]
+    fn two_chapters_can_swap_names() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("01-a.md"), "A").unwrap();
+        fs::write(dir.path().join("02-b.md"), "B").unwrap();
+        apply_changes(
+            dir.path(),
+            &Changes {
+                write: vec![
+                    FileWrite { filename: "01-a.md".into(), text: "B".into() },
+                    FileWrite { filename: "02-b.md".into(), text: "A".into() },
+                ],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(fs::read_to_string(dir.path().join("01-a.md")).unwrap(), "B");
+        assert_eq!(fs::read_to_string(dir.path().join("02-b.md")).unwrap(), "A");
+    }
+
+    #[test]
+    fn cut_out_text_goes_to_little_darlings_without_overwriting_earlier_cuts() {
+        let dir = tempdir().unwrap();
+        let cut = |text: &str| Changes {
+            archive: vec![Archive { name: "03-10-2026 14-32 - scène - La tempête.md".into(), text: text.into() }],
+            ..Default::default()
+        };
+        apply_changes(dir.path(), &cut("première")).unwrap();
+        apply_changes(dir.path(), &cut("seconde")).unwrap();
+        let folder = dir.path().join("resources").join("little-darlings");
+        assert_eq!(fs::read_to_string(folder.join("03-10-2026 14-32 - scène - La tempête.md")).unwrap(), "première");
+        assert_eq!(fs::read_to_string(folder.join("03-10-2026 14-32 - scène - La tempête (2).md")).unwrap(), "seconde");
+    }
+
+    #[test]
+    fn bad_names_are_refused_before_anything_is_touched() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("01-a.md"), "A").unwrap();
+        let bad = Changes {
+            write: vec![
+                FileWrite { filename: "01-a.md".into(), text: "CHANGED".into() },
+                FileWrite { filename: "../evil.md".into(), text: "x".into() },
+            ],
+            ..Default::default()
+        };
+        assert_eq!(apply_changes(dir.path(), &bad).unwrap_err().code, "invalid-name");
+        assert_eq!(fs::read_to_string(dir.path().join("01-a.md")).unwrap(), "A");
+        let bad_archive = Changes { archive: vec![Archive { name: "../x.md".into(), text: "x".into() }], ..Default::default() };
+        assert_eq!(apply_changes(dir.path(), &bad_archive).unwrap_err().code, "invalid-name");
+        assert!(!dir.path().join("resources").exists());
+    }
+
+    #[test]
+    fn removing_a_file_that_is_already_gone_is_not_an_error() {
+        let dir = tempdir().unwrap();
+        apply_changes(dir.path(), &Changes { remove: vec!["09-gone.md".into()], ..Default::default() }).unwrap();
     }
 
     #[test]

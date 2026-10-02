@@ -51,6 +51,24 @@ class SaveStore {
     return ok;
   }
 
+  /** Runs `fn` (a structure operation, which rewrites and renames files) with no
+   * save in progress and none able to start: what is typed is written first,
+   * and a save that comes due meanwhile waits for the end. Resolves to null
+   * when the pending text could not be written. */
+  async exclusive<T>(fn: () => Promise<T>): Promise<T | null> {
+    while (this.saving) await new Promise((r) => setTimeout(r, 25));
+    if (!(await this.saveAll())) return null;
+    while (this.saving) await new Promise((r) => setTimeout(r, 25));
+    this.saving = true;
+    try {
+      return await fn();
+    } finally {
+      this.saving = false;
+      this.again = false;
+      if (doc.dirtyChapters.length) this.schedule();
+    }
+  }
+
   /** Writes every changed chapter now. Resolves to false if any write failed. */
   async saveAll(): Promise<boolean> {
     activeEditor.flushAll();

@@ -1,0 +1,176 @@
+// Structure operations as a plan (GUIDE.md, B4/B5): given the chapters as they
+// are and an operation, works out what the project folder must become — which
+// chapter files to write under which names, which to remove, which text goes to
+// little-darlings — without touching the document or the disk. The caller
+// applies the plan to the disk, and only if that worked, to the document.
+import { newId, type Chapter, type Scene } from "$lib/stores/document.svelte";
+import { DEFAULT_TITLE } from "./markdown";
+import type { Numbering } from "./styles";
+import { serializeChapter } from "./serialize";
+
+export type Op =
+  | { kind: "insert-chapter"; target: string | null; where: "before" | "after" } // null target: at the end
+  | { kind: "insert-scene"; target: string; where: "before" | "after" | "end" } // "end": target is a chapter
+  | { kind: "delete"; id: string };
+
+export type PlannedChapter = {
+  chapter: Chapter;
+  scenes: Scene[];
+  filename?: string; // undefined without a project (demo data)
+  /** Present when the chapter file is written: its text, and the version it was made from. */
+  written?: { text: string; version: number };
+};
+
+export type Plan = {
+  chapters: PlannedChapter[];
+  write: { filename: string; text: string }[];
+  remove: string[];
+  archive: { name: string; text: string }[];
+  removedIds: string[];
+  /** Where the cursor goes afterwards: the new item, or what is next to the deleted one. */
+  focusId: string | null;
+};
+
+export type PlanContext = { numbering: Numbering; real: boolean; now: Date };
+
+const FILE = /^(\d+)([-_ ]*)(.*?)(\.md)$/i;
+export const NEW_CHAPTER_SLUG = "sans-titre";
+
+/** The file name of the chapter at `rank`: only the numeric prefix follows the
+ * rank, the rest of the name is kept as it was (GUIDE.md, section 4). */
+export function filenameFor(rank: number, width: number, old?: string): string {
+  const number = String(rank).padStart(width, "0");
+  if (!old) return `${number}-${NEW_CHAPTER_SLUG}.md`;
+  const m = FILE.exec(old);
+  return m ? `${number}${m[2]}${m[3]}${m[4]}` : `${number}-${old}`;
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** "03-10-2026 14-32": the date and time a text left the project (GUIDE.md, B5). */
+export function stamp(d: Date): string {
+  return `${pad2(d.getDate())}-${pad2(d.getMonth() + 1)}-${d.getFullYear()} ${pad2(d.getHours())}-${pad2(d.getMinutes())}`;
+}
+
+/** A title made safe to appear in a file name. */
+export function fileSafe(title: string): string {
+  const s = title
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\.+/, "")
+    .slice(0, 80)
+    .trim();
+  return s || DEFAULT_TITLE;
+}
+
+export const sceneHasText = (s: Scene) => s.paragraphs.some((p) => p.trim() !== "");
+
+const oneLine = (title: string) => title.replace(/\s*\n\s*/g, " ").trim() || DEFAULT_TITLE;
+
+function unavailable(c: Chapter): string {
+  return c.unloaded
+    ? `« ${c.filename ?? c.name} » n’est disponible qu’en ligne : rendez-le disponible sur cet appareil, puis recommencez.`
+    : `« ${c.filename ?? c.name} » est illisible (fichier non UTF-8) : impossible de le renuméroter ou de le supprimer.`;
+}
+
+function firstScene(chapters: Chapter[], chapterId: string): number {
+  let n = 1;
+  for (const c of chapters) {
+    if (c.id === chapterId) break;
+    n += c.scenes.length;
+  }
+  return n;
+}
+
+export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Plan | { error: string } {
+  const drafts: PlannedChapter[] = chapters.map((chapter) => ({ chapter, scenes: chapter.scenes, filename: chapter.filename }));
+  const archive: Plan["archive"] = [];
+  const removedIds: string[] = [];
+  const remove: string[] = [];
+  let focusId: string | null = null;
+  const when = stamp(ctx.now);
+
+  if (op.kind === "insert-chapter") {
+    const chapter: Chapter = { id: newId("c"), name: DEFAULT_TITLE, unloaded: false, mounted: false, scenes: [], version: 0 };
+    let at = drafts.length;
+    if (op.target !== null) {
+      const i = drafts.findIndex((d) => d.chapter.id === op.target);
+      if (i < 0) return { error: "Chapitre introuvable." };
+      at = op.where === "after" ? i + 1 : i;
+    }
+    drafts.splice(at, 0, { chapter, scenes: [] });
+    focusId = chapter.id;
+  } else if (op.kind === "insert-scene") {
+    const byChapter = op.where === "end";
+    const draft = drafts.find((d) => (byChapter ? d.chapter.id === op.target : d.scenes.some((s) => s.id === op.target)));
+    if (!draft) return { error: "Emplacement introuvable." };
+    if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
+    const scene: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: [] };
+    const scenes = draft.scenes.slice();
+    const at = byChapter ? scenes.length : scenes.findIndex((s) => s.id === op.target) + (op.where === "after" ? 1 : 0);
+    scenes.splice(at, 0, scene);
+    draft.scenes = scenes;
+    focusId = scene.id;
+  } else {
+    const chapterIdx = drafts.findIndex((d) => d.chapter.id === op.id);
+    if (chapterIdx >= 0) {
+      const { chapter } = drafts[chapterIdx];
+      if (chapter.unloaded || chapter.note) return { error: unavailable(chapter) };
+      if (chapter.filename) {
+        remove.push(chapter.filename);
+        if (ctx.real && chapter.scenes.length) {
+          const text = chapter.savedText ?? serializeChapter(chapter, ctx.numbering, chapterIdx + 1, firstScene(chapters, chapter.id));
+          archive.push({ name: `${when} - chapitre - ${chapter.filename}`, text });
+        }
+      }
+      removedIds.push(chapter.id, ...chapter.scenes.map((s) => s.id));
+      drafts.splice(chapterIdx, 1);
+      // the cursor goes to the chapter that took its place, or the one before; one that cannot be opened (online only) will not do
+      const near = [...drafts.slice(chapterIdx), ...drafts.slice(0, chapterIdx).reverse()].find((d) => !d.chapter.unloaded);
+      focusId = near?.chapter.id ?? null;
+    } else {
+      const draft = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
+      if (!draft) return { error: "Élément introuvable." };
+      const at = draft.scenes.findIndex((s) => s.id === op.id);
+      const scene = draft.scenes[at];
+      if (ctx.real && sceneHasText(scene)) {
+        const body = scene.paragraphs.map((p) => p.replace(/\n/g, "  \n")).join("\n\n");
+        archive.push({ name: `${when} - scène - ${fileSafe(scene.title)}.md`, text: `## ${oneLine(scene.title)}\n\n${body}\n` });
+      }
+      removedIds.push(scene.id);
+      const scenes = draft.scenes.slice();
+      scenes.splice(at, 1);
+      draft.scenes = scenes;
+      focusId = (scenes[at] ?? scenes[at - 1])?.id ?? draft.chapter.id;
+    }
+  }
+
+  const write: Plan["write"] = [];
+  if (ctx.real) {
+    // every file takes the number of its rank; the width only ever grows
+    const width = Math.max(2, String(drafts.length).length, ...chapters.map((c) => FILE.exec(c.filename ?? "")?.[1].length ?? 0));
+    let first = 1;
+    for (const [i, d] of drafts.entries()) {
+      const old = d.chapter;
+      const rank = i + 1;
+      d.filename = filenameFor(rank, width, old.filename);
+      const isNew = !old.filename;
+      const renamed = !isNew && d.filename !== old.filename;
+      // the numbers written inside the file follow the chapter's and its scenes' places
+      const shifted = !isNew && (chapters.indexOf(old) + 1 !== rank || firstScene(chapters, old.id) !== first);
+      const edited = d.scenes !== old.scenes;
+      if (renamed && (old.unloaded || old.note)) return { error: unavailable(old) };
+      if (!old.unloaded && !old.note && (isNew || renamed || shifted || edited)) {
+        const text = serializeChapter({ name: old.name, scenes: d.scenes }, ctx.numbering, rank, first);
+        if (isNew || renamed || text !== old.savedText) {
+          d.written = { text, version: old.version ?? 0 };
+          write.push({ filename: d.filename, text });
+        }
+        if (renamed && old.filename) remove.push(old.filename);
+      }
+      first += d.scenes.length;
+    }
+  }
+
+  return { chapters: drafts, write, remove, archive, removedIds, focusId };
+}

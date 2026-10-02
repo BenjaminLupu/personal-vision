@@ -4,7 +4,7 @@
 // download it — GUIDE.md, D1). Changes made outside the app are folded in
 // chapter by chapter, without ever overwriting unsaved typing.
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { doc, type Chapter, type Scene } from "$lib/stores/document.svelte";
+import { doc, newId, type Chapter, type Scene } from "$lib/stores/document.svelte";
 import { save } from "$lib/stores/save.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
@@ -17,26 +17,20 @@ function nameFromFilename(filename: string): string {
   return filename.replace(/\.md$/i, "").replace(/^\d+[-_ ]*/, "").replace(/[-_]+/g, " ") || "…";
 }
 
-const sceneId = (filename: string, index: number) => `${filename}#${index}`;
-
-function scenesOf(filename: string, parsed: ParsedChapter, collapsedBefore?: Map<string, boolean>): Scene[] {
-  return parsed.scenes.map((s, i) => ({
-    id: sceneId(filename, i),
-    title: s.title,
-    collapsed: collapsedBefore?.get(sceneId(filename, i)) ?? false,
-    paragraphs: s.paragraphs
-  }));
+/** `collapsedBefore`: which scenes were folded, by rank, when the chapter is read again. */
+function scenesOf(parsed: ParsedChapter, collapsedBefore?: boolean[]): Scene[] {
+  return parsed.scenes.map((s, i) => ({ id: newId("s"), title: s.title, collapsed: collapsedBefore?.[i] ?? false, paragraphs: s.paragraphs }));
 }
 
 async function readOne(file: api.ChapterFile, numbering: Numbering): Promise<Chapter> {
-  const base = { id: file.filename, filename: file.filename, mounted: false };
+  const base = { id: newId("c"), filename: file.filename, mounted: false };
   if (file.state === "online-only") {
     return { ...base, name: nameFromFilename(file.filename), unloaded: true, scenes: [] };
   }
   try {
     const text = await api.readChapter(file.filename);
     const parsed = parseChapter(text, numbering);
-    return { ...base, name: parsed.name, unloaded: false, scenes: scenesOf(file.filename, parsed), savedText: text };
+    return { ...base, name: parsed.name, unloaded: false, scenes: scenesOf(parsed), savedText: text };
   } catch {
     return { ...base, name: nameFromFilename(file.filename), unloaded: false, note: "illisible", scenes: [] };
   }
@@ -109,6 +103,13 @@ async function syncExternal(paths: string[]) {
     }
   }
 
+  if (structural && !paths.includes("resources/styles.yaml")) {
+    // our own structure changes also show up as files appearing and disappearing:
+    // only a listing that differs from what we hold is a real external change
+    const listed = (await api.openProjectAt(project.path)).chapters.map((f) => f.filename);
+    structural = listed.length !== doc.chapters.length || listed.some((f, i) => f !== doc.chapters[i].filename);
+  }
+
   if (structural) {
     if (doc.dirtyChapters.length) {
       toast.show("Des fichiers du projet ont changé ailleurs : enregistrez, puis rouvrez le projet (Ctrl+O).");
@@ -127,9 +128,9 @@ async function syncExternal(paths: string[]) {
         continue;
       }
     }
-    const collapsed = new Map(chapter.scenes.map((s) => [s.id, s.collapsed]));
+    const collapsed = chapter.scenes.map((s) => s.collapsed);
     const parsed = parseChapter(text, doc.numbering);
-    doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(chapter.filename!, parsed, collapsed), text);
+    doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed, collapsed), text);
     toast.show(`« ${chapter.filename} » rechargé : modification externe.`);
   }
 }

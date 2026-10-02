@@ -1,0 +1,68 @@
+// Structure operations on the open project (GUIDE.md, B4/B5): insert, delete…
+// Each one is worked out as a plan (plan.ts), applied to the disk in one go
+// (the Rust side writes everything to temporary files first), and only then
+// shown in the document, so the navigation and the paper never get ahead of
+// the files.
+import { doc } from "$lib/stores/document.svelte";
+import { save } from "$lib/stores/save.svelte";
+import { activeEditor } from "$lib/stores/activeEditor.svelte";
+import { toast } from "$lib/stores/toast.svelte";
+import { planStructure, sceneHasText, type Op } from "./plan";
+import * as api from "./api";
+
+let busy = false;
+
+function confirmationFor(id: string): { message: string; label: string } {
+  const chapter = doc.chapters.find((c) => c.id === id);
+  if (chapter) {
+    const n = chapter.scenes.length;
+    return {
+      message: n
+        ? `Supprimer le chapitre « ${doc.chapterTitle(chapter)} » et ses ${n} scène${n > 1 ? "s" : ""} ?\n\nSon fichier sera conservé dans resources/little-darlings/.`
+        : `Supprimer le chapitre vide « ${doc.chapterTitle(chapter)} » ?`,
+      label: "Supprimer le chapitre"
+    };
+  }
+  const scene = doc.findScene(id);
+  return {
+    message: scene && sceneHasText(scene)
+      ? `Supprimer la scène « ${scene.title} » ?\n\nSon texte sera conservé dans resources/little-darlings/.`
+      : `Supprimer la scène vide « ${scene?.title ?? ""} » ?`,
+    label: "Supprimer la scène"
+  };
+}
+
+/** Runs a structure operation. Resolves to the id the cursor should go to
+ * (the new item, or one next to the deleted one), or null if nothing changed. */
+export async function runStructure(op: Op): Promise<{ focusId: string | null } | null> {
+  if (busy) return null;
+  busy = true;
+  try {
+    if (op.kind === "delete") {
+      const { message, label } = confirmationFor(op.id);
+      if (!(await api.confirmDelete(message, label))) return null;
+    }
+    activeEditor.flushAll(); // the last typing must be in the document before it is rewritten
+    const real = doc.project !== null;
+    const run = async () => {
+      const plan = planStructure(doc.chapters, op, { numbering: doc.numbering, real, now: new Date() });
+      if ("error" in plan) {
+        toast.show(plan.error);
+        return null;
+      }
+      if (real) {
+        try {
+          await api.applyChanges({ write: plan.write, remove: plan.remove, archive: plan.archive });
+        } catch (e) {
+          toast.show("Opération annulée — " + api.describeError(e));
+          return null;
+        }
+      }
+      doc.commitStructure(plan.chapters, plan.removedIds);
+      return { focusId: plan.focusId };
+    };
+    return real ? await save.exclusive(run) : await run();
+  } finally {
+    busy = false;
+  }
+}

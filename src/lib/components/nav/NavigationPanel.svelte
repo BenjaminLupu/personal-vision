@@ -5,6 +5,8 @@
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
+  import { runStructure } from "$lib/project/structure";
+  import type { Op } from "$lib/project/plan";
 
   let navFocus = $state(false);
 
@@ -16,15 +18,42 @@
   });
   let dropTarget = $state<{ id: string; pos: "before" | "after" | "into" } | null>(null);
 
-  const notYet = () => toast.show("Pas encore disponible dans cette phase.");
-
-  // Structure changes are in-memory only for now, so a real project refuses
-  // them instead of showing changes that were never written (PLAN-DEV, phase 4).
+  // Moving, copying and cutting are still in-memory only (steps 4b and 4c of
+  // PLAN-DEV), so a real project refuses them rather than showing changes that
+  // were never written.
   const locked = () => {
     if (!doc.structureLocked) return false;
-    toast.show("Réorganiser les fichiers arrive en phase 4 : pas encore possible sur un vrai projet.");
+    toast.show("Déplacer, copier et couper ne sont pas encore possibles sur un vrai projet.");
     return true;
   };
+
+  /** Inserts or deletes, then takes the cursor to the new item (or, after a
+   * deletion, to the neighbour — only when the cursor was in what was deleted). */
+  async function structure(op: Op) {
+    const cursorInside =
+      op.kind === "delete" &&
+      (op.id === doc.currentChapterId || op.id === doc.currentSceneId);
+    const res = await runStructure(op);
+    if (!res) return;
+    if (op.kind !== "delete" || cursorInside) {
+      if (res.focusId) await navigate(res.focusId);
+      else if (op.kind === "delete") doc.currentSceneId = doc.currentChapterId = "";
+    }
+  }
+
+  /** Renaming happens in the paper, where the title is: go there and select it. */
+  async function rename(id: string) {
+    const chapter = doc.chapters.find((c) => c.id === id);
+    if (chapter?.unloaded) {
+      toast.show("Chapitre non chargé : impossible de le renommer.");
+      return;
+    }
+    await navigate(id);
+    const title = document.getElementById((chapter ? "ch-" : "sc-") + id)?.querySelector<HTMLElement>(".title-text");
+    if (!title) return;
+    title.focus();
+    getSelection()?.selectAllChildren(title);
+  }
 
   // A click takes the paper to that chapter or scene (GUIDE.md, B1).
   // A click jumps straight to the destination (no scrolling animation: with a
@@ -98,17 +127,17 @@
     doc.select(c.id);
     navFocus = true;
     const items: MenuEntry[] = [
-      { label: "Insérer un chapitre avant", action: () => locked() || doc.insertChapter(c.id, "before") },
-      { label: "Insérer un chapitre après", action: () => locked() || doc.insertChapter(c.id, "after") },
-      { label: "Ajouter une scène", action: () => locked() || doc.insertScene(c.id, "end") },
+      { label: "Insérer un chapitre avant", action: () => structure({ kind: "insert-chapter", target: c.id, where: "before" }) },
+      { label: "Insérer un chapitre après", action: () => structure({ kind: "insert-chapter", target: c.id, where: "after" }) },
+      { label: "Ajouter une scène", action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) },
       { sep: true },
       { label: "Couper", shortcut: "Ctrl+X", action: () => onCopy(true) },
       { label: "Copier", shortcut: "Ctrl+C", action: () => onCopy(false) },
       { label: "Coller", shortcut: "Ctrl+V", disabled: !doc.clipboard, action: onPaste },
       { sep: true },
-      { label: "Renommer", action: notYet },
+      { label: "Renommer", action: () => rename(c.id) },
       { sep: true },
-      { label: "Supprimer", danger: true, action: notYet }
+      { label: "Supprimer", danger: true, action: () => structure({ kind: "delete", id: c.id }) }
     ];
     contextMenu.showAt(e.clientX, e.clientY, items);
   }
@@ -117,16 +146,16 @@
     doc.select(sceneId);
     navFocus = true;
     const items: MenuEntry[] = [
-      { label: "Insérer une scène avant", action: () => locked() || doc.insertScene(sceneId, "before") },
-      { label: "Insérer une scène après", action: () => locked() || doc.insertScene(sceneId, "after") },
+      { label: "Insérer une scène avant", action: () => structure({ kind: "insert-scene", target: sceneId, where: "before" }) },
+      { label: "Insérer une scène après", action: () => structure({ kind: "insert-scene", target: sceneId, where: "after" }) },
       { sep: true },
       { label: "Couper", shortcut: "Ctrl+X", action: () => onCopy(true) },
       { label: "Copier", shortcut: "Ctrl+C", action: () => onCopy(false) },
       { label: "Coller", shortcut: "Ctrl+V", disabled: !doc.clipboard, action: onPaste },
       { sep: true },
-      { label: "Renommer", action: notYet },
+      { label: "Renommer", action: () => rename(sceneId) },
       { sep: true },
-      { label: "Supprimer", danger: true, action: notYet }
+      { label: "Supprimer", danger: true, action: () => structure({ kind: "delete", id: sceneId }) }
     ];
     contextMenu.showAt(e.clientX, e.clientY, items);
   }
@@ -207,12 +236,12 @@
       {
         label: "Chapitre",
         shortcut: "+",
-        action: () => locked() || doc.insertChapter(resolveTargetChapterId() ?? doc.chapters.at(-1)!.id, "after")
+        action: () => structure({ kind: "insert-chapter", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
       },
       {
         label: "Scène",
         shortcut: "+",
-        action: () => locked() || doc.insertScene(resolveTargetChapterId() ?? doc.currentChapterId, "end")
+        action: () => structure({ kind: "insert-scene", target: resolveTargetChapterId() ?? doc.currentChapterId, where: "end" })
       }
     ];
     contextMenu.showAt(b.left, b.bottom + 4, items);
