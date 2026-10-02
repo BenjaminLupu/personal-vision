@@ -1,7 +1,13 @@
 <script lang="ts">
   // A chapter or scene title: one line of plain text, edited in place. Empty
-  // means "…", the default title (GUIDE.md, decision 84).
-  let { value, onchange, onfocus }: { value: string; onchange: (value: string) => void; onfocus?: () => void } = $props();
+  // means "…", the default title (GUIDE.md, decision 84). Enter ends the edit
+  // and calls `onenter`, which takes the cursor on into the text below.
+  let {
+    value,
+    onchange,
+    onfocus,
+    onenter
+  }: { value: string; onchange: (value: string) => void; onfocus?: () => void; onenter?: () => void } = $props();
 
   let el: HTMLSpanElement | undefined = $state();
 
@@ -29,6 +35,7 @@
     if (e.key === "Enter") {
       e.preventDefault();
       el?.blur();
+      onenter?.();
     }
   }}
   onblur={() => {

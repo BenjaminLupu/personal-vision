@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { doc } from "$lib/stores/document.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
@@ -22,6 +23,18 @@
       { label: "Rechercher", shortcut: "Ctrl+F", action: notYet }
     ];
     contextMenu.showAt(e.clientX, e.clientY, items);
+  }
+
+  /** Enter in a title: the cursor goes to the start of the scene's text — or, for
+   * a chapter, of its first scene — unfolding the scene if it was folded. */
+  async function enterText(sceneId: string | undefined) {
+    const scene = sceneId ? doc.findScene(sceneId) : undefined;
+    if (!sceneId || !scene) return;
+    if (scene.collapsed) {
+      scene.collapsed = false;
+      await tick();
+    }
+    activeEditor.focusStart(sceneId);
   }
 
   // Only mounted chapters are shown — the rest aren't "loaded" yet (GUIDE.md,
@@ -131,6 +144,7 @@
           value={c.name}
           onchange={(v) => doc.setChapterName(c.id, v)}
           onfocus={() => doc.setCurrentChapter(c.id)}
+          onenter={() => enterText(c.scenes[0]?.id)}
         />
       </h1>
       {#each c.scenes as s (s.id)}
@@ -146,6 +160,7 @@
             value={s.title}
             onchange={(v) => doc.setSceneTitle(s.id, v)}
             onfocus={() => doc.setCurrentScene(s.id)}
+            onenter={() => enterText(s.id)}
           />
         </h2>
         <!-- a folded scene shows its title only and needs no editor (GUIDE.md, B3);
