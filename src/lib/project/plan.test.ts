@@ -43,7 +43,7 @@ describe("inserting a chapter", () => {
     expect(p.chapters.map((c) => c.filename)).toEqual(["01-alpha.md", "02-sans-titre.md", "03-beta.md", "04-gamma.md"]);
     expect(p.write.map((w) => w.filename)).toEqual(["02-sans-titre.md", "03-beta.md", "04-gamma.md"]); // the first one is untouched
     expect(p.remove).toEqual(["02-beta.md", "03-gamma.md"]);
-    expect(p.write[0].text).toBe("# Chapitre 2 – …\n\n## -3- …\n"); // a chapter always has a scene
+    expect(p.write[0].text).toBe("# Chapitre 2 – …\n\n## -3- …\n"); // a new chapter comes with a scene
     expect(p.write[1].text.startsWith("# Chapitre 3 – B\n")).toBe(true);
     expect(p.focusId).toBe(p.chapters[1].scenes[0].id);
   });
@@ -107,8 +107,11 @@ describe("deleting", () => {
     expect(plan(chapters, { kind: "delete", id: "02-beta.md/s0" }).archive).toEqual([]);
   });
 
-  it("refuses to delete the only scene of a chapter: a chapter always has one", () => {
-    expect(planStructure(project(), { kind: "delete", id: "03-gamma.md/s0" }, ctx)).toHaveProperty("error");
+  it("lets a chapter lose its last scene, and sends the cursor to the chapter", () => {
+    const p = plan(project(), { kind: "delete", id: "03-gamma.md/s0" });
+    expect(p.chapters[2].scenes).toEqual([]);
+    expect(p.write[0].text).toBe("# Chapitre 3 – C\n");
+    expect(p.focusId).toBe("id-03-gamma.md");
   });
 
   it("moves a deleted chapter's file to little-darlings as it was, and renames the later ones", () => {

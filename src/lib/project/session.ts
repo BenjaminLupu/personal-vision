@@ -8,7 +8,7 @@ import { doc, newId, type Chapter, type Scene } from "$lib/stores/document.svelt
 import { save } from "$lib/stores/save.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
-import { DEFAULT_TITLE, parseChapter, type ParsedChapter } from "./markdown";
+import { parseChapter, type ParsedChapter } from "./markdown";
 import { parseNumbering, type Numbering } from "./styles";
 import * as api from "./api";
 
@@ -19,9 +19,7 @@ function nameFromFilename(filename: string): string {
 
 /** `collapsedBefore`: which scenes were folded, by rank, when the chapter is read again. */
 function scenesOf(parsed: ParsedChapter, collapsedBefore?: boolean[]): Scene[] {
-  // a chapter always has at least one scene: a file with only a title gets an empty one
-  const scenes = parsed.scenes.length ? parsed.scenes : [{ title: DEFAULT_TITLE, paragraphs: [] }];
-  return scenes.map((s, i) => ({ id: newId("s"), title: s.title, collapsed: collapsedBefore?.[i] ?? false, paragraphs: s.paragraphs }));
+  return parsed.scenes.map((s, i) => ({ id: newId("s"), title: s.title, collapsed: collapsedBefore?.[i] ?? false, paragraphs: s.paragraphs }));
 }
 
 async function readOne(file: api.ChapterFile, numbering: Numbering): Promise<Chapter> {

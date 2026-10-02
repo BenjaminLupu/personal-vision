@@ -91,7 +91,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
   const when = stamp(ctx.now);
 
   if (op.kind === "insert-chapter") {
-    // a chapter always has at least one scene
+    // a new chapter comes with a default scene (it may later lose it and be empty)
     const scene: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: [] };
     const chapter: Chapter = { id: newId("c"), name: DEFAULT_TITLE, unloaded: false, mounted: false, scenes: [scene], version: 0 };
     let at = drafts.length;
@@ -133,9 +133,6 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     } else {
       const draft = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
       if (!draft) return { error: "Élément introuvable." };
-      if (draft.scenes.length === 1 && !draft.chapter.unloaded) {
-        return { error: "Un chapitre a toujours au moins une scène : supprimez plutôt le chapitre." };
-      }
       const at = draft.scenes.findIndex((s) => s.id === op.id);
       const scene = draft.scenes[at];
       if (ctx.real && sceneHasText(scene)) {
