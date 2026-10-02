@@ -448,7 +448,10 @@
   .row.chapter.current.reading .name {
     color: var(--accent);
   }
-  .row.selected {
+  /* A row that is both selected and where the cursor is needs no highlight: the
+     coloured title (chapter) or the dot (scene) already says so. The tint only
+     marks a selection elsewhere — the target of a right-click or a paste. */
+  .row.selected:not(.current) {
     background: var(--accent-soft);
   }
   .row.cut,
