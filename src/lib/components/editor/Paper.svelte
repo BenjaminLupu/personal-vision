@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { doc } from "$lib/stores/document.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
@@ -27,9 +28,11 @@
   // B2: chapter-level lazy loading).
   const mountedChapters = $derived(doc.chapters.filter((c) => c.mounted));
 
-  // Scrolling to the end mounts the next chapter (GUIDE.md, B2). Only forward
-  // for now: loading backwards needs scroll anchoring.
+  // Scrolling to either end mounts the neighbouring chapter (GUIDE.md, B2).
+  let editorEl: HTMLElement | undefined = $state();
   let sentinel: HTMLDivElement | undefined = $state();
+  let topSentinel: HTMLDivElement | undefined = $state();
+
   $effect(() => {
     if (!sentinel) return;
     const watcher = new IntersectionObserver((entries) => {
@@ -38,10 +41,57 @@
     watcher.observe(sentinel);
     return () => watcher.disconnect();
   });
+
+  // Going back: a chapter inserted above the one being read would push the
+  // text down and lose the reader's place. So the heading of the first chapter
+  // on screen is the anchor: once the new chapter is in, the scroll position is
+  // corrected until that heading is exactly where it was.
+  const LOOK_AHEAD = 600; // px above the top edge at which the previous chapter is mounted
+  let loadingUp = false;
+
+  async function loadPrevious() {
+    if (loadingUp || !editorEl || !doc.hasUnmountedBefore) return;
+    loadingUp = true;
+    try {
+      const first = doc.chapters.find((c) => c.mounted);
+      const anchor = first ? document.getElementById("ch-" + first.id) : null;
+      const before = anchor?.getBoundingClientRect().top ?? 0;
+      const smooth = editorEl.style.scrollBehavior;
+      editorEl.style.scrollBehavior = "auto"; // the correction must not animate
+      doc.mountPrevious();
+      await tick();
+      const restore = () => {
+        if (anchor && editorEl) editorEl.scrollTop += anchor.getBoundingClientRect().top - before;
+      };
+      restore();
+      await new Promise((r) => requestAnimationFrame(r)); // the editors have laid out by now
+      restore();
+      editorEl.style.scrollBehavior = smooth;
+    } finally {
+      loadingUp = false;
+    }
+    // short chapters: still close to the top, keep going
+    if (topSentinel && editorEl && topSentinel.getBoundingClientRect().bottom > editorEl.getBoundingClientRect().top - LOOK_AHEAD) {
+      void loadPrevious();
+    }
+  }
+
+  $effect(() => {
+    if (!topSentinel || !editorEl) return;
+    const watcher = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void loadPrevious();
+      },
+      { root: editorEl, rootMargin: `${LOOK_AHEAD}px 0px 0px 0px` }
+    );
+    watcher.observe(topSentinel);
+    return () => watcher.disconnect();
+  });
 </script>
 
-<main class="editor" oncontextmenu={textMenu}>
+<main class="editor" bind:this={editorEl} oncontextmenu={textMenu}>
   <article class="paper" style:--zoom={formatState.screenZoom / 100}>
+    <div class="top-sentinel" bind:this={topSentinel}></div>
     {#each mountedChapters as c, ci (c.id)}
       {#if ci > 0}<hr class="chapter-break" />{/if}
       <h1 id="ch-{c.id}">
@@ -146,6 +196,10 @@
     font-size: 0.75em;
     font-family: var(--ui-font);
     vertical-align: middle;
+  }
+  .top-sentinel {
+    height: 1px;
+    margin-top: -1px;
   }
   .fade-more {
     text-align: center;

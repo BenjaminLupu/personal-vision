@@ -257,6 +257,23 @@ class DocumentStore {
     return true;
   }
 
+  /** Mounts the nearest chapter before the first mounted one (scrolling back). */
+  mountPrevious(): boolean {
+    const first = this.chapters.findIndex((c) => c.mounted);
+    for (let i = first - 1; i >= 0; i--) {
+      if (!this.chapters[i].unloaded) {
+        this.chapters[i].mounted = true;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  get hasUnmountedBefore(): boolean {
+    const first = this.chapters.findIndex((c) => c.mounted);
+    return first > 0 && this.chapters.some((c, i) => i < first && !c.unloaded);
+  }
+
   get hasUnmountedAfter(): boolean {
     let last = -1;
     this.chapters.forEach((c, i) => {
