@@ -92,7 +92,7 @@ function initialChapters(): Chapter[] {
       ]
     },
     { id: "c3", name: "Les hauts plateaux", unloaded: true, mounted: false, scenes: [] },
-    { id: "c4", name: "Le col", unloaded: false, mounted: false, scenes: [] }
+    { id: "c4", name: "Le col", unloaded: false, mounted: false, scenes: [{ id: "s6", title: "Le passage", collapsed: false, paragraphs: [] }] }
   ];
 }
 

@@ -43,9 +43,9 @@ describe("inserting a chapter", () => {
     expect(p.chapters.map((c) => c.filename)).toEqual(["01-alpha.md", "02-sans-titre.md", "03-beta.md", "04-gamma.md"]);
     expect(p.write.map((w) => w.filename)).toEqual(["02-sans-titre.md", "03-beta.md", "04-gamma.md"]); // the first one is untouched
     expect(p.remove).toEqual(["02-beta.md", "03-gamma.md"]);
-    expect(p.write[0].text).toBe("# Chapitre 2 – …\n");
+    expect(p.write[0].text).toBe("# Chapitre 2 – …\n\n## -3- …\n"); // a chapter always has a scene
     expect(p.write[1].text.startsWith("# Chapitre 3 – B\n")).toBe(true);
-    expect(p.focusId).toBe(p.chapters[1].chapter.id);
+    expect(p.focusId).toBe(p.chapters[1].scenes[0].id);
   });
 
   it("goes first with 'before' and last without a target", () => {
@@ -107,8 +107,8 @@ describe("deleting", () => {
     expect(plan(chapters, { kind: "delete", id: "02-beta.md/s0" }).archive).toEqual([]);
   });
 
-  it("sends the cursor to the chapter when its last scene goes", () => {
-    expect(plan(project(), { kind: "delete", id: "03-gamma.md/s0" }).focusId).toBe("id-03-gamma.md");
+  it("refuses to delete the only scene of a chapter: a chapter always has one", () => {
+    expect(planStructure(project(), { kind: "delete", id: "03-gamma.md/s0" }, ctx)).toHaveProperty("error");
   });
 
   it("moves a deleted chapter's file to little-darlings as it was, and renames the later ones", () => {
@@ -122,8 +122,9 @@ describe("deleting", () => {
     expect(p.removedIds).toContain("01-alpha.md/s1");
   });
 
-  it("archives nothing for an empty chapter, but still removes its file", () => {
-    const chapters = [chapter("01-a.md", "A", 0), chapter("02-b.md", "B", 1)];
+  it("archives nothing for a chapter without text, but still removes its file", () => {
+    const chapters = [chapter("01-a.md", "A", 1), chapter("02-b.md", "B", 1)];
+    chapters[0].scenes[0].paragraphs = [];
     const p = plan(chapters, { kind: "delete", id: "id-01-a.md" });
     expect(p.archive).toEqual([]);
     expect(p.remove).toContain("01-a.md");

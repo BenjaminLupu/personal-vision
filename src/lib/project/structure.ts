@@ -17,9 +17,9 @@ function confirmationFor(id: string): { message: string; label: string } {
   if (chapter) {
     const n = chapter.scenes.length;
     return {
-      message: n
+      message: chapter.scenes.some(sceneHasText)
         ? `Supprimer le chapitre « ${doc.chapterTitle(chapter)} » et ses ${n} scène${n > 1 ? "s" : ""} ?\n\nSon fichier sera conservé dans resources/little-darlings/.`
-        : `Supprimer le chapitre vide « ${doc.chapterTitle(chapter)} » ?`,
+        : `Supprimer le chapitre vide « ${doc.chapterTitle(chapter)} » ?`, // no text: nothing is kept
       label: "Supprimer le chapitre"
     };
   }
@@ -39,6 +39,12 @@ export async function runStructure(op: Op): Promise<{ focusId: string | null } |
   busy = true;
   try {
     if (op.kind === "delete") {
+      // refused before asking: a question whose answer cannot matter is noise
+      const owner = doc.chapterOf(op.id);
+      if (owner && owner.scenes.length === 1) {
+        toast.show("Un chapitre a toujours au moins une scène : supprimez plutôt le chapitre.");
+        return null;
+      }
       const { message, label } = confirmationFor(op.id);
       if (!(await api.confirmDelete(message, label))) return null;
     }

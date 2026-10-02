@@ -91,15 +91,17 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
   const when = stamp(ctx.now);
 
   if (op.kind === "insert-chapter") {
-    const chapter: Chapter = { id: newId("c"), name: DEFAULT_TITLE, unloaded: false, mounted: false, scenes: [], version: 0 };
+    // a chapter always has at least one scene
+    const scene: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: [] };
+    const chapter: Chapter = { id: newId("c"), name: DEFAULT_TITLE, unloaded: false, mounted: false, scenes: [scene], version: 0 };
     let at = drafts.length;
     if (op.target !== null) {
       const i = drafts.findIndex((d) => d.chapter.id === op.target);
       if (i < 0) return { error: "Chapitre introuvable." };
       at = op.where === "after" ? i + 1 : i;
     }
-    drafts.splice(at, 0, { chapter, scenes: [] });
-    focusId = chapter.id;
+    drafts.splice(at, 0, { chapter, scenes: chapter.scenes });
+    focusId = scene.id;
   } else if (op.kind === "insert-scene") {
     const byChapter = op.where === "end";
     const draft = drafts.find((d) => (byChapter ? d.chapter.id === op.target : d.scenes.some((s) => s.id === op.target)));
@@ -118,7 +120,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       if (chapter.unloaded || chapter.note) return { error: unavailable(chapter) };
       if (chapter.filename) {
         remove.push(chapter.filename);
-        if (ctx.real && chapter.scenes.length) {
+        if (ctx.real && chapter.scenes.some(sceneHasText)) {
           const text = chapter.savedText ?? serializeChapter(chapter, ctx.numbering, chapterIdx + 1, firstScene(chapters, chapter.id));
           archive.push({ name: `${when} - chapitre - ${chapter.filename}`, text });
         }
@@ -131,6 +133,9 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     } else {
       const draft = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
       if (!draft) return { error: "Élément introuvable." };
+      if (draft.scenes.length === 1 && !draft.chapter.unloaded) {
+        return { error: "Un chapitre a toujours au moins une scène : supprimez plutôt le chapitre." };
+      }
       const at = draft.scenes.findIndex((s) => s.id === op.id);
       const scene = draft.scenes[at];
       if (ctx.real && sceneHasText(scene)) {
