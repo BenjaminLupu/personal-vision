@@ -12,13 +12,25 @@
   });
 </script>
 
+<!-- The menu closes at any other action: a click or a right-click elsewhere (captured, so
+     it closes before the new click's own handler opens another menu), any key — shortcuts
+     included —, scrolling, the window losing focus or being resized. -->
 <svelte:window
   onclick={(e) => {
     if (!(e.target instanceof Element) || !e.target.closest(".menu")) contextMenu.close();
   }}
-  onkeydown={(e) => {
-    if (e.key === "Escape") contextMenu.close();
+  onpointerdowncapture={(e) => {
+    if (!(e.target instanceof Element) || !e.target.closest(".menu")) contextMenu.close();
   }}
+  oncontextmenucapture={(e) => {
+    if (!(e.target instanceof Element) || !e.target.closest(".menu")) contextMenu.close();
+  }}
+  onkeydown={() => contextMenu.close()}
+  onwheel={(e) => {
+    if (!(e.target instanceof Element) || !e.target.closest(".menu")) contextMenu.close();
+  }}
+  onblur={() => contextMenu.close()}
+  onresize={() => contextMenu.close()}
 />
 
 {#if contextMenu.open}

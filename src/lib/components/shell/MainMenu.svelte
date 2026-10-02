@@ -43,9 +43,12 @@
   onclick={(e) => {
     if (!(e.target instanceof Element) || !e.target.closest(".menu")) mainMenu.close();
   }}
-  onkeydown={(e) => {
-    if (e.key === "Escape") mainMenu.close();
+  onkeydown={() => mainMenu.close()}
+  onwheel={(e) => {
+    if (!(e.target instanceof Element) || !e.target.closest(".menu")) mainMenu.close();
   }}
+  onblur={() => mainMenu.close()}
+  onresize={() => mainMenu.close()}
 />
 
 {#if mainMenu.open}
