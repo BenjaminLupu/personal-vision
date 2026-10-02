@@ -56,15 +56,13 @@
     dragSide = null;
   }
 
-  function isTextContext(t: EventTarget | null) {
-    return t instanceof Element && !!t.closest("input, textarea, select, [contenteditable], .editor");
-  }
 </script>
 
 <svelte:window
   onkeydown={(e) => {
-    if (e.key !== "Tab") return;
-    if (isTextContext(e.target)) return;
+    // Tab is dedicated to the side panels, everywhere — in the text and in the
+    // fields too: it never moves the focus from one element to the next.
+    if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault();
     toggleBothPanels();
   }}
