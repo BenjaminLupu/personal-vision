@@ -42,7 +42,7 @@
           keymap(baseKeymap)
         ]
       }),
-      attributes: { spellcheck: "true", lang: "fr" },
+      attributes: { spellcheck: "false", lang: "fr" },
       dispatchTransaction(tr) {
         const next = view.state.apply(tr);
         view.updateState(next);

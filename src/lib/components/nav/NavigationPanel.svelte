@@ -286,6 +286,7 @@
           <span class="prefix">{prefixFor(doc.numbering.chapter, doc.chapterNumber(c.id))}</span>
           <input
             class="rename"
+            spellcheck="false"
             aria-label="Titre du chapitre"
             value={c.name}
             use:startEdit
@@ -332,6 +333,7 @@
               <span class="scene-num">{doc.sceneNumber(s.id)}</span>{#if renaming === s.id}
                 <input
                   class="rename"
+            spellcheck="false"
                   aria-label="Titre de la scène"
                   value={s.title}
                   use:startEdit

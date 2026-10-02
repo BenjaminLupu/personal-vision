@@ -28,7 +28,7 @@
   role="textbox"
   tabindex="0"
   aria-label="Titre"
-  spellcheck="true"
+  spellcheck="false"
   onfocus={() => onfocus?.()}
   oninput={() => onchange(oneLine(el?.textContent ?? ""))}
   onkeydown={(e) => {
