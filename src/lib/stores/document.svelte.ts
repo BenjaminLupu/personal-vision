@@ -4,7 +4,12 @@
 // and a running count of scenes across the whole document, per GUIDE.md's
 // "compteur de scène indépendant" rule) — so there is nothing to "renumber"
 // after a move, unlike the DOM-based mockup this ports from (main-screen-v46).
-// Content is not yet backed by real files (see PLAN-DEV.md, phase 2).
+// Chapters come either from the demo data below (no project open) or from a
+// real project folder (`loadProject`, phase 2). Structural edits are still
+// in-memory only, so they are locked while a real project is open: they
+// become real file operations in phase 4 (see PLAN-DEV.md).
+import { DEFAULT_NUMBERING, prefixFor, type Numbering } from "$lib/project/styles";
+import { plainText } from "$lib/project/inline";
 
 export type Scene = {
   id: string;
@@ -17,6 +22,8 @@ export type Scene = {
 export type Chapter = {
   id: string;
   name: string; // title without the "Chapitre N – " prefix, which is derived
+  filename?: string; // the chapter's file, for a real project
+  note?: string; // shown in the navigation in place of "vide" (e.g. unreadable file)
   unloaded: boolean; // OneDrive "fichier en ligne uniquement" (see GUIDE.md, D1)
   mounted: boolean; // currently loaded into the paper (see GUIDE.md, B2)
   occurrences?: number;
@@ -82,12 +89,39 @@ function initialChapters(): Chapter[] {
   ];
 }
 
+export type ProjectMeta = { path: string; name: string; provider: string };
+
+/** Chapters kept mounted on each side of the one being read (GUIDE.md, B2:
+ * "chapitre courant + voisins"). */
+const MOUNT_RADIUS = 1;
+
 export type ClipboardEntry = { cut: boolean; kind: "chapter" | "scene"; id: string };
 
 class DocumentStore {
   chapters = $state<Chapter[]>(initialChapters());
   currentChapterId = $state("c2");
   currentSceneId = $state("s4");
+
+  numbering = $state<Numbering>(DEFAULT_NUMBERING);
+  project = $state<ProjectMeta | null>(null);
+
+  /** Structure changes are not written to disk yet (phase 4), so they are
+   * refused while a real project is open rather than silently diverging. */
+  get structureLocked() {
+    return this.project !== null;
+  }
+
+  currentFilename = $derived(
+    this.chapters.find((c) => c.id === this.currentChapterId)?.filename ?? (this.project ? this.project.name : "02-la-traversee.md")
+  );
+
+  /** Signs (spaces included) of every chapter that is loaded. */
+  signCount = $derived(
+    this.chapters.reduce(
+      (total, c) => total + c.scenes.reduce((n, s) => n + s.paragraphs.reduce((m, p) => m + plainText(p).length, 0), 0),
+      0
+    )
+  );
 
   selectedId = $state<string | null>(null);
   clipboard = $state<ClipboardEntry | null>(null);
@@ -116,10 +150,79 @@ class DocumentStore {
     return 0;
   }
   chapterTitle(c: Chapter): string {
-    return `Chapitre ${this.chapterNumber(c.id)} – ${c.name}`;
+    return prefixFor(this.numbering.chapter, this.chapterNumber(c.id)) + c.name;
   }
   isUnloaded(chapterId: string): boolean {
     return this.chapters.find((c) => c.id === chapterId)?.unloaded ?? false;
+  }
+
+  // ---- real project ----
+  /** Replaces the demo data with a project read from disk. Selection and the
+   * current position survive a reload (external change) when they still exist. */
+  loadProject(meta: ProjectMeta, chapters: Chapter[], numbering: Numbering) {
+    const sameProject = this.project?.path === meta.path;
+    const keepChapter = sameProject && chapters.some((c) => c.id === this.currentChapterId && !c.unloaded);
+    const keepScene = sameProject && chapters.some((c) => c.scenes.some((s) => s.id === this.currentSceneId));
+    const keepSelection = sameProject && this.selectedId && (chapters.some((c) => c.id === this.selectedId) || chapters.some((c) => c.scenes.some((s) => s.id === this.selectedId)));
+    this.project = meta;
+    this.numbering = numbering;
+    this.chapters = chapters;
+    const first = chapters.find((c) => !c.unloaded) ?? chapters[0];
+    this.currentChapterId = keepChapter ? this.currentChapterId : (first?.id ?? "");
+    const current = chapters.find((c) => c.id === this.currentChapterId);
+    this.currentSceneId = keepScene ? this.currentSceneId : (current?.scenes[0]?.id ?? "");
+    if (!keepSelection) this.selectedId = null;
+    this.clipboard = null;
+    this.endDrag();
+    this.mountAround(this.currentChapterId);
+  }
+
+  /** Mounts the chapter and its neighbours in the paper, unmounts the rest. */
+  mountAround(chapterId: string) {
+    const idx = this.chapterIndex(chapterId);
+    this.chapters.forEach((c, i) => {
+      c.mounted = !c.unloaded && Math.abs(i - idx) <= MOUNT_RADIUS;
+    });
+  }
+
+  /** Mounts the next chapter after the last mounted one (scrolling forward). */
+  mountNext(): boolean {
+    let last = -1;
+    this.chapters.forEach((c, i) => {
+      if (c.mounted) last = i;
+    });
+    const next = this.chapters.findIndex((c, i) => i > last && !c.unloaded);
+    if (next === -1) return false;
+    this.chapters[next].mounted = true;
+    return true;
+  }
+
+  get hasUnmountedAfter(): boolean {
+    let last = -1;
+    this.chapters.forEach((c, i) => {
+      if (c.mounted) last = i;
+    });
+    return this.chapters.some((c, i) => i > last && !c.unloaded);
+  }
+
+  /** A click in the navigation takes the paper to that chapter or scene
+   * (GUIDE.md, B1). Returns the element id to scroll to, or null if the
+   * chapter is not available. */
+  goTo(id: string): string | null {
+    const chapter = this.chapters.find((c) => c.id === id);
+    if (chapter) {
+      if (chapter.unloaded) return null;
+      this.currentChapterId = chapter.id;
+      this.currentSceneId = chapter.scenes[0]?.id ?? "";
+      this.mountAround(chapter.id);
+      return "ch-" + chapter.id;
+    }
+    const owner = this.chapterOf(id);
+    if (!owner) return null;
+    this.currentChapterId = owner.id;
+    this.currentSceneId = id;
+    this.mountAround(owner.id);
+    return "sc-" + id;
   }
 
   // ---- selection ----

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { doc, type Chapter } from "$lib/stores/document.svelte";
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
@@ -9,12 +10,31 @@
 
   const notYet = () => toast.show("Pas encore disponible dans cette phase.");
 
+  // Structure changes are in-memory only for now, so a real project refuses
+  // them instead of showing changes that were never written (PLAN-DEV, phase 4).
+  const locked = () => {
+    if (!doc.structureLocked) return false;
+    toast.show("Réorganiser les fichiers arrive en phase 4 : pas encore possible sur un vrai projet.");
+    return true;
+  };
+
+  // A click takes the paper to that chapter or scene (GUIDE.md, B1).
+  async function navigate(id: string) {
+    doc.select(id);
+    const target = doc.goTo(id);
+    if (!target) return;
+    await tick();
+    document.getElementById(target)?.scrollIntoView({ block: "start" });
+  }
+
   function onCopy(cut: boolean) {
+    if (locked()) return;
     const res = doc.copy(cut);
     if (res === "unloaded") toast.show("Chapitre non chargé : impossible de le copier ou de le couper.");
     // A successful copy/cut gets no toast — it's not a "final" action (GUIDE.md, popin de retour).
   }
   function onPaste() {
+    if (locked()) return;
     const res = doc.paste();
     if (res === "no-clip" || res === null) return;
     if (res === "no-target") {
@@ -37,9 +57,9 @@
     doc.select(c.id);
     navFocus = true;
     const items: MenuEntry[] = [
-      { label: "Insérer un chapitre avant", action: () => doc.insertChapter(c.id, "before") },
-      { label: "Insérer un chapitre après", action: () => doc.insertChapter(c.id, "after") },
-      { label: "Ajouter une scène", action: () => doc.insertScene(c.id, "end") },
+      { label: "Insérer un chapitre avant", action: () => locked() || doc.insertChapter(c.id, "before") },
+      { label: "Insérer un chapitre après", action: () => locked() || doc.insertChapter(c.id, "after") },
+      { label: "Ajouter une scène", action: () => locked() || doc.insertScene(c.id, "end") },
       { sep: true },
       { label: "Couper", shortcut: "Ctrl+X", action: () => onCopy(true) },
       { label: "Copier", shortcut: "Ctrl+C", action: () => onCopy(false) },
@@ -56,8 +76,8 @@
     doc.select(sceneId);
     navFocus = true;
     const items: MenuEntry[] = [
-      { label: "Insérer une scène avant", action: () => doc.insertScene(sceneId, "before") },
-      { label: "Insérer une scène après", action: () => doc.insertScene(sceneId, "after") },
+      { label: "Insérer une scène avant", action: () => locked() || doc.insertScene(sceneId, "before") },
+      { label: "Insérer une scène après", action: () => locked() || doc.insertScene(sceneId, "after") },
       { sep: true },
       { label: "Couper", shortcut: "Ctrl+X", action: () => onCopy(true) },
       { label: "Copier", shortcut: "Ctrl+C", action: () => onCopy(false) },
@@ -71,6 +91,10 @@
   }
 
   function onDragStart(kind: "chapter" | "scene", id: string, unloaded: boolean, e: DragEvent) {
+    if (locked()) {
+      e.preventDefault();
+      return;
+    }
     if (unloaded) {
       e.preventDefault();
       toast.show("Chapitre non chargé : impossible de le déplacer.");
@@ -142,12 +166,12 @@
       {
         label: "Chapitre",
         shortcut: "+",
-        action: () => doc.insertChapter(resolveTargetChapterId() ?? doc.chapters.at(-1)!.id, "after")
+        action: () => locked() || doc.insertChapter(resolveTargetChapterId() ?? doc.chapters.at(-1)!.id, "after")
       },
       {
         label: "Scène",
         shortcut: "+",
-        action: () => doc.insertScene(resolveTargetChapterId() ?? doc.currentChapterId, "end")
+        action: () => locked() || doc.insertScene(resolveTargetChapterId() ?? doc.currentChapterId, "end")
       }
     ];
     contextMenu.showAt(b.left, b.bottom + 4, items);
@@ -189,7 +213,7 @@
         data-row-kind="chapter"
         draggable="true"
         title={c.unloaded ? "Fichier en ligne uniquement : non chargé" : undefined}
-        onclick={() => doc.select(c.id)}
+        onclick={() => navigate(c.id)}
         oncontextmenu={(e) => chapterMenu(c, e)}
         ondragstart={(e) => onDragStart("chapter", c.id, c.unloaded, e)}
         ondragend={onDragEnd}
@@ -198,7 +222,7 @@
         {#if c.unloaded}
           <Icon name="cloud-off" size={16} />
         {:else if c.scenes.length === 0}
-          <span class="note">vide</span>
+          <span class="note">{c.note ?? "vide"}</span>
         {:else if c.occurrences}
           <span class="badge" title="{c.occurrences} occurrences">{c.occurrences}</span>
         {/if}
@@ -222,7 +246,7 @@
               data-row-id={s.id}
               data-row-kind="scene"
               draggable="true"
-              onclick={() => doc.select(s.id)}
+              onclick={() => navigate(s.id)}
               oncontextmenu={(e) => sceneMenu(s.id, e)}
               ondragstart={(e) => onDragStart("scene", s.id, false, e)}
               ondragend={onDragEnd}

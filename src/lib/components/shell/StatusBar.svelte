@@ -1,9 +1,9 @@
 <script lang="ts">
   import Icon from "$lib/components/Icon.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
+  import { doc } from "$lib/stores/document.svelte";
 
-  // Static placeholder: Phase 1 has no real document to count signs from yet.
-  let charCount = "148 320";
+  const charCount = $derived(doc.signCount.toLocaleString("fr-FR"));
 </script>
 
 <footer class="statusbar">

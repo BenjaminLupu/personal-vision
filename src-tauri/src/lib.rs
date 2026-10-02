@@ -1,14 +1,117 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
+mod error;
+mod instance_lock;
+mod project;
+mod sync_provider;
+mod watcher;
+
+use error::AppError;
+use instance_lock::InstanceLock;
+use notify::RecommendedWatcher;
+use project::ChapterFile;
+use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use sync_provider::SyncProvider;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+/// The project currently open in this window. Dropping it releases the
+/// instance lock and stops the file watcher.
+struct OpenProject {
+    root: PathBuf,
+    provider: Box<dyn SyncProvider>,
+    _lock: InstanceLock,
+    _watcher: Option<RecommendedWatcher>,
+}
+
+#[derive(Default)]
+struct AppState {
+    project: Mutex<Option<OpenProject>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectInfo {
+    path: String,
+    name: String,
+    provider: &'static str,
+    chapters: Vec<ChapterFile>,
+    /// Raw `resources/styles.yaml`, if the project has one.
+    styles: Option<String>,
+}
+
+fn no_project() -> AppError {
+    AppError::new("no-project", "Aucun projet n'est ouvert.")
+}
+
+/// Folder passed on the command line (`personal-vision.exe <folder>`), if any.
 #[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
+fn startup_project() -> Option<String> {
+    std::env::args().skip(1).find(|a| !a.starts_with('-') && std::path::Path::new(a).is_dir())
+}
+
+#[tauri::command]
+fn open_project(path: String, app: AppHandle, state: State<AppState>) -> Result<ProjectInfo, AppError> {
+    let root = project::clean_path(std::fs::canonicalize(&path)?);
+    if !root.is_dir() {
+        return Err(AppError::new("not-a-folder", format!("« {} » n'est pas un dossier.", root.display())));
+    }
+
+    let mut guard = state.project.lock().unwrap();
+    // Re-opening the project already open here just re-reads it.
+    let already_open = guard.as_ref().is_some_and(|p| p.root == root);
+    if !already_open {
+        let lock_dir = app
+            .path()
+            .app_local_data_dir()
+            .map_err(|e| AppError::new("io", e.to_string()))?
+            .join("locks");
+        let lock = instance_lock::acquire(&lock_dir, &root)?;
+        let events = app.clone();
+        let watcher = watcher::start(root.clone(), move |paths| {
+            let _ = events.emit("project-changed", paths);
+        })
+        .map_err(|e| eprintln!("file watcher unavailable: {e}"))
+        .ok();
+        // Replacing the previous project drops it, releasing its lock and watcher.
+        *guard = Some(OpenProject { provider: sync_provider::detect(&root), root: root.clone(), _lock: lock, _watcher: watcher });
+    }
+
+    let open = guard.as_ref().unwrap();
+    Ok(ProjectInfo {
+        path: root.to_string_lossy().into_owned(),
+        name: root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        provider: open.provider.name(),
+        chapters: project::list_chapters(&root, open.provider.as_ref())?,
+        styles: project::read_styles(&root),
+    })
+}
+
+#[tauri::command]
+fn read_chapter(filename: String, force: Option<bool>, state: State<AppState>) -> Result<String, AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    project::read_chapter(&open.root, open.provider.as_ref(), &filename, force.unwrap_or(false))
+}
+
+#[tauri::command]
+fn write_chapter(filename: String, text: String, state: State<AppState>) -> Result<(), AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    project::write_chapter(&open.root, &filename, &text)
+}
+
+#[tauri::command]
+fn close_project(state: State<AppState>) {
+    *state.project.lock().unwrap() = None;
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
+        .plugin(tauri_plugin_dialog::init())
+        .manage(AppState::default())
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

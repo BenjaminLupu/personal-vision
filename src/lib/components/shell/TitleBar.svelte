@@ -4,6 +4,8 @@
   import { theme } from "$lib/stores/theme.svelte";
   import { mainMenu } from "$lib/stores/mainMenu.svelte";
   import { contextMenu } from "$lib/stores/contextMenu.svelte";
+  import { doc } from "$lib/stores/document.svelte";
+  import { openProjectFromDialog } from "$lib/project/session";
 
   // Voluntary save (menu item and Ctrl+S): updates the status shown here.
   let saveTime = $state("27/09/2026 14:32");
@@ -33,6 +35,9 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
       save();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") {
+      e.preventDefault();
+      openProjectFromDialog();
     }
   }}
 />
@@ -51,7 +56,7 @@
     <Icon name="down" class="chev" size={13} strokeWidth={2.2} />
   </button>
   <div class="title-group">
-    <span class="filename">02-la-traversee.md</span>
+    <span class="filename">{doc.currentFilename}</span>
     <span class="save-info">
       <span class="dot" class:flash={flashDot}></span><span>{saveTime}</span>
     </span>

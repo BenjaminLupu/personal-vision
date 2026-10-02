@@ -4,6 +4,7 @@
   import { editorCursor } from "$lib/stores/editorCursor.svelte";
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
+  import { parseInline } from "$lib/project/inline";
 
   // No real text selection to act on yet (static text, no ProseMirror — see
   // PLAN-DEV.md, phase 3), so these are placeholders, honestly labelled as such.
@@ -24,15 +25,28 @@
   // B2: chapter-level lazy loading). Content itself is still static text in
   // Phase 1; no ProseMirror yet (see PLAN-DEV.md, phase 3).
   const mountedChapters = $derived(doc.chapters.filter((c) => c.mounted));
+
+  // Scrolling to the end mounts the next chapter (GUIDE.md, B2). Only forward
+  // for now: loading backwards needs scroll anchoring, which comes with the
+  // real editor (phase 3).
+  let sentinel: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    if (!sentinel) return;
+    const watcher = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) doc.mountNext();
+    });
+    watcher.observe(sentinel);
+    return () => watcher.disconnect();
+  });
 </script>
 
 <main class="editor" oncontextmenu={textMenu}>
   <article class="paper">
     {#each mountedChapters as c, ci (c.id)}
       {#if ci > 0}<hr class="chapter-break" />{/if}
-      <h1>{doc.chapterTitle(c)}</h1>
+      <h1 id="ch-{c.id}">{doc.chapterTitle(c)}</h1>
       {#each c.scenes as s (s.id)}
-        <h2 class:collapsed={s.collapsed}>
+        <h2 id="sc-{s.id}" class:collapsed={s.collapsed}>
           <button
             class="fold"
             title={s.collapsed ? "Déplier la scène" : "Plier la scène"}
@@ -48,13 +62,15 @@
               onclick={() => editorCursor.set(s.id, pi)}
               class:cursor-here={editorCursor.sceneId === s.id && editorCursor.paragraphIndex === pi}
             >
-              {p}
+              {#each parseInline(p) as span}{#if span.br}<br />{:else if span.strong && span.em}<strong><em>{span.text}</em></strong>{:else if span.strong}<strong>{span.text}</strong>{:else if span.em}<em>{span.text}</em>{:else}{span.text}{/if}{/each}
             </p>
           {/each}
         </div>
       {/each}
     {/each}
-    <div class="fade-more">↓ les scènes suivantes se chargent en défilant</div>
+    <div class="fade-more" bind:this={sentinel}>
+      {#if doc.hasUnmountedAfter}↓ les chapitres suivants se chargent en défilant{/if}
+    </div>
   </article>
 </main>
 

@@ -1,0 +1,50 @@
+import { parse } from "yaml";
+
+/** Numbering prefix format per heading level; `null` means numbering is off. */
+export type Numbering = { chapter: string | null; scene: string | null };
+
+export const DEFAULT_NUMBERING: Numbering = { chapter: "Chapitre {n} – ", scene: "-{n}- " };
+
+function levelFormat(level: unknown, fallback: string): string | null {
+  const numbering = (level as { numbering?: { enabled?: unknown; format?: unknown } } | null | undefined)?.numbering;
+  if (numbering?.enabled === false) return null;
+  return typeof numbering?.format === "string" ? numbering.format : fallback;
+}
+
+/**
+ * Reads the numbering formats out of a project's `styles.yaml` (GUIDE.md,
+ * section 4). A missing file or property falls back to the defaults, like the
+ * property-by-property inheritance from the global styles will; a file that
+ * is not valid YAML falls back too, with a warning to show.
+ */
+export function parseNumbering(yamlText: string | null | undefined): { numbering: Numbering; warning?: string } {
+  if (!yamlText) return { numbering: DEFAULT_NUMBERING };
+  try {
+    const doc = parse(yamlText) as { heading1?: unknown; heading2?: unknown } | null;
+    return {
+      numbering: {
+        chapter: levelFormat(doc?.heading1, DEFAULT_NUMBERING.chapter!),
+        scene: levelFormat(doc?.heading2, DEFAULT_NUMBERING.scene!)
+      }
+    };
+  } catch (e) {
+    return { numbering: DEFAULT_NUMBERING, warning: `styles.yaml illisible : ${(e as Error).message.split("\n")[0]}` };
+  }
+}
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The text a title gets in front of it for number `n` (empty if numbering is off). */
+export function prefixFor(format: string | null, n: number): string {
+  return format ? format.replace("{n}", String(n)) : "";
+}
+
+/** Removes the numbering prefix from a heading, but only if it matches the
+ * configured format exactly (GUIDE.md: a title that merely starts with a
+ * number must not be mistaken for a prefix). */
+export function stripPrefix(title: string, format: string | null): string {
+  if (!format || !format.includes("{n}")) return title;
+  const [before, after] = format.split("{n}");
+  const re = new RegExp(`^${escapeRegex(before)}\\d+${escapeRegex(after)}`);
+  return title.replace(re, "");
+}

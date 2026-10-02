@@ -12,9 +12,9 @@
   "app": {
     "windows": [
       {
-        "title": "personal-vision",
-        "width": 800,
-        "height": 600
+        "title": "PersonalVision",
+        "width": 1280,
+        "height": 800
       }
     ],
     "security": {
