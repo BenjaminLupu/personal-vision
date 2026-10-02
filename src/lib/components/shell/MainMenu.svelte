@@ -4,6 +4,7 @@
   import { panels } from "$lib/stores/panels.svelte";
   import { rightTabs, TAB_TITLES, type TabName } from "$lib/stores/rightTabs.svelte";
   import { openProjectFromDialog } from "$lib/project/session";
+  import { save } from "$lib/stores/save.svelte";
 
   let menuEl: HTMLDivElement | undefined = $state();
   let submenuEl: HTMLDivElement | undefined = $state();
@@ -56,7 +57,13 @@
     onmouseleave={() => mainMenu.scheduleClose()}
   >
     <div class="group-label">Projet</div>
-    <button class="item">Enregistrer<span class="kbd">Ctrl+S</span></button>
+    <button
+      class="item"
+      onclick={() => {
+        mainMenu.close();
+        void save.saveAll();
+      }}>Enregistrer<span class="kbd">Ctrl+S</span></button
+    >
     <button
       class="item"
       onclick={() => {

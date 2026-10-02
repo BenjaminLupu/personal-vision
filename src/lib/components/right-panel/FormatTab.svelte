@@ -1,19 +1,25 @@
 <script lang="ts">
   import { formatState } from "$lib/stores/formatState.svelte";
+  import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { editorCursor } from "$lib/stores/editorCursor.svelte";
   import { toast } from "$lib/stores/toast.svelte";
 
-  // Cp/Sc: transform the line under the cursor into a chapter/scene title.
-  // Paper is still static text in Phase 1 (no ProseMirror yet — see
-  // PLAN-DEV.md, phase 3), so this confirms the action in the popin instead
-  // of actually splitting the scene, exactly like the mockup it's ported from.
+  // Cp/Sc split a scene and renumber, which writes several files: that is a
+  // structure operation, planned for phase 4 (see PLAN-DEV.md). The buttons
+  // are in place but say so instead of pretending.
   function transformLine(label: string) {
     if (!editorCursor.isSet) {
-      toast.show("Cliquez d’abord dans un paragraphe pour y placer le curseur.");
+      toast.show("Placez d’abord le curseur dans le texte.");
       return;
     }
-    toast.show("→ Transformé en " + label + " — numérotation et navigation mises à jour.");
+    toast.show(`Transformer la ligne en ${label} : prévu en phase 4 (opérations de structure).`);
   }
+
+  // Buttons must not take the focus away from the text they act on.
+  const keepFocus = (e: MouseEvent) => e.preventDefault();
+  const format = (kind: "strong" | "em") => {
+    if (!activeEditor.toggle(kind)) toast.show("Placez d’abord le curseur dans le texte.");
+  };
 </script>
 
 <div class="panel-section">
@@ -23,17 +29,19 @@
       class="format-btn"
       style="font-weight:700"
       title="Gras"
-      aria-pressed={formatState.bold}
+      aria-pressed={activeEditor.strong}
       aria-label="Gras"
-      onclick={() => formatState.toggleBold()}>G</button
+      onmousedown={keepFocus}
+      onclick={() => format("strong")}>G</button
     >
     <button
       class="format-btn"
       style="font-style:italic"
       title="Italique"
-      aria-pressed={formatState.italic}
+      aria-pressed={activeEditor.em}
       aria-label="Italique"
-      onclick={() => formatState.toggleItalic()}>I</button
+      onmousedown={keepFocus}
+      onclick={() => format("em")}>I</button
     >
   </div>
 </div>
@@ -44,12 +52,14 @@
       class="format-btn two-char"
       title="Transformer la ligne où se trouve le curseur en titre de chapitre"
       aria-label="Titre de chapitre"
+      onmousedown={keepFocus}
       onclick={() => transformLine("titre de chapitre")}>Cp</button
     >
     <button
       class="format-btn two-char"
       title="Transformer la ligne où se trouve le curseur en titre de scène"
       aria-label="Titre de scène"
+      onmousedown={keepFocus}
       onclick={() => transformLine("titre de scène")}>Sc</button
     >
   </div>

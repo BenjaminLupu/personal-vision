@@ -1,0 +1,23 @@
+import { DEFAULT_TITLE } from "./markdown";
+import { prefixFor, type Numbering } from "./styles";
+
+type SceneData = { title: string; paragraphs: string[] };
+type ChapterData = { name: string; scenes: SceneData[] };
+
+/** A title is one line, and never empty: no text means the default title (decision 84). */
+const cleanTitle = (t: string) => t.replace(/\s*\n\s*/g, " ").trim() || DEFAULT_TITLE;
+
+/**
+ * Writes a chapter back to its file (GUIDE.md, section 4): the numbers are
+ * written into the titles from the position of the chapter and of its scenes
+ * in the whole project — chapters count from 1, scenes have their own counter
+ * over the entire novel — so a file never carries a stale number.
+ */
+export function serializeChapter(chapter: ChapterData, numbering: Numbering, chapterNumber: number, firstSceneNumber: number): string {
+  const lines = [`# ${prefixFor(numbering.chapter, chapterNumber)}${cleanTitle(chapter.name)}`, ""];
+  chapter.scenes.forEach((scene, i) => {
+    lines.push(`## ${prefixFor(numbering.scene, firstSceneNumber + i)}${cleanTitle(scene.title)}`, "");
+    for (const block of scene.paragraphs) lines.push(block.replace(/\n/g, "  \n"), "");
+  });
+  return lines.join("\n").replace(/\n+$/, "") + "\n";
+}

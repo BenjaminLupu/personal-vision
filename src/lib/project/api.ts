@@ -3,7 +3,7 @@
 // stay on the Rust side (GUIDE.md, D1).
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { open } from "@tauri-apps/plugin-dialog";
+import { ask, open } from "@tauri-apps/plugin-dialog";
 
 export type FileState = "local" | "online-only";
 export type ChapterFile = { filename: string; state: FileState };
@@ -35,6 +35,23 @@ export async function pickProjectFolder(): Promise<string | null> {
 /** Called with the project-relative paths that changed outside the app. */
 export const onProjectChanged = (handler: (paths: string[]) => void): Promise<UnlistenFn> =>
   listen<string[]>("project-changed", (e) => handler(e.payload));
+
+/** A chapter changed on disk while it has unsaved typing: whose version wins? */
+export const askKeepMine = (filename: string) =>
+  ask(`« ${filename} » a été modifié ailleurs alors que vous avez des modifications non enregistrées.`, {
+    title: "Modification externe",
+    kind: "warning",
+    okLabel: "Garder mes modifications",
+    cancelLabel: "Recharger le fichier"
+  });
+
+export const askQuitAnyway = () =>
+  ask("Des modifications n’ont pas pu être enregistrées. Quitter quand même ?", {
+    title: "Enregistrement impossible",
+    kind: "warning",
+    okLabel: "Quitter",
+    cancelLabel: "Rester"
+  });
 
 export function describeError(e: unknown): string {
   if (e && typeof e === "object" && "message" in e) return String((e as ApiError).message);

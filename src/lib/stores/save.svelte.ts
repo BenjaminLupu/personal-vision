@@ -1,0 +1,83 @@
+// Saving (GUIDE.md, C1): after a short pause in typing, with a maximum delay
+// between two saves; only the chapters that changed are rewritten; the
+// indicator shows saved / unsaved / error and when the last save happened.
+import { doc } from "./document.svelte";
+import { toast } from "./toast.svelte";
+import { serializeChapter } from "$lib/project/serialize";
+import * as api from "$lib/project/api";
+
+const IDLE_MS = 2000; // pause in typing before saving
+const MAX_MS = 30000; // longest an edit may wait (default of C1, to be made configurable)
+
+export type SaveState = "saved" | "dirty" | "error";
+
+class SaveStore {
+  state = $state<SaveState>("saved");
+  lastSaved = $state<Date | null>(null);
+  error = $state("");
+
+  private idle: ReturnType<typeof setTimeout> | undefined;
+  private maxWait: ReturnType<typeof setTimeout> | undefined;
+  private saving = false;
+  private again = false;
+
+  constructor() {
+    doc.onChange = () => this.schedule();
+  }
+
+  private clearTimers() {
+    clearTimeout(this.idle);
+    clearTimeout(this.maxWait);
+    this.maxWait = undefined;
+  }
+
+  schedule() {
+    if (this.state !== "error") this.state = "dirty";
+    clearTimeout(this.idle);
+    this.idle = setTimeout(() => void this.saveAll(), IDLE_MS);
+    this.maxWait ??= setTimeout(() => void this.saveAll(), MAX_MS);
+  }
+
+  /** Writes every changed chapter now. Resolves to false if any write failed. */
+  async saveAll(): Promise<boolean> {
+    this.clearTimers();
+    if (!doc.project) return true;
+    if (this.saving) {
+      this.again = true;
+      return true;
+    }
+    this.saving = true;
+    let ok = true;
+    try {
+      for (const chapter of doc.dirtyChapters) {
+        const version = chapter.version ?? 0;
+        const text = serializeChapter(chapter, doc.numbering, doc.chapterNumber(chapter.id), doc.firstSceneNumber(chapter.id));
+        try {
+          await api.writeChapter(chapter.filename!, text);
+          chapter.savedText = text;
+          // typing that happened while the file was being written stays unsaved
+          if ((chapter.version ?? 0) === version) chapter.dirty = false;
+        } catch (e) {
+          ok = false;
+          this.error = `${chapter.filename} : ${api.describeError(e)}`;
+        }
+      }
+    } finally {
+      this.saving = false;
+    }
+    if (!ok) {
+      this.state = "error";
+      toast.show("Enregistrement impossible — " + this.error);
+    } else if (doc.dirtyChapters.length || this.again) {
+      this.again = false;
+      this.schedule();
+    } else {
+      this.state = "saved";
+      this.error = "";
+      this.lastSaved = new Date();
+    }
+    return ok;
+  }
+}
+
+export const save = new SaveStore();

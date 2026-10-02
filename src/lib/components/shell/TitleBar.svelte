@@ -6,18 +6,17 @@
   import { contextMenu } from "$lib/stores/contextMenu.svelte";
   import { doc } from "$lib/stores/document.svelte";
   import { openProjectFromDialog } from "$lib/project/session";
+  import { save } from "$lib/stores/save.svelte";
 
-  // Voluntary save (menu item and Ctrl+S): updates the status shown here.
-  let saveTime = $state("27/09/2026 14:32");
-  let flashDot = $state(false);
-
+  // Save state (GUIDE.md, C1): saved / unsaved changes / error, with the time of
+  // the last save, shown as jj/mm/aaaa hh:mm (a compact on-screen convention).
   const pad = (n: number) => String(n).padStart(2, "0");
-  export function save() {
-    const d = new Date();
-    saveTime = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    flashDot = true;
-    setTimeout(() => (flashDot = false), 300);
-  }
+  const stamp = (d: Date) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  // the demo data has nothing to save: it keeps the mockup's sample date
+  const saveText = $derived(save.lastSaved ? stamp(save.lastSaved) : doc.project ? "" : "27/09/2026 14:32");
+  const saveTitle = $derived(
+    save.state === "error" ? `Erreur d’enregistrement : ${save.error}` : save.state === "dirty" ? "Modifications non enregistrées" : "Enregistré"
+  );
 
   function openMenu(e: MouseEvent) {
     e.stopPropagation();
@@ -34,7 +33,7 @@
   onkeydown={(e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
-      save();
+      void save.saveAll();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") {
       e.preventDefault();
       openProjectFromDialog();
@@ -58,7 +57,7 @@
   <div class="title-group">
     <span class="filename">{doc.currentFilename}</span>
     <span class="save-info">
-      <span class="dot" class:flash={flashDot}></span><span>{saveTime}</span>
+      <span class="dot" class:dirty={save.state === "dirty"} class:error={save.state === "error"} title={saveTitle}></span><span>{saveText}</span>
     </span>
   </div>
   <div class="right">
@@ -154,7 +153,10 @@
     margin-right: 6px;
     transition: transform 0.2s;
   }
-  .dot.flash {
-    transform: scale(1.8);
+  .dot.dirty {
+    background: var(--warn);
+  }
+  .dot.error {
+    background: #c42b1c;
   }
 </style>

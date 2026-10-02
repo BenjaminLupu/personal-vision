@@ -1,14 +1,16 @@
 <script lang="ts">
   import Icon from "$lib/components/Icon.svelte";
   import { doc } from "$lib/stores/document.svelte";
-  import { editorCursor } from "$lib/stores/editorCursor.svelte";
+  import { formatState } from "$lib/stores/formatState.svelte";
+  import { prefixFor } from "$lib/project/styles";
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
-  import { parseInline } from "$lib/project/inline";
+  import SceneEditor from "./SceneEditor.svelte";
+  import EditableTitle from "./EditableTitle.svelte";
 
-  // No real text selection to act on yet (static text, no ProseMirror — see
-  // PLAN-DEV.md, phase 3), so these are placeholders, honestly labelled as such.
-  const notYet = () => toast.show("Pas encore disponible dans cette phase.");
+  // Cut/copy/paste work from the keyboard inside an editor; these menu entries
+  // are still placeholders (the clipboard needs a permission flow, see PLAN-DEV).
+  const notYet = () => toast.show("Pas encore disponible : utilisez le clavier (Ctrl+X, Ctrl+C, Ctrl+V).");
   function textMenu(e: MouseEvent) {
     e.preventDefault();
     const items: MenuEntry[] = [
@@ -22,13 +24,11 @@
   }
 
   // Only mounted chapters are shown — the rest aren't "loaded" yet (GUIDE.md,
-  // B2: chapter-level lazy loading). Content itself is still static text in
-  // Phase 1; no ProseMirror yet (see PLAN-DEV.md, phase 3).
+  // B2: chapter-level lazy loading).
   const mountedChapters = $derived(doc.chapters.filter((c) => c.mounted));
 
   // Scrolling to the end mounts the next chapter (GUIDE.md, B2). Only forward
-  // for now: loading backwards needs scroll anchoring, which comes with the
-  // real editor (phase 3).
+  // for now: loading backwards needs scroll anchoring.
   let sentinel: HTMLDivElement | undefined = $state();
   $effect(() => {
     if (!sentinel) return;
@@ -41,10 +41,15 @@
 </script>
 
 <main class="editor" oncontextmenu={textMenu}>
-  <article class="paper">
+  <article class="paper" style:--zoom={formatState.screenZoom / 100}>
     {#each mountedChapters as c, ci (c.id)}
       {#if ci > 0}<hr class="chapter-break" />{/if}
-      <h1 id="ch-{c.id}">{doc.chapterTitle(c)}</h1>
+      <h1 id="ch-{c.id}">
+        <span class="prefix">{prefixFor(doc.numbering.chapter, doc.chapterNumber(c.id))}</span><EditableTitle
+          value={c.name}
+          onchange={(v) => doc.setChapterName(c.id, v)}
+        />
+      </h1>
       {#each c.scenes as s (s.id)}
         <h2 id="sc-{s.id}" class:collapsed={s.collapsed}>
           <button
@@ -54,18 +59,15 @@
           >
             <Icon name="down" class="chev" size={14} />
           </button>
-          <span class="scene-num">{doc.sceneNumber(s.id)}</span>{s.title}
+          <span class="scene-num">{doc.sceneNumber(s.id)}</span><EditableTitle value={s.title} onchange={(v) => doc.setSceneTitle(s.id, v)} />
         </h2>
-        <div class="body" class:collapsed={s.collapsed}>
-          {#each s.paragraphs as p, pi}
-            <p
-              onclick={() => editorCursor.set(s.id, pi)}
-              class:cursor-here={editorCursor.sceneId === s.id && editorCursor.paragraphIndex === pi}
-            >
-              {#each parseInline(p) as span}{#if span.br}<br />{:else if span.strong && span.em}<strong><em>{span.text}</em></strong>{:else if span.strong}<strong>{span.text}</strong>{:else if span.em}<em>{span.text}</em>{:else}{span.text}{/if}{/each}
-            </p>
-          {/each}
-        </div>
+        <!-- a folded scene shows its title only and needs no editor (GUIDE.md, B3);
+             the key rebuilds the editors when the chapter is replaced from disk -->
+        {#if !s.collapsed}
+          {#key `${s.id}:${c.rev ?? 0}`}
+            <div class="body"><SceneEditor sceneId={s.id} blocks={s.paragraphs} /></div>
+          {/key}
+        {/if}
       {/each}
     {/each}
     <div class="fade-more" bind:this={sentinel}>
@@ -89,7 +91,7 @@
     background: var(--paper);
     padding: 52px 68px 160px;
     font-family: var(--text-font);
-    font-size: 19px;
+    font-size: calc(19px * var(--zoom, 1));
     line-height: 1.6;
   }
   .chapter-break {
@@ -98,14 +100,14 @@
     margin: 56px 0 48px;
   }
   .paper h1 {
-    font-size: 26px;
+    font-size: calc(26px * var(--zoom, 1));
     font-weight: 700;
     margin: 0 0 28px;
     line-height: 1.2;
   }
   .paper h2 {
     position: relative;
-    font-size: 19px;
+    font-size: 1em;
     font-weight: 400;
     color: var(--faint);
     margin: 30px 0 10px;
@@ -144,17 +146,6 @@
     font-size: 0.75em;
     font-family: var(--ui-font);
     vertical-align: middle;
-  }
-  .paper .body.collapsed {
-    display: none;
-  }
-  .paper p {
-    margin: 0 0 12px;
-    text-indent: 1.4em;
-    cursor: text;
-  }
-  .paper p:first-child {
-    text-indent: 0;
   }
   .fade-more {
     text-align: center;

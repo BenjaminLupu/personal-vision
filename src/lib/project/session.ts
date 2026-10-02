@@ -1,9 +1,13 @@
-// Opening a project: reads every local chapter through the backend, parses it,
-// and hands the result to the document store. Online-only chapters are listed
-// but never read (reading one would download it — GUIDE.md, D1).
+// Opening a project and keeping it in step with the disk: reads every local
+// chapter through the backend, parses it, and hands the result to the document
+// store. Online-only chapters are listed but never read (reading one would
+// download it — GUIDE.md, D1). Changes made outside the app are folded in
+// chapter by chapter, without ever overwriting unsaved typing.
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { doc, type Chapter, type Scene } from "$lib/stores/document.svelte";
+import { save } from "$lib/stores/save.svelte";
 import { toast } from "$lib/stores/toast.svelte";
-import { parseChapter } from "./markdown";
+import { parseChapter, type ParsedChapter } from "./markdown";
 import { parseNumbering, type Numbering } from "./styles";
 import * as api from "./api";
 
@@ -12,16 +16,27 @@ function nameFromFilename(filename: string): string {
   return filename.replace(/\.md$/i, "").replace(/^\d+[-_ ]*/, "").replace(/[-_]+/g, " ") || "…";
 }
 
+const sceneId = (filename: string, index: number) => `${filename}#${index}`;
+
+function scenesOf(filename: string, parsed: ParsedChapter, collapsedBefore?: Map<string, boolean>): Scene[] {
+  return parsed.scenes.map((s, i) => ({
+    id: sceneId(filename, i),
+    title: s.title,
+    collapsed: collapsedBefore?.get(sceneId(filename, i)) ?? false,
+    paragraphs: s.paragraphs
+  }));
+}
+
 async function readOne(file: api.ChapterFile, numbering: Numbering): Promise<Chapter> {
   const base = { id: file.filename, filename: file.filename, mounted: false };
   if (file.state === "online-only") {
     return { ...base, name: nameFromFilename(file.filename), unloaded: true, scenes: [] };
   }
   try {
-    const parsed = parseChapter(await api.readChapter(file.filename), numbering);
-    const scenes: Scene[] = parsed.scenes.map((s, i) => ({ id: `${file.filename}#${i}`, title: s.title, collapsed: false, paragraphs: s.paragraphs }));
-    return { ...base, name: parsed.name, unloaded: false, scenes };
-  } catch (e) {
+    const text = await api.readChapter(file.filename);
+    const parsed = parseChapter(text, numbering);
+    return { ...base, name: parsed.name, unloaded: false, scenes: scenesOf(file.filename, parsed), savedText: text };
+  } catch {
     return { ...base, name: nameFromFilename(file.filename), unloaded: false, note: "illisible", scenes: [] };
   }
 }
@@ -36,6 +51,11 @@ async function load(info: api.ProjectInfo) {
 }
 
 export async function openProject(path: string): Promise<boolean> {
+  // typing not yet written must reach the disk before the project is replaced
+  if (doc.dirtyChapters.length && !(await save.saveAll())) {
+    toast.show("Ouverture annulée : des modifications n’ont pas pu être enregistrées.");
+    return false;
+  }
   try {
     await load(await api.openProjectAt(path));
     return true;
@@ -54,15 +74,78 @@ export async function openProjectFromDialog() {
   if (path) await openProject(path);
 }
 
-/** Opens the folder given on the command line, if any, and follows changes
- * made outside the app. Returns a function that stops listening. */
+/** Folds a change made outside the app into the open project. */
+async function syncExternal(paths: string[]) {
+  const project = doc.project;
+  if (!project) return;
+  const byFile = new Map(doc.chapters.map((c) => [c.filename, c]));
+  let structural = paths.includes("resources/styles.yaml"); // numbering formats may have changed
+  const changed: { chapter: Chapter; text: string }[] = [];
+
+  for (const path of paths) {
+    if (path === "resources/styles.yaml") continue;
+    const chapter = byFile.get(path);
+    if (!chapter) {
+      structural = true; // a new file
+      continue;
+    }
+    if (chapter.unloaded) continue;
+    try {
+      const text = await api.readChapter(path);
+      if (text !== chapter.savedText) changed.push({ chapter, text }); // equal = our own write
+    } catch (e) {
+      if ((e as api.ApiError)?.code === "not-found") structural = true; // the file is gone
+    }
+  }
+
+  if (structural) {
+    if (doc.dirtyChapters.length) {
+      toast.show("Des fichiers du projet ont changé ailleurs : enregistrez, puis rouvrez le projet (Ctrl+O).");
+    } else if (await openProject(project.path)) {
+      toast.show("Projet rechargé : modification externe.");
+    }
+    return;
+  }
+
+  for (const { chapter, text } of changed) {
+    if (chapter.dirty) {
+      const keepMine = await api.askKeepMine(chapter.filename ?? "");
+      if (keepMine) {
+        chapter.savedText = text; // what is on disk now; the next save overwrites it, as chosen
+        save.schedule();
+        continue;
+      }
+    }
+    const collapsed = new Map(chapter.scenes.map((s) => [s.id, s.collapsed]));
+    const parsed = parseChapter(text, doc.numbering);
+    doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(chapter.filename!, parsed, collapsed), text);
+    toast.show(`« ${chapter.filename} » rechargé : modification externe.`);
+  }
+}
+
+/** Opens the folder given on the command line, if any, follows changes made
+ * outside the app, and saves what is pending when the window closes. Returns
+ * a function that stops all of it. */
 export async function startProjectSession(): Promise<() => void> {
   if (!api.inTauri()) return () => {};
+
   const startup = await api.startupProject();
   if (startup) await openProject(startup);
-  const unlisten = await api.onProjectChanged(async () => {
-    if (!doc.project) return;
-    if (await openProject(doc.project.path)) toast.show("Projet rechargé : modification externe.");
+
+  let queue: Promise<void> = Promise.resolve();
+  const unlistenChanges = await api.onProjectChanged((paths) => {
+    queue = queue.then(() => syncExternal(paths)).catch((e) => toast.show(api.describeError(e)));
   });
-  return unlisten;
+
+  const win = getCurrentWindow();
+  const unlistenClose = await win.onCloseRequested(async (event) => {
+    if (!doc.dirtyChapters.length) return;
+    event.preventDefault();
+    if ((await save.saveAll()) || (await api.askQuitAnyway())) await win.destroy();
+  });
+
+  return () => {
+    unlistenChanges();
+    unlistenClose();
+  };
 }

@@ -1,0 +1,124 @@
+// Markdown ⇄ ProseMirror for ONE scene, under the project's own control
+// (GUIDE.md, Stack technique). A scene body is a list of Markdown blocks (one
+// per paragraph or H3–H6 heading); `project/markdown.ts` splits a chapter file
+// into those blocks, and `project/serialize.ts` writes them back.
+import { Fragment, Slice, type Mark, type Node as PMNode } from "prosemirror-model";
+import { parseInline } from "$lib/project/inline";
+import { schema } from "./schema";
+
+const HEADING_BLOCK = /^(#{3,6})[ \t]+(.*)$/;
+
+// ---------- Markdown blocks → document ----------
+
+function inlineNodes(md: string): PMNode[] {
+  const nodes: PMNode[] = [];
+  for (const span of parseInline(md)) {
+    if (span.br) {
+      nodes.push(schema.nodes.hard_break.create());
+      continue;
+    }
+    if (!span.text) continue;
+    const marks: Mark[] = [];
+    if (span.strong) marks.push(schema.marks.strong.create());
+    if (span.em) marks.push(schema.marks.em.create());
+    nodes.push(schema.text(span.text, marks));
+  }
+  return nodes;
+}
+
+export function blocksToDoc(blocks: string[]): PMNode {
+  const out: PMNode[] = blocks.map((block) => {
+    const heading = HEADING_BLOCK.exec(block);
+    if (heading) return schema.nodes.heading.create({ level: heading[1].length }, inlineNodes(heading[2]));
+    return schema.nodes.paragraph.create(null, inlineNodes(block));
+  });
+  // a scene always has somewhere to type
+  return schema.nodes.doc.create(null, out.length ? out : [schema.nodes.paragraph.create()]);
+}
+
+// ---------- Document → Markdown blocks ----------
+
+type Seg = { text: string; strong: boolean; em: boolean };
+
+const SPECIALS = /([\\`*_[\]<>])/g;
+const escapeText = (s: string) => s.replace(SPECIALS, "\\$1");
+
+/** Wraps text in an emphasis marker, keeping edge whitespace outside it (a
+ * marker next to a space would not be read as emphasis). */
+function wrap(inner: string, marker: string): string {
+  const core = inner.trim();
+  if (!core) return inner;
+  const lead = inner.slice(0, inner.length - inner.trimStart().length);
+  const trail = inner.slice(inner.trimEnd().length);
+  return lead + marker + core + marker + trail;
+}
+
+function runs(segs: Seg[], flag: "strong" | "em", render: (run: Seg[], on: boolean) => string): string {
+  let out = "";
+  for (let i = 0; i < segs.length; ) {
+    let j = i;
+    while (j < segs.length && segs[j][flag] === segs[i][flag]) j++;
+    out += render(segs.slice(i, j), segs[i][flag]);
+    i = j;
+  }
+  return out;
+}
+
+function serializeSegs(segs: Seg[]): string {
+  // strong is the outer mark, em the inner one
+  return runs(segs, "strong", (outer, strong) => {
+    const inner = runs(
+      outer.map((s) => ({ ...s, strong: false })),
+      "em",
+      (run, em) => {
+        const text = run.map((s) => escapeText(s.text)).join("");
+        return em ? wrap(text, "*") : text;
+      }
+    );
+    return strong ? wrap(inner, "**") : inner;
+  });
+}
+
+function serializeInline(node: PMNode): string {
+  const segs: Seg[] = [];
+  node.forEach((child) => {
+    if (child.type === schema.nodes.hard_break) segs.push({ text: "\n", strong: false, em: false });
+    else
+      segs.push({
+        text: child.text ?? "",
+        strong: child.marks.some((m) => m.type === schema.marks.strong),
+        em: child.marks.some((m) => m.type === schema.marks.em)
+      });
+  });
+  // a hard break that opens or closes the paragraph carries no meaning
+  return serializeSegs(segs).replace(/^\n+|\n+$/g, "");
+}
+
+/** A paragraph whose text would otherwise be read as a block (heading, list,
+ * quote, rule) gets its first character escaped. */
+function protectBlockStart(md: string): string {
+  if (/^#{1,6}(\s|$)/.test(md) || /^[>+-]\s/.test(md) || /^[-_]{3,}\s*$/.test(md)) return "\\" + md;
+  return md.replace(/^(\d+)([.)])(\s)/, "$1\\$2$3");
+}
+
+/** Blocks of a scene as Markdown; empty paragraphs are dropped (Markdown
+ * cannot hold them). */
+export function docToBlocks(doc: PMNode): string[] {
+  const blocks: string[] = [];
+  doc.forEach((node) => {
+    const text = serializeInline(node).trim();
+    if (!text) return;
+    blocks.push(node.type === schema.nodes.heading ? "#".repeat(node.attrs.level) + " " + text : protectBlockStart(text));
+  });
+  return blocks;
+}
+
+// ---------- Pasting: always plain text (GUIDE.md, A3) ----------
+
+/** Text pasted from anywhere becomes plain paragraphs; styles never come along. */
+export function textToSlice(text: string): Slice {
+  const lines = text.replace(/\r\n?/g, "\n").replace(/\t/g, " ").split("\n");
+  const paragraphs = lines.map((line) => schema.nodes.paragraph.create(null, line ? [schema.text(line)] : []));
+  if (paragraphs.length === 1) return new Slice(Fragment.from(paragraphs[0].content), 0, 0);
+  return new Slice(Fragment.from(paragraphs), 1, 1);
+}

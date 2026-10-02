@@ -24,6 +24,10 @@ export type Chapter = {
   name: string; // title without the "Chapitre N – " prefix, which is derived
   filename?: string; // the chapter's file, for a real project
   note?: string; // shown in the navigation in place of "vide" (e.g. unreadable file)
+  savedText?: string; // what the file held when we last read or wrote it (to tell our own writes from external ones)
+  dirty?: boolean; // edited and not written yet
+  version?: number; // bumped on every edit, so a save can tell whether more typing happened while it wrote
+  rev?: number; // bumped when the chapter is replaced from disk, so its editors are rebuilt
   unloaded: boolean; // OneDrive "fichier en ligne uniquement" (see GUIDE.md, D1)
   mounted: boolean; // currently loaded into the paper (see GUIDE.md, B2)
   occurrences?: number;
@@ -154,6 +158,62 @@ class DocumentStore {
   }
   isUnloaded(chapterId: string): boolean {
     return this.chapters.find((c) => c.id === chapterId)?.unloaded ?? false;
+  }
+
+  /** Set by the save module: called after every edit of a real project. */
+  onChange: (() => void) | null = null;
+
+  // ---- editing (phase 3) ----
+  /** Records an edit: the chapter must be written, and the save module is told. */
+  touch(chapterId: string) {
+    if (!this.project) return; // the demo data has nowhere to be saved
+    const c = this.chapters.find((c) => c.id === chapterId);
+    if (!c) return;
+    c.dirty = true;
+    c.version = (c.version ?? 0) + 1;
+    this.onChange?.();
+  }
+  setSceneBlocks(sceneId: string, blocks: string[]) {
+    const owner = this.chapterOf(sceneId);
+    const scene = owner?.scenes.find((s) => s.id === sceneId);
+    if (!owner || !scene) return;
+    scene.paragraphs = blocks;
+    this.touch(owner.id);
+  }
+  setSceneTitle(sceneId: string, title: string) {
+    const owner = this.chapterOf(sceneId);
+    const scene = owner?.scenes.find((s) => s.id === sceneId);
+    if (!owner || !scene || scene.title === title) return;
+    scene.title = title;
+    this.touch(owner.id);
+  }
+  setChapterName(chapterId: string, name: string) {
+    const c = this.chapters.find((c) => c.id === chapterId);
+    if (!c || c.name === name) return;
+    c.name = name;
+    this.touch(chapterId);
+  }
+  /** Number of the first scene of a chapter: scenes are counted over the whole novel. */
+  firstSceneNumber(chapterId: string): number {
+    let n = 1;
+    for (const c of this.chapters) {
+      if (c.id === chapterId) break;
+      n += c.scenes.length;
+    }
+    return n;
+  }
+  get dirtyChapters(): Chapter[] {
+    return this.chapters.filter((c) => c.dirty);
+  }
+  /** Replaces a chapter's content with what the file now holds (external change). */
+  replaceChapterContent(chapterId: string, name: string, scenes: Scene[], text: string) {
+    const c = this.chapters.find((c) => c.id === chapterId);
+    if (!c) return;
+    c.name = name;
+    c.scenes = scenes;
+    c.savedText = text;
+    c.dirty = false;
+    c.rev = (c.rev ?? 0) + 1;
   }
 
   // ---- real project ----
