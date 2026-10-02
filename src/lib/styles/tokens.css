@@ -3,6 +3,7 @@
    mockup validated through v1–v46. Keep this file in sync with that source of
    truth rather than diverging; GUIDE.md records every visual decision made on it. */
 :root {
+  color-scheme: light; /* native parts (scrollbars, form controls) follow the theme */
   --panel: #f2f0e9; /* side panels, title bar, status bar */
   --canvas: #fffefb; /* area around the page — identical to the page */
   --paper: #fffefb; /* the page */
@@ -28,6 +29,7 @@
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --panel: #1f1e1d;
   --canvas: #2b2a28;
   --paper: #2b2a28;
