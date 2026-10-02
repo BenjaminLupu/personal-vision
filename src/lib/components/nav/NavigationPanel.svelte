@@ -374,10 +374,9 @@
     font-weight: 400;
     font-style: italic;
   }
-  /* Where the page is being read: a bar on the left edge and a firmer text,
-     neutral on purpose — the terracotta marks the cursor, not the page. */
+  /* Where the page is being read: a tinted row and a firmer text, neutral on
+     purpose — the terracotta marks the cursor, not the page. */
   .row.reading {
-    box-shadow: inset 3px 0 0 var(--muted);
     background: var(--hover);
   }
   .row.reading .name {

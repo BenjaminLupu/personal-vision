@@ -120,8 +120,16 @@ class DocumentStore {
     return this.project !== null;
   }
 
+  /** The chapter the page is being read in, from the scroll position. */
+  readingChapterId = $derived(
+    this.readingId ? (this.chapters.find((c) => c.id === this.readingId)?.id ?? this.chapterOf(this.readingId)?.id ?? null) : null
+  );
+
+  /** The file shown in the title bar: the one being read — it follows the
+   * scrolling — falling back to the cursor's chapter before anything is read. */
   currentFilename = $derived(
-    this.chapters.find((c) => c.id === this.currentChapterId)?.filename ?? (this.project ? this.project.name : "02-la-traversee.md")
+    (this.chapters.find((c) => c.id === this.readingChapterId) ?? this.chapters.find((c) => c.id === this.currentChapterId))?.filename ??
+      (this.project ? this.project.name : "02-la-traversee.md")
   );
 
   /** Signs (spaces included) of every chapter that is loaded. */
