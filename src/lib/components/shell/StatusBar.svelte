@@ -9,7 +9,11 @@
 <footer class="statusbar">
   <span class="status-item"><b>{charCount}</b>&nbsp;signes (espaces comprises)</span>
   <div class="group">
-    <span class="status-item" title="Zoom de lecture (onglet Mise en forme)">{formatState.screenZoom} %</span>
+    <span class="status-item zoom" title="Zoom de lecture">
+      <button class="zoom-btn" title="Réduire le zoom" aria-label="Réduire le zoom" disabled={formatState.screenZoom <= 80} onclick={() => formatState.zoomDown()}>–</button>
+      <span class="zoom-value">{formatState.screenZoom} %</span>
+      <button class="zoom-btn" title="Agrandir le zoom" aria-label="Agrandir le zoom" disabled={formatState.screenZoom >= 150} onclick={() => formatState.zoomUp()}>+</button>
+    </span>
     <span class="status-item"><Icon name="wifi" size={14} style="margin-right:6px" />Connecté</span>
   </div>
 </footer>
@@ -33,6 +37,32 @@
   .status-item {
     display: inline-flex;
     align-items: center;
+  }
+  .zoom {
+    gap: 2px;
+  }
+  .zoom-value {
+    min-width: 42px;
+    text-align: center;
+  }
+  .zoom-btn {
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1;
+  }
+  .zoom-btn:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .zoom-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
   }
   .status-item b {
     color: var(--text);

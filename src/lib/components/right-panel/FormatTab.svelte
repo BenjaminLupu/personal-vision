@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { formatState } from "$lib/stores/formatState.svelte";
-  import { activeEditor } from "$lib/stores/activeEditor.svelte";
+    import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { toast } from "$lib/stores/toast.svelte";
 
   // Buttons must not take the focus away from the text they act on.
@@ -33,15 +32,6 @@
     >
   </div>
 </div>
-<div class="panel-section">
-  <div class="panel-section-label">Taille à l’écran</div>
-  <div class="font-size-row">
-    <button class="round-btn sm" title="Réduire la taille affichée" aria-label="Réduire" onclick={() => formatState.zoomDown()}>–</button>
-    <span class="value">{formatState.screenZoom} %</span>
-    <button class="round-btn sm" title="Agrandir la taille affichée" aria-label="Agrandir" onclick={() => formatState.zoomUp()}>+</button>
-  </div>
-</div>
-
 <style>
   .format-buttons {
     display: flex;
@@ -64,16 +54,5 @@
     background: var(--accent-soft);
     color: var(--accent);
     border-color: var(--accent);
-  }
-  .font-size-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .font-size-row .value {
-    min-width: 42px;
-    text-align: center;
-    color: var(--text);
-    font-size: 13px;
   }
 </style>
