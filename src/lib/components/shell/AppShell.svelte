@@ -9,7 +9,14 @@
 
   let mainEl: HTMLDivElement | undefined = $state();
 
+  let dualSize: "" | "wide" | "narrow" = $state("");
+  let dualRest: "" | "wide" | "narrow" = "";
+
+  // The size of the button reflects what the toggle is about to do: wide while
+  // it will close the open panel(s), narrow while it will reopen them. A click
+  // and the Tab key both go through here, so they leave the button the same.
   function toggleBothPanels() {
+    dualSize = dualRest = panels.anyOpen ? "wide" : "narrow";
     panels.toggleBoth();
   }
 
@@ -17,17 +24,11 @@
   // close), narrow while hovering if both are closed (the click will open). A
   // click keeps the width it was showing; mouse-out without a click goes back
   // to the last clicked width (normal before any click).
-  let dualSize: "" | "wide" | "narrow" = $state("");
-  let dualRest: "" | "wide" | "narrow" = "";
   function dualEnter() {
     dualSize = panels.anyOpen ? "wide" : "narrow";
   }
   function dualLeave() {
     dualSize = dualRest;
-  }
-  function dualClick() {
-    dualRest = dualSize;
-    toggleBothPanels();
   }
 
   type Side = "left" | "right";
@@ -84,7 +85,7 @@
       title={panels.anyOpen ? "Masquer les panneaux latéraux" : "Afficher les panneaux latéraux"}
       onmouseenter={dualEnter}
       onmouseleave={dualLeave}
-      onclick={dualClick}
+      onclick={toggleBothPanels}
     >
       <Icon name={panels.anyOpen ? "left" : "right"} size={12} />
       <span class="bars" aria-hidden="true"><i></i><i></i></span>
