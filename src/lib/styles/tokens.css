@@ -24,12 +24,23 @@
   --warn: #a86a12;
   --shadow: 0 1px 2px rgba(60, 50, 30, 0.08), 0 10px 30px rgba(60, 50, 30, 0.14);
   --radius: 6px;
+  /* Small handles on the panel edges and the button above the status bar: faint
+     on purpose in the light theme, brighter in the dark one where the same
+     recipe all but disappears. */
+  --handle-bg: color-mix(in srgb, var(--panel) 78%, var(--text) 12%);
+  --handle-fg: var(--muted);
+  --handle-border: var(--border);
+  --handle-opacity: 0.6;
   --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --text-font: "Times New Roman", "Liberation Serif", Times, serif;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --handle-bg: color-mix(in srgb, var(--panel) 62%, var(--text) 38%);
+  --handle-fg: var(--text);
+  --handle-border: color-mix(in srgb, var(--panel) 40%, var(--text) 60%);
+  --handle-opacity: 0.95;
   --panel: #1f1e1d;
   --canvas: #2b2a28;
   --paper: #2b2a28;

@@ -172,11 +172,11 @@
     height: 36px;
     margin: 0;
     padding: 0;
-    border: 1px solid var(--border);
+    border: 1px solid var(--handle-border);
     border-radius: 7px;
-    color: var(--muted);
-    opacity: 0.6;
-    background: color-mix(in srgb, var(--panel) 78%, var(--text) 12%);
+    color: var(--handle-fg);
+    opacity: var(--handle-opacity);
+    background: var(--handle-bg);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -275,11 +275,11 @@
       opacity 0.12s,
       color 0.12s,
       border-color 0.12s;
-    background: color-mix(in srgb, var(--panel) 78%, var(--text) 12%);
-    border: 1px solid var(--border);
+    background: var(--handle-bg);
+    border: 1px solid var(--handle-border);
     border-radius: 20px;
-    color: var(--muted);
-    opacity: 0.6;
+    color: var(--handle-fg);
+    opacity: var(--handle-opacity);
   }
   .dual-toggle:hover {
     color: var(--accent);
