@@ -251,3 +251,51 @@ describe("copying", () => {
     expect(planStructure(chapters, { kind: "copy-chapter", id: "id-03-gamma.md", target: "id-01-alpha.md", where: "after" }, ctx)).toHaveProperty("error");
   });
 });
+
+describe("Sc and Cp: the line at the cursor becomes a title", () => {
+  const cut = { id: "02-beta.md/s0", title: "Le titre", before: ["avant"], after: ["après 1", "après 2"] };
+
+  it("Sc cuts the scene in two: the first part keeps the title, the second goes under the new one", () => {
+    const chapters = project();
+    const p = plan(chapters, { kind: "split-scene", ...cut });
+    expect(p.chapters[1].scenes.map((s) => [s.title, s.paragraphs])).toEqual([
+      ["S B 0", ["avant"]],
+      ["Le titre", ["après 1", "après 2"]],
+      ["S B 1", ["texte B 1"]]
+    ]);
+    expect(p.chapters[1].scenes[0].id).toBe("02-beta.md/s0"); // the scene keeps its identity
+    expect(p.chapters[1].rebuild).toBe(true);
+    expect(p.focusId).toBe(p.chapters[1].scenes[1].id);
+    expect(p.write.map((w) => w.filename)).toEqual(["02-beta.md", "03-gamma.md"]); // later scene numbers shift
+    expect(p.write[0].text).toContain("## -4- Le titre");
+    expect(p.write[1].text).toContain("## -6- S C 0");
+    expect(chapters[1].scenes[0].paragraphs).toEqual(["texte B 0"]); // the document is not touched
+  });
+
+  it("Sc on a line with no text gives the default title", () => {
+    const p = plan(project(), { kind: "split-scene", ...cut, title: "   " });
+    expect(p.chapters[1].scenes[1].title).toBe("…");
+  });
+
+  it("Cp cuts the chapter there: the rest of the scene and the scenes after it go into a new chapter", () => {
+    const p = plan(project(), { kind: "split-chapter", ...cut });
+    expect(p.chapters.map((c) => c.filename)).toEqual(["01-alpha.md", "02-beta.md", "03-sans-titre.md", "04-gamma.md"]);
+    expect(p.chapters[1].scenes.map((s) => [s.title, s.paragraphs])).toEqual([["S B 0", ["avant"]]]);
+    const created = p.chapters[2];
+    expect(created.chapter.name).toBe("Le titre");
+    expect(created.scenes.map((s) => [s.title, s.paragraphs])).toEqual([
+      ["S B 0", ["après 1", "après 2"]], // the same title as the scene it was cut from
+      ["S B 1", ["texte B 1"]]
+    ]);
+    expect(created.scenes[1].id).toBe("02-beta.md/s1"); // later scenes just change chapter
+    expect(p.write.map((w) => w.filename)).toEqual(["02-beta.md", "03-sans-titre.md", "04-gamma.md"]);
+    expect(p.write[1].text.startsWith("# Chapitre 3 – Le titre\n\n## -4- S B 0")).toBe(true);
+    expect(p.focusId).toBe(created.scenes[0].id);
+  });
+
+  it("refuses to cut a chapter that cannot be rewritten", () => {
+    const chapters = project();
+    chapters[1].note = "illisible";
+    expect(planStructure(chapters, { kind: "split-scene", ...cut }, ctx)).toHaveProperty("error");
+  });
+});

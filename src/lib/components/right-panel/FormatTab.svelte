@@ -3,16 +3,26 @@
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { editorCursor } from "$lib/stores/editorCursor.svelte";
   import { toast } from "$lib/stores/toast.svelte";
+  import { runStructure } from "$lib/project/structure";
+  import { tick } from "svelte";
 
-  // Cp/Sc split a scene and renumber, which writes several files: that is a
-  // structure operation, planned for phase 4 (see PLAN-DEV.md). The buttons
-  // are in place but say so instead of pretending.
-  function transformLine(label: string) {
-    if (!editorCursor.isSet) {
+  // Cp / Sc (GUIDE.md): the line at the cursor becomes a chapter title or a scene
+  // title, and the text after it goes under it. A structure operation, like the
+  // ones in the navigation: files are rewritten and everything is renumbered.
+  async function transformLine(kind: "chapter" | "scene") {
+    activeEditor.flushAll();
+    const cut = editorCursor.isSet ? activeEditor.splitAtCursor() : null;
+    if (!cut) {
       toast.show("Placez d’abord le curseur dans le texte.");
       return;
     }
-    toast.show(`Transformer la ligne en ${label} : prévu en phase 4 (opérations de structure).`);
+    const res = await runStructure({ kind: kind === "chapter" ? "split-chapter" : "split-scene", id: cut.sceneId, title: cut.title, before: cut.before, after: cut.after });
+    if (!res) return;
+    if (res.focusId) {
+      await tick(); // the new scene's editor is built
+      activeEditor.focusStart(res.focusId);
+    }
+    toast.show(`Ligne transformée en titre de ${kind === "chapter" ? "chapitre" : "scène"} — numérotation mise à jour.`);
   }
 
   // Buttons must not take the focus away from the text they act on.
@@ -53,14 +63,14 @@
       title="Transformer la ligne où se trouve le curseur en titre de chapitre"
       aria-label="Titre de chapitre"
       onmousedown={keepFocus}
-      onclick={() => transformLine("titre de chapitre")}>Cp</button
+      onclick={() => transformLine("chapter")}>Cp</button
     >
     <button
       class="format-btn two-char"
       title="Transformer la ligne où se trouve le curseur en titre de scène"
       aria-label="Titre de scène"
       onmousedown={keepFocus}
-      onclick={() => transformLine("titre de scène")}>Sc</button
+      onclick={() => transformLine("scene")}>Sc</button
     >
   </div>
 </div>

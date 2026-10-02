@@ -108,7 +108,7 @@ const MOUNT_RADIUS = 1;
 const KEEP_RADIUS = MOUNT_RADIUS + 2;
 
 /** What `commitStructure` needs of a plan entry (see project/plan.ts). */
-export type PlannedEntry = { chapter: Chapter; scenes: Scene[]; filename?: string; written?: { text: string; version: number } };
+export type PlannedEntry = { chapter: Chapter; scenes: Scene[]; filename?: string; written?: { text: string; version: number }; rebuild?: boolean };
 
 export type ClipboardEntry = { cut: boolean; kind: "chapter" | "scene"; id: string };
 
@@ -396,8 +396,9 @@ class DocumentStore {
   /** Puts the document into the shape a structure plan describes (after the
    * disk has taken it): chapter order, scenes, file names, what was written. */
   commitStructure(entries: PlannedEntry[], removedIds: string[]) {
-    for (const { chapter, scenes, filename, written } of entries) {
+    for (const { chapter, scenes, filename, written, rebuild } of entries) {
       if (chapter.scenes !== scenes) chapter.scenes = scenes;
+      if (rebuild) chapter.rev = (chapter.rev ?? 0) + 1; // a scene's text was replaced: its editors start again from it
       if (filename && chapter.filename !== filename) chapter.filename = filename;
       if (written) {
         chapter.savedText = written.text;
