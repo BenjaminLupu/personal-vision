@@ -439,7 +439,7 @@
   }
   /* Where the page is being read: a tinted row and a firmer text, neutral on
      purpose — the terracotta marks the cursor, not the page. */
-  .row.reading {
+  .row.reading:not(.current) {
     background: var(--hover);
   }
   .row.reading .name {
