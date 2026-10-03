@@ -4,7 +4,6 @@
   import Icon from "$lib/components/Icon.svelte";
   import { doc } from "$lib/stores/document.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
-  import { prefixFor } from "$lib/project/styles";
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import { search } from "$lib/stores/search.svelte";
@@ -188,12 +187,17 @@
     {#each mountedChapters as c, ci (c.id)}
       {#if ci > 0}<hr class="chapter-break" />{/if}
       <h1 id="ch-{c.id}">
-        <span class="prefix">{prefixFor(doc.numbering.chapter, doc.chapterNumber(c.id))}</span><EditableTitle
-          value={c.name}
-          onchange={(v) => doc.setChapterName(c.id, v)}
-          onfocus={() => doc.setCurrentChapter(c.id)}
-          onenter={() => enterText(c.scenes[0]?.id)}
-        />
+        {#if doc.chapterTitles}
+          <span class="prefix">{doc.chapterPrefix(c.id)}</span><EditableTitle
+            value={c.name}
+            onchange={(v) => doc.setChapterName(c.id, v)}
+            onfocus={() => doc.setCurrentChapter(c.id)}
+            onenter={() => enterText(c.scenes[0]?.id)}
+          />
+        {:else}
+          <!-- the titles are hidden (option of the project): only the number; the titles stay in the files -->
+          <span class="prefix">{doc.chapterLabel(c.id)}</span>
+        {/if}
       </h1>
       {#each c.scenes as s (s.id)}
         <h2 id="sc-{s.id}" class:collapsed={s.collapsed}>

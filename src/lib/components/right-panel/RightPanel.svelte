@@ -1,11 +1,11 @@
 <script lang="ts">
   import Icon from "$lib/components/Icon.svelte";
-  import { rightTabs, TAB_TITLES, type TabName } from "$lib/stores/rightTabs.svelte";
+  import { rightTabs, TAB_ICONS, TAB_TITLES, type TabName } from "$lib/stores/rightTabs.svelte";
+  import ProjectTab from "./ProjectTab.svelte";
   import FormatTab from "./FormatTab.svelte";
   import SearchTab from "./SearchTab.svelte";
   import AiTab from "./AiTab.svelte";
 
-  const tabIcons: Record<TabName, "format" | "search" | "spark"> = { format: "format", search: "search", ai: "spark" };
   const names = Object.keys(TAB_TITLES) as TabName[];
 </script>
 
@@ -13,7 +13,7 @@
   {#each names as n (n)}
     {#if rightTabs.visible[n]}
       <button class="vtab" class:active={rightTabs.active === n} title={TAB_TITLES[n]} onclick={() => rightTabs.show(n)}>
-        <Icon name={tabIcons[n]} size={18} />
+        <Icon name={TAB_ICONS[n]} size={18} />
       </button>
     {/if}
   {/each}
@@ -27,7 +27,9 @@
     </button>
   </div>
   <section class="tab-panel active" class:ai-active={rightTabs.active === "ai"}>
-    {#if rightTabs.active === "format"}
+    {#if rightTabs.active === "project"}
+      <ProjectTab />
+    {:else if rightTabs.active === "format"}
       <FormatTab />
     {:else if rightTabs.active === "search"}
       <SearchTab />

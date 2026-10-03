@@ -137,6 +137,8 @@ class DocumentStore {
 
   /** The project's title (optional: empty means none), shown before the first chapter. */
   projectTitle = $state("");
+  /** Chapters have titles (option of the project). Off: they are hidden, never removed. */
+  chapterTitles = $state(true);
   /** What `resources/project.yaml` held when we last read or wrote it (null: no such file). */
   metaSavedText = $state<string | null>(null);
   /** The title was edited and not written yet; `metaVersion` lets a save tell whether more typing happened meanwhile. */
@@ -150,9 +152,17 @@ class DocumentStore {
     this.metaVersion++;
     this.onChange?.();
   }
-  /** The settings file changed outside the app (or was read): take its title. */
-  applyMeta(title: string, text: string | null) {
-    this.projectTitle = title;
+  setChapterTitles(on: boolean) {
+    if ((!this.project && !this.demo) || on === this.chapterTitles) return;
+    this.chapterTitles = on;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
+  /** The settings file was read (or changed outside the app): take what it says. */
+  applyMeta(settings: { title: string; chapterTitles: boolean }, text: string | null) {
+    this.projectTitle = settings.title;
+    this.chapterTitles = settings.chapterTitles;
     this.metaSavedText = text;
     this.metaDirty = false;
   }
@@ -207,8 +217,18 @@ class DocumentStore {
     }
     return 0;
   }
+  /** What names a chapter: its number and its title — or the number alone when titles are hidden. */
   chapterTitle(c: Chapter): string {
-    return prefixFor(this.numbering.chapter, this.chapterNumber(c.id)) + c.name;
+    return this.chapterTitles ? this.chapterPrefix(c.id) + c.name : this.chapterLabel(c.id);
+  }
+  chapterPrefix(chapterId: string): string {
+    return prefixFor(this.numbering.chapter, this.chapterNumber(chapterId));
+  }
+  /** The number alone ("Chapitre 3"): the prefix without its separator, or a plain label if numbering is off. */
+  chapterLabel(chapterId: string): string {
+    const n = this.chapterNumber(chapterId);
+    const bare = this.chapterPrefix(chapterId).replace(/[\s\u2013\u2014:·.-]+$/u, "");
+    return bare || `Chapitre ${n}`;
   }
   isUnloaded(chapterId: string): boolean {
     return this.chapters.find((c) => c.id === chapterId)?.unloaded ?? false;
@@ -285,6 +305,7 @@ class DocumentStore {
     this.project = null;
     this.demo = false;
     this.projectTitle = "";
+    this.chapterTitles = true;
     this.metaSavedText = null;
     this.metaDirty = false;
     this.chapters = [];
@@ -300,7 +321,7 @@ class DocumentStore {
 
   /** Replaces what is open (nothing, or the demo data) with a project read from disk. Selection and the
    * current position survive a reload (external change) when they still exist. */
-  loadProject(meta: ProjectMeta, chapters: Chapter[], numbering: Numbering, title = "", metaText: string | null = null) {
+  loadProject(meta: ProjectMeta, chapters: Chapter[], numbering: Numbering, settings = { title: "", chapterTitles: true }, metaText: string | null = null) {
     const sameProject = this.project?.path === meta.path;
     // ids belong to one load: a place is found again by its file and the scene's rank in it
     const place = (id: string) => {
@@ -322,7 +343,7 @@ class DocumentStore {
     this.project = meta;
     this.demo = false;
     this.numbering = numbering;
-    this.applyMeta(title, metaText);
+    this.applyMeta(settings, metaText);
     this.chapters = chapters;
     const first = chapters.find((c) => !c.unloaded) ?? chapters[0];
     const kept = chapters.find((c) => c.id === keepChapter && !c.unloaded);

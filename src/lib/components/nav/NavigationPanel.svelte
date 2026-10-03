@@ -166,7 +166,7 @@
       { label: "Copier", action: () => onCopy(false, "chapter", c.id) },
       { label: "Coller", disabled: !doc.clipboard, action: () => onPaste(c.id) },
       { sep: true },
-      { label: "Renommer", action: () => rename(c.id) },
+      { label: "Renommer", disabled: !doc.chapterTitles, action: () => rename(c.id) },
       { sep: true },
       { label: "Supprimer", danger: true, action: () => structure({ kind: "delete", id: c.id }) }
     ];

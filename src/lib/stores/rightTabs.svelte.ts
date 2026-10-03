@@ -1,16 +1,20 @@
 import { panels } from "./panels.svelte";
+import type { IconName } from "$lib/components/Icon.svelte";
 
-export type TabName = "format" | "search" | "ai";
+export type TabName = "project" | "format" | "search" | "ai";
 
 export const TAB_TITLES: Record<TabName, string> = {
+  project: "Projet",
   format: "Mise en forme",
   search: "Chercher/remplacer",
   ai: "Assistant IA"
 };
 
+export const TAB_ICONS: Record<TabName, IconName> = { project: "book", format: "format", search: "search", ai: "spark" };
+
 class RightTabsStore {
-  active = $state<TabName>("format");
-  visible = $state<Record<TabName, boolean>>({ format: true, search: true, ai: true });
+  active = $state<TabName>("project");
+  visible = $state<Record<TabName, boolean>>({ project: true, format: true, search: true, ai: true });
 
   get activeTitle() {
     return TAB_TITLES[this.active];

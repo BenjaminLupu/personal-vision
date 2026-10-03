@@ -5,7 +5,7 @@ import { doc } from "./document.svelte";
 import { activeEditor } from "./activeEditor.svelte";
 import { toast } from "./toast.svelte";
 import { serializeChapter } from "$lib/project/serialize";
-import { serializeProjectMeta } from "$lib/project/meta";
+import { needsFile, serializeProjectMeta } from "$lib/project/meta";
 import * as api from "$lib/project/api";
 
 const IDLE_MS = 2000; // pause in typing before saving
@@ -109,9 +109,10 @@ class SaveStore {
       if (doc.metaDirty) {
         // the title of the project: no file is made for a title that was never set
         const version = doc.metaVersion;
-        const text = serializeProjectMeta(doc.projectTitle);
+        const settings = { title: doc.projectTitle, chapterTitles: doc.chapterTitles };
+        const text = serializeProjectMeta(settings, doc.metaSavedText);
         try {
-          if (doc.projectTitle !== "" || doc.metaSavedText !== null) {
+          if (needsFile(settings) || doc.metaSavedText !== null) {
             await api.writeProjectMeta(text);
             doc.metaSavedText = text;
             wrote = true;

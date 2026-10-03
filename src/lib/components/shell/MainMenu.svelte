@@ -2,7 +2,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import { mainMenu } from "$lib/stores/mainMenu.svelte";
   import { panels } from "$lib/stores/panels.svelte";
-  import { rightTabs, TAB_TITLES, type TabName } from "$lib/stores/rightTabs.svelte";
+  import { rightTabs, TAB_ICONS, TAB_TITLES, type TabName } from "$lib/stores/rightTabs.svelte";
   import { closeProject, newProject, openProjectFromDialog } from "$lib/project/session";
   import { doc } from "$lib/stores/document.svelte";
   import { save } from "$lib/stores/save.svelte";
@@ -142,7 +142,7 @@
         {@const n = name as TabName}
         <button class="item" onclick={() => toggleTab(n)}>
           <span style="display:flex;align-items:center;gap:8px">
-            <Icon name={n === "format" ? "format" : n === "search" ? "search" : "spark"} size={15} />
+            <Icon name={TAB_ICONS[n]} size={15} />
             {TAB_TITLES[n]}
           </span>
           <span class="kbd" style="visibility:{rightTabs.visible[n] ? 'visible' : 'hidden'}"><Icon name="check" size={14} /></span>

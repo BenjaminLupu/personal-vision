@@ -43,7 +43,7 @@ async function readOne(file: api.ChapterFile, numbering: Numbering): Promise<Cha
 async function load(info: api.ProjectInfo) {
   const { numbering, warning } = parseNumbering(info.styles);
   const chapters = await Promise.all(info.chapters.map((f) => readOne(f, numbering)));
-  doc.loadProject({ path: info.path, name: info.name, provider: info.provider }, chapters, numbering, parseProjectMeta(info.meta).title, info.meta);
+  doc.loadProject({ path: info.path, name: info.name, provider: info.provider }, chapters, numbering, parseProjectMeta(info.meta), info.meta);
   const unreadable = chapters.filter((c) => c.note).length;
   if (warning) toast.show(warning);
   else if (unreadable) toast.show(`${unreadable} chapitre(s) illisible(s) (fichier non UTF-8 ?).`);
@@ -124,8 +124,8 @@ async function syncExternal(paths: string[]) {
       // the title changed outside the app: take it, unless there is a title of ours still waiting to be written
       const text = (await api.openProjectAt(project.path)).meta;
       if (text !== doc.metaSavedText && !doc.metaDirty) {
-        doc.applyMeta(parseProjectMeta(text).title, text);
-        toast.show("Titre du projet rechargé : modification externe.");
+        doc.applyMeta(parseProjectMeta(text), text);
+        toast.show("Réglages du projet rechargés : modification externe.");
       }
       continue;
     }
