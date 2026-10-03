@@ -56,6 +56,12 @@ export async function pickSkillFile(): Promise<string | null> {
   return save({ title: "Enregistrer le skill pour Claude Desktop", defaultPath: "personalvision-skill.zip", filters: [{ name: "Archive ZIP", extensions: ["zip"] }] });
 }
 
+/** The novel as a Word file (see src/lib/export/docx.ts for what `model` holds). */
+export const exportDocx = (path: string, model: unknown) => invoke<void>("export_docx", { path, export: model });
+export async function pickExportFile(defaultName: string): Promise<string | null> {
+  return save({ title: "Exporter le roman", defaultPath: defaultName, filters: [{ name: "Document Word", extensions: ["docx"] }] });
+}
+
 /** Asks before something is deleted; a plain browser confirm outside the app. */
 export async function confirmDelete(message: string, okLabel = "Supprimer"): Promise<boolean> {
   if (!inTauri()) return window.confirm(message);

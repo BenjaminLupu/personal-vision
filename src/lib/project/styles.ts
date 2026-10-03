@@ -39,6 +39,11 @@ export function prefixFor(format: string | null, n: number): string {
   return format ? format.replace("{n}", String(n)) : "";
 }
 
+/** The number alone ("Chapitre 3"): the prefix without its separator, or a plain label if numbering is off. */
+export function bareLabel(prefix: string, n: number): string {
+  return prefix.replace(/[\s–—:·.-]+$/u, "") || `Chapitre ${n}`;
+}
+
 /** Removes the numbering prefix from a heading, but only if it matches the
  * configured format exactly (GUIDE.md: a title that merely starts with a
  * number must not be mistaken for a prefix). */

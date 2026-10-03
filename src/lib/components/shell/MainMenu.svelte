@@ -6,6 +6,7 @@
   import { closeProject, newProject, openProjectFromDialog } from "$lib/project/session";
   import { doc } from "$lib/stores/document.svelte";
   import { save } from "$lib/stores/save.svelte";
+  import { exportDocx } from "$lib/export/run";
   import { getVersion } from "@tauri-apps/api/app";
   import { inTauri } from "$lib/project/api";
 
@@ -91,7 +92,15 @@
       }}>Ouvrir<span class="kbd">Ctrl+O</span></button
     >
     <button class="item">Ouvrir dans une nouvelle fenêtre</button>
-    <button class="item">Exporter</button>
+    <button
+      class="item"
+      class:disabled={!doc.project}
+      disabled={!doc.project}
+      onclick={() => {
+        mainMenu.close();
+        void exportDocx();
+      }}>Exporter</button
+    >
     <button
       class="item"
       class:disabled={!doc.project}

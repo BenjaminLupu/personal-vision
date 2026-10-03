@@ -9,7 +9,7 @@
 // are real file operations (project/structure.ts, phase 4a/4b); copying and
 // cutting are still in-memory only, so they are locked while a real project is
 // open (step 4c, see PLAN-DEV.md).
-import { DEFAULT_NUMBERING, prefixFor, type Numbering } from "$lib/project/styles";
+import { DEFAULT_NUMBERING, bareLabel, prefixFor, type Numbering } from "$lib/project/styles";
 import { plainText } from "$lib/project/inline";
 import { countScenes, isAsterism } from "$lib/project/scenes";
 
@@ -246,9 +246,7 @@ class DocumentStore {
   }
   /** The number alone ("Chapitre 3"): the prefix without its separator, or a plain label if numbering is off. */
   chapterLabel(chapterId: string): string {
-    const n = this.chapterNumber(chapterId);
-    const bare = this.chapterPrefix(chapterId).replace(/[\s\u2013\u2014:·.-]+$/u, "");
-    return bare || `Chapitre ${n}`;
+    return bareLabel(this.chapterPrefix(chapterId), this.chapterNumber(chapterId));
   }
   isUnloaded(chapterId: string): boolean {
     return this.chapters.find((c) => c.id === chapterId)?.unloaded ?? false;

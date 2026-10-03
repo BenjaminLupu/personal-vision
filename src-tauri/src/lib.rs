@@ -1,4 +1,5 @@
 mod cli;
+mod docx;
 mod error;
 mod exchange;
 mod instance_lock;
@@ -155,6 +156,12 @@ fn archive_batch(name: String, state: State<AppState>) -> Result<(), AppError> {
     exchange::archive(&open.root, &name)
 }
 
+/// Writes the novel as a `.docx` at `path` (what goes in it is worked out by the interface).
+#[tauri::command]
+fn export_docx(path: String, export: docx::Export) -> Result<(), AppError> {
+    docx::write(std::path::Path::new(&path), &export)
+}
+
 /// Writes the skill for Claude Desktop (a zip to import in Claude's settings) at `path`.
 #[tauri::command]
 fn export_skill(path: String) -> Result<(), AppError> {
@@ -184,7 +191,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, export_skill, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, export_skill, export_docx, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

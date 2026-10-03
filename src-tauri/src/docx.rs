@@ -1,0 +1,282 @@
+//! Writing a `.docx` (GUIDE.md, F1). The interface works out what goes in the document — titles, paragraphs,
+//! the emphasis in them — as a list of blocks; this turns that list into the file. The styles are Word's
+//! own default ones (Normal, Title, Heading 1 to 6), defined here so that Word shows them under their usual
+//! names; the author's styles of the editor are not used. No template, no images.
+
+use crate::error::AppError;
+use serde::Deserialize;
+use std::fmt::Write as _;
+use std::fs;
+use std::io::{Cursor, Write};
+use std::path::Path;
+use zip::write::SimpleFileOptions;
+
+#[derive(Debug, Deserialize, Default)]
+pub struct Run {
+    pub text: String,
+    #[serde(default)]
+    pub em: bool,
+    #[serde(default)]
+    pub strong: bool,
+    /// A hard line break (the text is then empty).
+    #[serde(default)]
+    pub br: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Block {
+    /// `Normal`, `Title`, or `Heading1` to `Heading6`.
+    pub style: String,
+    #[serde(default)]
+    pub center: bool,
+    #[serde(default, rename = "pageBreakBefore")]
+    pub page_break_before: bool,
+    pub runs: Vec<Run>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Export {
+    /// The title of the document, for the file's properties (empty: none).
+    #[serde(default)]
+    pub title: String,
+    /// The language the text is in, for Word's proofing (`fr-FR`).
+    #[serde(default = "default_language")]
+    pub language: String,
+    pub blocks: Vec<Block>,
+}
+
+fn default_language() -> String {
+    "fr-FR".into()
+}
+
+const STYLES: [&str; 8] = ["Normal", "Title", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6"];
+
+fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            // characters XML 1.0 cannot hold are dropped
+            c if (c as u32) < 0x20 && !matches!(c, '\t' | '\n' | '\r') => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn paragraph(block: &Block) -> Result<String, AppError> {
+    if !STYLES.contains(&block.style.as_str()) {
+        return Err(AppError::new("invalid-export", format!("Style inconnu dans l'export : {}", block.style)));
+    }
+    let mut xml = String::from("<w:p><w:pPr>");
+    if block.style != "Normal" {
+        let _ = write!(xml, "<w:pStyle w:val=\"{}\"/>", block.style);
+    }
+    if block.page_break_before {
+        xml.push_str("<w:pageBreakBefore/>");
+    }
+    if block.center {
+        xml.push_str("<w:jc w:val=\"center\"/>");
+    }
+    xml.push_str("</w:pPr>");
+    for run in &block.runs {
+        xml.push_str("<w:r>");
+        if run.em || run.strong {
+            xml.push_str("<w:rPr>");
+            if run.strong {
+                xml.push_str("<w:b/>");
+            }
+            if run.em {
+                xml.push_str("<w:i/>");
+            }
+            xml.push_str("</w:rPr>");
+        }
+        if run.br {
+            xml.push_str("<w:br/>");
+        } else {
+            let _ = write!(xml, "<w:t xml:space=\"preserve\">{}</w:t>", escape(&run.text));
+        }
+        xml.push_str("</w:r>");
+    }
+    xml.push_str("</w:p>");
+    Ok(xml)
+}
+
+fn document_xml(export: &Export) -> Result<String, AppError> {
+    let mut body = String::new();
+    for block in &export.blocks {
+        body.push_str(&paragraph(block)?);
+    }
+    Ok(format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
+<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{body}\
+<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1417\" w:right=\"1417\" w:bottom=\"1417\" w:left=\"1417\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr>\
+</w:body></w:document>"
+    ))
+}
+
+/// Word's default styles (the classic Office look): Normal, Title and the six heading levels.
+fn styles_xml(language: &str) -> String {
+    let lang = escape(language);
+    let heading = |n: u8, id: &str, name: &str, size: u32, color: &str, before: u32| {
+        format!(
+            "<w:style w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{name}\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"9\"/><w:qFormat/>\
+<w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"{before}\" w:after=\"0\"/><w:outlineLvl w:val=\"{}\"/></w:pPr>\
+<w:rPr><w:rFonts w:ascii=\"Calibri Light\" w:hAnsi=\"Calibri Light\" w:cs=\"Calibri Light\"/><w:color w:val=\"{color}\"/><w:sz w:val=\"{size}\"/><w:szCs w:val=\"{size}\"/></w:rPr></w:style>",
+            n - 1
+        )
+    };
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
+<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">\
+<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\" w:eastAsia=\"Calibri\" w:cs=\"Calibri\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\"{lang}\" w:eastAsia=\"en-US\" w:bidi=\"ar-SA\"/></w:rPr></w:rPrDefault>\
+<w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>\
+<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>\
+<w:style w:type=\"paragraph\" w:styleId=\"Title\"><w:name w:val=\"Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"10\"/><w:qFormat/>\
+<w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:contextualSpacing/></w:pPr>\
+<w:rPr><w:rFonts w:ascii=\"Calibri Light\" w:hAnsi=\"Calibri Light\" w:cs=\"Calibri Light\"/><w:spacing w:val=\"-10\"/><w:kern w:val=\"28\"/><w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/></w:rPr></w:style>\
+{}{}{}{}{}{}</w:styles>",
+        heading(1, "Heading1", "heading 1", 32, "2F5496", 240),
+        heading(2, "Heading2", "heading 2", 26, "2F5496", 40),
+        heading(3, "Heading3", "heading 3", 24, "1F3763", 40),
+        heading(4, "Heading4", "heading 4", 22, "2F5496", 40),
+        heading(5, "Heading5", "heading 5", 22, "2F5496", 40),
+        heading(6, "Heading6", "heading 6", 22, "1F3763", 40)
+    )
+}
+
+const CONTENT_TYPES: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
+<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\
+<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
+<Default Extension=\"xml\" ContentType=\"application/xml\"/>\
+<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>\
+<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>\
+<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>\
+</Types>";
+
+const ROOT_RELS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
+<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>\
+<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>\
+</Relationships>";
+
+const DOCUMENT_RELS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
+<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>\
+</Relationships>";
+
+fn core_xml(title: &str) -> String {
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
+<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\
+<dc:title>{}</dc:title></cp:coreProperties>",
+        escape(title)
+    )
+}
+
+/// The file, as bytes.
+pub fn build(export: &Export) -> Result<Vec<u8>, AppError> {
+    let parts = [
+        ("[Content_Types].xml", CONTENT_TYPES.to_string()),
+        ("_rels/.rels", ROOT_RELS.to_string()),
+        ("word/document.xml", document_xml(export)?),
+        ("word/_rels/document.xml.rels", DOCUMENT_RELS.to_string()),
+        ("word/styles.xml", styles_xml(&export.language)),
+        ("docProps/core.xml", core_xml(&export.title)),
+    ];
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let io = |e: zip::result::ZipError| AppError::new("io", e.to_string());
+    for (name, xml) in parts {
+        zip.start_file(name, options).map_err(io)?;
+        zip.write_all(xml.as_bytes())?;
+    }
+    Ok(zip.finish().map_err(io)?.into_inner())
+}
+
+/// Writes the document at `path`, replacing a file that is already there. Nothing is left half-written:
+/// the bytes go to a hidden file next to it, which then takes its place.
+pub fn write(path: &Path, export: &Export) -> Result<(), AppError> {
+    let bytes = build(export)?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{name}.tmp"));
+    fs::write(&tmp, bytes)?;
+    if let Err(e) = fs::rename(&tmp, path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+
+    fn run(text: &str) -> Run {
+        Run { text: text.into(), ..Default::default() }
+    }
+    fn block(style: &str, runs: Vec<Run>) -> Block {
+        Block { style: style.into(), center: false, page_break_before: false, runs }
+    }
+    fn part(bytes: &[u8], name: &str) -> String {
+        let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        let mut s = String::new();
+        zip.by_name(name).unwrap().read_to_string(&mut s).unwrap();
+        s
+    }
+
+    #[test]
+    fn the_file_has_every_part_a_word_document_needs() {
+        let bytes = build(&Export { title: "Le Grand Jeu".into(), language: "fr-FR".into(), blocks: vec![block("Normal", vec![run("Bonjour")])] }).unwrap();
+        let zip = zip::ZipArchive::new(Cursor::new(&bytes[..])).unwrap();
+        let mut names: Vec<_> = zip.file_names().map(str::to_owned).collect();
+        names.sort();
+        assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/styles.xml"]);
+        assert!(part(&bytes, "docProps/core.xml").contains("<dc:title>Le Grand Jeu</dc:title>"));
+        assert!(part(&bytes, "word/styles.xml").contains("w:lang w:val=\"fr-FR\""));
+    }
+
+    #[test]
+    fn styles_emphasis_centering_and_page_breaks_are_written() {
+        let blocks = vec![
+            Block { style: "Heading1".into(), center: false, page_break_before: true, runs: vec![run("Chapitre 1 – L’arrivée")] },
+            block("Heading2", vec![run("-1- Le port")]),
+            block("Normal", vec![run("Il dit "), Run { text: "non".into(), em: true, ..Default::default() }, run(" et "), Run { text: "oui".into(), strong: true, ..Default::default() }]),
+            Block { style: "Normal".into(), center: true, page_break_before: false, runs: vec![run("*")] },
+            block("Normal", vec![run("ligne"), Run { br: true, ..Default::default() }, run("suite")]),
+        ];
+        let xml = part(&build(&Export { title: String::new(), language: "fr-FR".into(), blocks }).unwrap(), "word/document.xml");
+        assert!(xml.contains("<w:pStyle w:val=\"Heading1\"/><w:pageBreakBefore/>"));
+        assert!(xml.contains("<w:pStyle w:val=\"Heading2\"/>"));
+        assert!(xml.contains("<w:r><w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">non</w:t></w:r>"));
+        assert!(xml.contains("<w:r><w:rPr><w:b/></w:rPr><w:t xml:space=\"preserve\">oui</w:t></w:r>"));
+        assert!(xml.contains("<w:jc w:val=\"center\"/></w:pPr><w:r><w:t xml:space=\"preserve\">*</w:t></w:r>"));
+        assert!(xml.contains("<w:br/>"));
+        assert!(xml.contains("<w:sectPr>"));
+    }
+
+    #[test]
+    fn text_is_escaped_and_spaces_are_kept() {
+        let xml = part(&build(&Export { title: "A & B".into(), language: "fr-FR".into(), blocks: vec![block("Normal", vec![run("« a < b & c » \u{1} ")])] }).unwrap(), "word/document.xml");
+        assert!(xml.contains("« a &lt; b &amp; c »  </w:t>"), "{xml}");
+    }
+
+    #[test]
+    fn an_unknown_style_is_refused() {
+        assert!(build(&Export { title: String::new(), language: "fr-FR".into(), blocks: vec![block("Heading9", vec![run("x")])] }).is_err());
+    }
+
+    #[test]
+    fn writing_replaces_the_file_and_leaves_nothing_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("roman.docx");
+        fs::write(&path, "ancien").unwrap();
+        write(&path, &Export { title: String::new(), language: "fr-FR".into(), blocks: vec![] }).unwrap();
+        assert!(zip::ZipArchive::new(fs::File::open(&path).unwrap()).is_ok());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+}
