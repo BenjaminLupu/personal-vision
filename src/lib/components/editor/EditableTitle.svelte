@@ -66,8 +66,24 @@
     cursor: text;
     border-radius: 3px;
   }
-  .title-text:empty::before {
+  /* An empty inline element has no box, so no caret is drawn in it — nowhere to click, nothing to
+     type into. While the title is empty it gets a small box of its own. The faint invitation (the
+     project's title) floats over it, centred, instead of being content that would push the caret. */
+  .title-text:empty {
+    display: inline-block;
+    position: relative;
+    min-width: 2px;
+    min-height: 1.2em;
+    vertical-align: bottom;
+  }
+  .title-text:empty[data-placeholder]::before {
     content: attr(data-placeholder);
+    position: absolute;
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    pointer-events: none;
     color: var(--faint);
     font-weight: 400;
   }
