@@ -5,6 +5,7 @@ import { doc } from "./document.svelte";
 import { activeEditor } from "./activeEditor.svelte";
 import { toast } from "./toast.svelte";
 import { serializeChapter } from "$lib/project/serialize";
+import { serializeProjectMeta } from "$lib/project/meta";
 import * as api from "$lib/project/api";
 
 const IDLE_MS = 2000; // pause in typing before saving
@@ -54,7 +55,7 @@ class SaveStore {
    * save — the dot is already green — makes it blink once as feedback. */
   async saveNow(): Promise<boolean> {
     activeEditor.flushAll();
-    const nothingToSave = this.state === "saved" && !doc.dirtyChapters.length && !this.saving;
+    const nothingToSave = this.state === "saved" && !doc.hasUnsaved && !this.saving;
     const ok = await this.saveAll();
     if (ok && nothingToSave && doc.project) this.pulse++;
     return ok;
@@ -74,7 +75,7 @@ class SaveStore {
     } finally {
       this.saving = false;
       this.again = false;
-      if (doc.dirtyChapters.length) this.schedule();
+      if (doc.hasUnsaved) this.schedule();
     }
   }
 
@@ -105,13 +106,29 @@ class SaveStore {
           this.error = `${chapter.filename} : ${api.describeError(e)}`;
         }
       }
+      if (doc.metaDirty) {
+        // the title of the project: no file is made for a title that was never set
+        const version = doc.metaVersion;
+        const text = serializeProjectMeta(doc.projectTitle);
+        try {
+          if (doc.projectTitle !== "" || doc.metaSavedText !== null) {
+            await api.writeProjectMeta(text);
+            doc.metaSavedText = text;
+            wrote = true;
+          }
+          if (doc.metaVersion === version) doc.metaDirty = false;
+        } catch (e) {
+          ok = false;
+          this.error = `project.yaml : ${api.describeError(e)}`;
+        }
+      }
     } finally {
       this.saving = false;
     }
     if (!ok) {
       this.state = "error";
       toast.show("Enregistrement impossible — " + this.error);
-    } else if (doc.dirtyChapters.length || this.again) {
+    } else if (doc.hasUnsaved || this.again) {
       this.again = false;
       this.schedule();
     } else {

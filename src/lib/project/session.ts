@@ -11,6 +11,7 @@ import { toast } from "$lib/stores/toast.svelte";
 import { DEFAULT_TITLE, parseChapter, type ParsedChapter } from "./markdown";
 import { DEFAULT_NUMBERING, parseNumbering, type Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
+import { parseProjectMeta } from "./meta";
 import { filenameFor } from "./plan";
 import { clearGlobalUndo } from "$lib/search/apply";
 import * as api from "./api";
@@ -42,7 +43,7 @@ async function readOne(file: api.ChapterFile, numbering: Numbering): Promise<Cha
 async function load(info: api.ProjectInfo) {
   const { numbering, warning } = parseNumbering(info.styles);
   const chapters = await Promise.all(info.chapters.map((f) => readOne(f, numbering)));
-  doc.loadProject({ path: info.path, name: info.name, provider: info.provider }, chapters, numbering);
+  doc.loadProject({ path: info.path, name: info.name, provider: info.provider }, chapters, numbering, parseProjectMeta(info.meta).title, info.meta);
   const unreadable = chapters.filter((c) => c.note).length;
   if (warning) toast.show(warning);
   else if (unreadable) toast.show(`${unreadable} chapitre(s) illisible(s) (fichier non UTF-8 ?).`);
@@ -50,7 +51,7 @@ async function load(info: api.ProjectInfo) {
 
 export async function openProject(path: string): Promise<boolean> {
   // typing not yet written must reach the disk before the project is replaced
-  if (doc.dirtyChapters.length && !(await save.saveAll())) {
+  if (doc.hasUnsaved && !(await save.saveAll())) {
     toast.show("Ouverture annulée : des modifications n’ont pas pu être enregistrées.");
     return false;
   }
@@ -81,7 +82,7 @@ export async function newProject() {
   }
   const path = await api.pickProjectFolder("Nouveau projet : choisissez un dossier vide");
   if (!path) return;
-  if (doc.dirtyChapters.length && !(await save.saveAll())) {
+  if (doc.hasUnsaved && !(await save.saveAll())) {
     toast.show("Création annulée : des modifications n’ont pas pu être enregistrées.");
     return;
   }
@@ -119,6 +120,15 @@ async function syncExternal(paths: string[]) {
 
   for (const path of paths) {
     if (path === "resources/styles.yaml") continue;
+    if (path === "resources/project.yaml") {
+      // the title changed outside the app: take it, unless there is a title of ours still waiting to be written
+      const text = (await api.openProjectAt(project.path)).meta;
+      if (text !== doc.metaSavedText && !doc.metaDirty) {
+        doc.applyMeta(parseProjectMeta(text).title, text);
+        toast.show("Titre du projet rechargé : modification externe.");
+      }
+      continue;
+    }
     const chapter = byFile.get(path);
     if (!chapter) {
       structural = true; // a new file
@@ -141,7 +151,7 @@ async function syncExternal(paths: string[]) {
   }
 
   if (structural) {
-    if (doc.dirtyChapters.length) {
+    if (doc.hasUnsaved) {
       toast.show("Des fichiers du projet ont changé ailleurs : enregistrez, puis rouvrez le projet (Ctrl+O).");
     } else if (await openProject(project.path)) {
       toast.show("Projet rechargé : modification externe.");
@@ -186,7 +196,7 @@ export async function startProjectSession(): Promise<() => void> {
   const win = getCurrentWindow();
   const unlistenClose = await win.onCloseRequested(async (event) => {
     activeEditor.flushAll(); // typing from the last moment is not in the document yet
-    if (!doc.dirtyChapters.length) return;
+    if (!doc.hasUnsaved) return;
     event.preventDefault();
     if ((await save.saveAll()) || (await api.askQuitAnyway())) await win.destroy();
   });

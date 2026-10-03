@@ -37,6 +37,8 @@ struct ProjectInfo {
     chapters: Vec<ChapterFile>,
     /// Raw `resources/styles.yaml`, if the project has one.
     styles: Option<String>,
+    /// Raw `resources/project.yaml` (the project's title), if the project has one.
+    meta: Option<String>,
 }
 
 fn no_project() -> AppError {
@@ -83,6 +85,7 @@ fn open_project(path: String, app: AppHandle, state: State<AppState>) -> Result<
         provider: open.provider.name(),
         chapters: project::list_chapters(&root, open.provider.as_ref())?,
         styles: project::read_styles(&root),
+        meta: project::read_meta(&root),
     })
 }
 
@@ -107,6 +110,13 @@ fn create_project(path: String, filename: String, text: String) -> Result<(), Ap
 }
 
 #[tauri::command]
+fn write_project_meta(text: String, state: State<AppState>) -> Result<(), AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    project::write_meta(&open.root, &text)
+}
+
+#[tauri::command]
 fn apply_changes(changes: project::Changes, state: State<AppState>) -> Result<(), AppError> {
     let guard = state.project.lock().unwrap();
     let open = guard.as_ref().ok_or_else(no_project)?;
@@ -124,7 +134,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, apply_changes, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

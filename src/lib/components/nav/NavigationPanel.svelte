@@ -32,6 +32,24 @@
     }
   }
 
+  /** The title of the project: the paper goes to the top and the cursor is put in it. */
+  async function goToTitle() {
+    doc.navigating = true;
+    try {
+      const first = doc.chapters.find((c) => !c.unloaded);
+      if (first) doc.mountAround(first.id); // the title is shown once the first chapter is in the paper
+      await tick();
+      const el = document.getElementById("project-title");
+      el?.scrollIntoView({ block: "start", behavior: "instant" });
+      const span = el?.querySelector<HTMLElement>(".title-text");
+      span?.focus();
+      if (span) getSelection()?.collapse(span, 0);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    } finally {
+      doc.navigating = false;
+    }
+  }
+
   // Renaming is done in the navigation, on the row itself: the page does not
   // move. Enter or leaving the field keeps the new title, Escape drops it.
   let renaming = $state<string | null>(null);
@@ -263,6 +281,12 @@
   <span class="label">Navigation</span>
 </div>
 <div class="tree" ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop}>
+  {#if doc.project}
+    <!-- the title of the project (optional): not a chapter, so not a target of drag and drop -->
+    <div class="row project-title" class:muted={!doc.projectTitle} title="Titre du projet" role="button" tabindex="-1" onclick={() => void goToTitle()} onkeydown={() => {}}>
+      <span class="name">{doc.projectTitle || "Titre du projet"}</span>
+    </div>
+  {/if}
   {#each doc.chapters as c (c.id)}
     <div class="group" class:cut={doc.clipboard?.cut && doc.clipboard.kind === "chapter" && doc.clipboard.id === c.id}>
       <div
@@ -398,6 +422,14 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .row.project-title {
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .row.project-title.muted .name {
+    font-weight: 400;
+    font-style: italic;
   }
   .row.chapter {
     font-weight: 600;

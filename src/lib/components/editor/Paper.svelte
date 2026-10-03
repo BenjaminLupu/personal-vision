@@ -166,6 +166,12 @@
   {:else}
   <article class="paper" style:--zoom={formatState.screenZoom / 100}>
     <div class="top-sentinel" bind:this={topSentinel}></div>
+    <!-- the title of the project (optional), before the first chapter: shown once the first chapter is in the paper -->
+    {#if doc.project && !doc.hasUnmountedBefore}
+      <div class="project-title" id="project-title">
+        <EditableTitle value={doc.projectTitle} placeholder="Titre du projet" allowEmpty onchange={(v) => doc.setProjectTitle(v.trim())} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />
+      </div>
+    {/if}
     {#each mountedChapters as c, ci (c.id)}
       {#if ci > 0}<hr class="chapter-break" />{/if}
       <h1 id="ch-{c.id}">
@@ -247,6 +253,15 @@
     font-family: var(--text-font);
     font-size: calc(19px * var(--zoom, 1));
     line-height: 1.6;
+  }
+  .project-title {
+    text-align: center;
+    font-size: calc(36px * var(--zoom, 1));
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 8px 0 36px;
+    margin-bottom: 44px;
+    border-bottom: 1px solid var(--border);
   }
   .chapter-break {
     border: 0;

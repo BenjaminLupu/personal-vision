@@ -12,13 +12,13 @@ use std::time::Duration;
 const DEBOUNCE: Duration = Duration::from_millis(300);
 
 /// Project-relative path (with `/`) if the change concerns something the
-/// application reads: a chapter at the root, or the project's styles.
+/// application reads: a chapter at the root, the project's styles or its settings.
 fn relevant(root: &Path, path: &Path) -> Option<String> {
     let rel = path.strip_prefix(root).ok()?;
     let parts: Vec<_> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
     match parts.as_slice() {
         [name] if crate::project::is_valid_chapter_name(name) && !name.starts_with('~') => Some(name.clone()),
-        [dir, file] if dir == "resources" && file == "styles.yaml" => Some("resources/styles.yaml".into()),
+        [dir, file] if dir == "resources" && (file == "styles.yaml" || file == "project.yaml") => Some(format!("resources/{file}")),
         _ => None,
     }
 }

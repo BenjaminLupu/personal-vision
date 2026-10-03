@@ -6,8 +6,19 @@
     value,
     onchange,
     onfocus,
-    onenter
-  }: { value: string; onchange: (value: string) => void; onfocus?: () => void; onenter?: () => void } = $props();
+    onenter,
+    placeholder,
+    allowEmpty = false
+  }: {
+    value: string;
+    onchange: (value: string) => void;
+    onfocus?: () => void;
+    onenter?: () => void;
+    /** Shown, faint, while the title is empty. */
+    placeholder?: string;
+    /** An empty title stays empty instead of becoming "…" (the title of the project is optional). */
+    allowEmpty?: boolean;
+  } = $props();
 
   let el: HTMLSpanElement | undefined = $state();
 
@@ -28,6 +39,7 @@
   role="textbox"
   tabindex="0"
   aria-label="Titre"
+  data-placeholder={placeholder}
   spellcheck="false"
   onfocus={() => onfocus?.()}
   oninput={() => onchange(oneLine(el?.textContent ?? ""))}
@@ -39,7 +51,9 @@
     }
   }}
   onblur={() => {
-    if (!(el?.textContent ?? "").trim()) {
+    if (allowEmpty) {
+      if (!(el?.textContent ?? "").trim() && el) el.textContent = ""; // no stray blank
+    } else if (!(el?.textContent ?? "").trim()) {
       onchange("…");
       if (el) el.textContent = "…";
     }
@@ -51,6 +65,11 @@
     outline: none;
     cursor: text;
     border-radius: 3px;
+  }
+  .title-text:empty::before {
+    content: attr(data-placeholder);
+    color: var(--faint);
+    font-weight: 400;
   }
   .title-text:focus {
     box-shadow: 0 1px 0 0 var(--accent);

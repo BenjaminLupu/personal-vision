@@ -135,6 +135,32 @@ class DocumentStore {
   numbering = $state<Numbering>(DEFAULT_NUMBERING);
   project = $state<ProjectMeta | null>(null);
 
+  /** The project's title (optional: empty means none), shown before the first chapter. */
+  projectTitle = $state("");
+  /** What `resources/project.yaml` held when we last read or wrote it (null: no such file). */
+  metaSavedText = $state<string | null>(null);
+  /** The title was edited and not written yet; `metaVersion` lets a save tell whether more typing happened meanwhile. */
+  metaDirty = false;
+  metaVersion = 0;
+
+  setProjectTitle(title: string) {
+    if (!this.project || title === this.projectTitle) return;
+    this.projectTitle = title;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
+  /** The settings file changed outside the app (or was read): take its title. */
+  applyMeta(title: string, text: string | null) {
+    this.projectTitle = title;
+    this.metaSavedText = text;
+    this.metaDirty = false;
+  }
+  /** Something is waiting to be written: a chapter, or the title. */
+  get hasUnsaved(): boolean {
+    return this.metaDirty || this.chapters.some((c) => c.dirty);
+  }
+
   /** The chapter the page is being read in, from the scroll position. */
   readingChapterId = $derived(
     this.readingId ? (this.chapters.find((c) => c.id === this.readingId)?.id ?? this.chapterOf(this.readingId)?.id ?? null) : null
@@ -258,6 +284,9 @@ class DocumentStore {
   reset() {
     this.project = null;
     this.demo = false;
+    this.projectTitle = "";
+    this.metaSavedText = null;
+    this.metaDirty = false;
     this.chapters = [];
     this.currentChapterId = "";
     this.currentSceneId = "";
@@ -271,7 +300,7 @@ class DocumentStore {
 
   /** Replaces what is open (nothing, or the demo data) with a project read from disk. Selection and the
    * current position survive a reload (external change) when they still exist. */
-  loadProject(meta: ProjectMeta, chapters: Chapter[], numbering: Numbering) {
+  loadProject(meta: ProjectMeta, chapters: Chapter[], numbering: Numbering, title = "", metaText: string | null = null) {
     const sameProject = this.project?.path === meta.path;
     // ids belong to one load: a place is found again by its file and the scene's rank in it
     const place = (id: string) => {
@@ -293,6 +322,7 @@ class DocumentStore {
     this.project = meta;
     this.demo = false;
     this.numbering = numbering;
+    this.applyMeta(title, metaText);
     this.chapters = chapters;
     const first = chapters.find((c) => !c.unloaded) ?? chapters[0];
     const kept = chapters.find((c) => c.id === keepChapter && !c.unloaded);

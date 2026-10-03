@@ -13,6 +13,7 @@ export type ProjectInfo = {
   provider: string;
   chapters: ChapterFile[];
   styles: string | null;
+  meta: string | null;
 };
 export type ApiError = { code: string; message: string };
 
@@ -33,6 +34,7 @@ export type Changes = {
   remove: string[];
   archive: { name: string; text: string }[];
 };
+export const writeProjectMeta = (text: string) => invoke<void>("write_project_meta", { text });
 export const applyChanges = (changes: Changes) => invoke<void>("apply_changes", { changes });
 
 /** Asks before something is deleted; a plain browser confirm outside the app. */

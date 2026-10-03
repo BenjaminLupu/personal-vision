@@ -207,6 +207,28 @@ pub fn create_project(root: &Path, filename: &str, text: &str) -> Result<(), App
     write_chapter(root, filename, text)
 }
 
+/// The project's own settings (its title), `resources/project.yaml`; none if the file is not there.
+pub fn read_meta(root: &Path) -> Option<String> {
+    fs::read_to_string(root.join("resources").join("project.yaml")).ok()
+}
+
+/// Writes `resources/project.yaml` the same careful way as a chapter.
+pub fn write_meta(root: &Path, text: &str) -> Result<(), AppError> {
+    let dir = root.join("resources");
+    fs::create_dir_all(&dir)?;
+    let tmp = dir.join(".project.yaml.tmp");
+    {
+        let mut file = fs::File::create(&tmp)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+    }
+    if let Err(e) = fs::rename(&tmp, dir.join("project.yaml")) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+    Ok(())
+}
+
 pub fn read_styles(root: &Path) -> Option<String> {
     fs::read_to_string(root.join("resources").join("styles.yaml")).ok()
 }
@@ -394,6 +416,19 @@ mod tests {
         assert_eq!(create_project(other.path(), "01-a.md", "x").unwrap_err().code, "not-empty");
         assert_eq!(create_project(&dir.path().join("missing"), "01-a.md", "x").unwrap_err().code, "not-a-folder");
         assert_eq!(create_project(tempdir().unwrap().path(), "../evil.md", "x").unwrap_err().code, "invalid-name");
+    }
+
+    #[test]
+    fn the_project_settings_are_optional_and_written_without_leftovers() {
+        let dir = tempdir().unwrap();
+        assert_eq!(read_meta(dir.path()), None);
+        write_meta(dir.path(), "title: Un titre
+").unwrap();
+        write_meta(dir.path(), "title: Un autre « titre »
+").unwrap();
+        assert_eq!(read_meta(dir.path()).as_deref(), Some("title: Un autre « titre »
+"));
+        assert_eq!(fs::read_dir(dir.path().join("resources")).unwrap().count(), 1, "no temporary file is left");
     }
 
     #[test]
