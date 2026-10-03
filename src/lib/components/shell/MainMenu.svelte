@@ -75,7 +75,6 @@
       }}>Ouvrir<span class="kbd">Ctrl+O</span></button
     >
     <button class="item">Ouvrir dans une nouvelle fenêtre</button>
-    <button class="item">Instantané</button>
     <button class="item">Exporter</button>
     <button
       class="item"
