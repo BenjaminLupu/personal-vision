@@ -23,7 +23,7 @@ function nameFromFilename(filename: string): string {
 
 /** `collapsedBefore`: which scenes were folded, by rank, when the chapter is read again. */
 function scenesOf(parsed: ParsedChapter, collapsedBefore?: boolean[]): Scene[] {
-  return parsed.scenes.map((s, i) => ({ id: newId("s"), title: s.title, collapsed: collapsedBefore?.[i] ?? false, paragraphs: s.paragraphs }));
+  return parsed.scenes.map((s, i) => ({ id: newId("s"), kind: s.kind, title: s.title, collapsed: collapsedBefore?.[i] ?? false, paragraphs: s.paragraphs }));
 }
 
 async function readOne(file: api.ChapterFile, numbering: Numbering): Promise<Chapter> {

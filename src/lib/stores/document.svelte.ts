@@ -11,9 +11,11 @@
 // open (step 4c, see PLAN-DEV.md).
 import { DEFAULT_NUMBERING, prefixFor, type Numbering } from "$lib/project/styles";
 import { plainText } from "$lib/project/inline";
+import { countScenes, isAsterism } from "$lib/project/scenes";
 
 export type Scene = {
   id: string;
+  kind?: "asterism"; // an asterism is not a scene: no title, no text, no number (see project/scenes.ts)
   rev?: number; // bumped when its text is replaced from outside its editor (search and replace), so the editor is built again
   title: string;
   collapsed: boolean;
@@ -211,6 +213,7 @@ class DocumentStore {
     let n = 0;
     for (const c of this.chapters) {
       for (const s of c.scenes) {
+        if (isAsterism(s)) continue;
         n++;
         if (s.id === sceneId) return n;
       }
@@ -272,7 +275,7 @@ class DocumentStore {
     let n = 1;
     for (const c of this.chapters) {
       if (c.id === chapterId) break;
-      n += c.scenes.length;
+      n += countScenes(c.scenes);
     }
     return n;
   }

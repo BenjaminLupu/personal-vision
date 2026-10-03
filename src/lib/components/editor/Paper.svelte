@@ -8,6 +8,8 @@
   import { toast } from "$lib/stores/toast.svelte";
   import { search } from "$lib/stores/search.svelte";
   import { newProject, openProjectFromDialog } from "$lib/project/session";
+  import { runStructure } from "$lib/project/structure";
+  import { isAsterism } from "$lib/project/scenes";
   import SceneEditor from "./SceneEditor.svelte";
   import EditableTitle from "./EditableTitle.svelte";
 
@@ -200,6 +202,15 @@
         {/if}
       </h1>
       {#each c.scenes as s (s.id)}
+        {#if isAsterism(s)}
+          <!-- an asterism (GUIDE.md, B6): a "*" between two scenes, with a small cross to remove it -->
+          <div class="asterism" id="sc-{s.id}">
+            <span class="mark">*</span>
+            <button class="asterism-x" title="Supprimer l’astérisme" aria-label="Supprimer l’astérisme" onclick={() => void runStructure({ kind: "delete", id: s.id })}>
+              <Icon name="x" size={14} />
+            </button>
+          </div>
+        {:else}
         <h2 id="sc-{s.id}" class:collapsed={s.collapsed}>
           <button
             class="fold"
@@ -221,6 +232,7 @@
           {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}`}
             <div class="body"><SceneEditor sceneId={s.id} blocks={s.paragraphs} /></div>
           {/key}
+        {/if}
         {/if}
       {/each}
     {/each}
@@ -279,6 +291,37 @@
     padding: 8px 0 36px;
     margin-bottom: 44px;
     border-bottom: 1px solid var(--border);
+  }
+  .asterism {
+    position: relative;
+    text-align: center;
+    margin: 26px 0 16px;
+    font-size: 1.4em;
+    line-height: 1;
+    color: var(--muted);
+  }
+  .asterism-x {
+    position: absolute;
+    left: calc(50% + 20px);
+    top: 50%;
+    transform: translateY(-50%);
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--faint);
+    font-family: var(--ui-font);
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .asterism:hover .asterism-x,
+  .asterism-x:focus-visible {
+    opacity: 1;
+  }
+  .asterism-x:hover {
+    background: #c42b1c;
+    color: #fff;
   }
   .chapter-break {
     border: 0;

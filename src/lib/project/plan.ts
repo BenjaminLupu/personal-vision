@@ -7,12 +7,16 @@ import { newId, type Chapter, type Scene } from "$lib/stores/document.svelte";
 import { DEFAULT_TITLE } from "./markdown";
 import type { Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
+import { countScenes, isAsterism } from "./scenes";
 
 export type Op =
   | { kind: "insert-chapter"; target: string | null; where: "before" | "after" } // null target: at the end
   | { kind: "insert-scene"; target: string; where: "before" | "after" | "end" } // "end": target is a chapter
   | { kind: "delete"; id: string }
   | { kind: "move-chapter"; id: string; target: string; where: "before" | "after" }
+  // Astérisme (Mise en forme): the scene at the cursor is cut in two there, with an asterism
+  // between. `id` is the scene; `before` and `after` are its text on each side of the cursor.
+  | { kind: "insert-asterism"; id: string; before: string[]; after: string[] }
   | { kind: "copy-chapter"; id: string; target: string; where: "after" }
   | { kind: "copy-scene"; id: string; target: string; where: "after" | "into" }
   | { kind: "move-scene"; id: string; target: string; where: "before" | "after" | "into" }; // "into": target is a chapter, the scene goes last
@@ -88,7 +92,7 @@ function firstScene(chapters: Chapter[], chapterId: string): number {
   let n = 1;
   for (const c of chapters) {
     if (c.id === chapterId) break;
-    n += c.scenes.length;
+    n += countScenes(c.scenes);
   }
   return n;
 }
@@ -128,12 +132,25 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     scenes.splice(at, 0, scene);
     draft.scenes = scenes;
     focusId = scene.id;
+  } else if (op.kind === "insert-asterism") {
+    const draft = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
+    if (!draft) return { error: "Scène introuvable." };
+    if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
+    const k = draft.scenes.findIndex((s) => s.id === op.id);
+    const scene = draft.scenes[k];
+    if (isAsterism(scene)) return { error: "Placez le curseur dans le texte d’une scène." };
+    // the first part keeps the scene (its title, its identity); its editor starts again from the new text
+    const head: Scene = { ...scene, paragraphs: op.before, rev: (scene.rev ?? 0) + 1 };
+    const asterism: Scene = { id: newId("s"), kind: "asterism", title: "*", collapsed: false, paragraphs: [] };
+    const next: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: op.after };
+    draft.scenes = [...draft.scenes.slice(0, k), head, asterism, next, ...draft.scenes.slice(k + 1)];
+    focusId = next.id;
   } else if (op.kind === "copy-chapter") {
     const src = drafts.find((d) => d.chapter.id === op.id);
     const at = drafts.findIndex((d) => d.chapter.id === op.target);
     if (!src || at < 0) return { error: "Chapitre introuvable." };
     if (src.chapter.unloaded || src.chapter.note) return { error: unavailable(src.chapter) };
-    const scenes = src.scenes.map((s): Scene => ({ id: newId("s"), title: s.title, collapsed: false, paragraphs: [...s.paragraphs] }));
+    const scenes = src.scenes.map((s): Scene => ({ id: newId("s"), kind: s.kind, title: s.title, collapsed: false, paragraphs: [...s.paragraphs] }));
     const chapter: Chapter = { id: newId("c"), name: `${src.chapter.name}${COPY_SUFFIX}`, unloaded: false, mounted: false, scenes, version: 0 };
     drafts.splice(at + 1, 0, { chapter, scenes, isNew: true, from: src.chapter.filename });
     createdId = chapter.id;
@@ -143,7 +160,13 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     if (!src || !dest) return { error: "Emplacement introuvable." };
     for (const { chapter } of [src, dest]) if (chapter.unloaded || chapter.note) return { error: unavailable(chapter) };
     const original = src.scenes.find((s) => s.id === op.id)!;
-    const copy: Scene = { id: newId("s"), title: `${original.title}${COPY_SUFFIX}`, collapsed: false, paragraphs: [...original.paragraphs] };
+    const copy: Scene = {
+      id: newId("s"),
+      kind: original.kind,
+      title: isAsterism(original) ? original.title : `${original.title}${COPY_SUFFIX}`,
+      collapsed: false,
+      paragraphs: [...original.paragraphs]
+    };
     const list = dest.scenes.slice();
     list.splice(op.where === "into" ? list.length : list.findIndex((s) => s.id === op.target) + 1, 0, copy);
     dest.scenes = list;
@@ -227,7 +250,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
         }
         if (renamed && old.filename) remove.push(old.filename);
       }
-      first += d.scenes.length;
+      first += countScenes(d.scenes);
     }
   }
 

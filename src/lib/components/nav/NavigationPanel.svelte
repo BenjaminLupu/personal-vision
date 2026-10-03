@@ -7,6 +7,7 @@
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { search } from "$lib/stores/search.svelte";
   import { runStructure } from "$lib/project/structure";
+  import { isAsterism } from "$lib/project/scenes";
   import type { Op } from "$lib/project/plan";
   import { prefixFor } from "$lib/project/styles";
 
@@ -183,7 +184,7 @@
       { label: "Copier", action: () => onCopy(false, "scene", sceneId) },
       { label: "Coller", disabled: !doc.clipboard, action: () => onPaste(sceneId) },
       { sep: true },
-      { label: "Renommer", action: () => rename(sceneId) },
+      { label: "Renommer", disabled: isAsterism(doc.findScene(sceneId) ?? {}), action: () => rename(sceneId) },
       { sep: true },
       { label: "Supprimer", danger: true, action: () => structure({ kind: "delete", id: sceneId }) }
     ];
@@ -338,6 +339,7 @@
           {#each c.scenes as s (s.id)}
             <div
               class="row scene"
+              class:asterism={isAsterism(s)}
               class:current={doc.currentSceneId === s.id}
               class:reading={doc.readingId === s.id && !doc.readingPinned}
               class:selected={doc.selectedId === s.id}
@@ -354,6 +356,9 @@
               ondragstart={(e) => onDragStart("scene", s.id, false, e)}
               ondragend={onDragEnd}
             >
+              {#if isAsterism(s)}
+                <span class="name">*</span>
+              {:else}
               <span class="scene-num">{doc.sceneNumber(s.id)}</span>{#if renaming === s.id}
                 <input
                   class="rename"
@@ -370,6 +375,7 @@
                 <span class="name">{s.title}</span>
               {/if}
               {#if search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
+              {/if}
             </div>
           {/each}
         </div>
@@ -422,6 +428,20 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* an asterism between two scenes: a "*", centred, discreet */
+  .row.scene.asterism {
+    justify-content: center;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-left: 22px;
+    color: var(--muted);
+  }
+  .row.scene.asterism .name {
+    flex: none;
+    text-align: center;
+    font-size: 15px;
+    line-height: 1.5;
   }
   .row.project-title {
     font-weight: 700;

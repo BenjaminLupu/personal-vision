@@ -5,6 +5,7 @@ import type { MarkType } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import { toggleMark } from "prosemirror-commands";
 import { schema } from "$lib/editor/schema";
+import { docToBlocks } from "$lib/editor/convert";
 
 function markActive(state: EditorState, type: MarkType): boolean {
   // (not destructured: `$from` as a variable name is reserved by Svelte in this file type)
@@ -46,6 +47,19 @@ class ActiveEditor {
     view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)));
     view.focus();
     return true;
+  }
+
+  /** The scene the cursor is in and its text before and after the cursor, for Astérisme. The block the
+   * cursor is in is cut at the cursor: what is before it stays before, what is after it goes after. */
+  splitAtCursor(): { sceneId: string; before: string[]; after: string[] } | null {
+    const view = this.view;
+    if (!view) return null;
+    const sceneId = [...this.views].find(([, v]) => v === view)?.[0];
+    if (!sceneId) return null;
+    const { doc, selection } = view.state;
+    const pos = selection.$head.pos;
+    const blocks = (from: number, to: number) => docToBlocks(schema.topNodeType.create(null, doc.slice(from, to).content));
+    return { sceneId, before: blocks(0, pos), after: blocks(pos, doc.content.size) };
   }
 
   attach(view: EditorView) {

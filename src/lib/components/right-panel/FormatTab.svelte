@@ -1,6 +1,23 @@
 <script lang="ts">
     import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { toast } from "$lib/stores/toast.svelte";
+  import { runStructure } from "$lib/project/structure";
+  import { tick } from "svelte";
+
+  // Astérisme (GUIDE.md, B6): the scene at the cursor is cut in two there, with an asterism between.
+  async function asterism() {
+    activeEditor.flushAll();
+    const cut = activeEditor.splitAtCursor();
+    if (!cut) {
+      toast.show("Placez d’abord le curseur dans le texte.");
+      return;
+    }
+    const res = await runStructure({ kind: "insert-asterism", id: cut.sceneId, before: cut.before, after: cut.after });
+    if (res?.focusId) {
+      await tick(); // the editors of the two scenes are built
+      activeEditor.focusStart(res.focusId);
+    }
+  }
 
   // Buttons must not take the focus away from the text they act on.
   const keepFocus = (e: MouseEvent) => e.preventDefault();
@@ -32,6 +49,19 @@
     >
   </div>
 </div>
+<div class="panel-section">
+  <div class="panel-section-label">Structure</div>
+  <div class="format-buttons">
+    <button
+      class="format-btn"
+      title="Astérisme : coupe la scène au curseur et place un « * » entre les deux parties"
+      aria-label="Astérisme"
+      onmousedown={keepFocus}
+      onclick={() => void asterism()}>*</button
+    >
+  </div>
+</div>
+
 <style>
   .format-buttons {
     display: flex;

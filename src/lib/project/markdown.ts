@@ -1,8 +1,9 @@
 import { stripPrefix, type Numbering } from "./styles";
+import { ASTERISM_LINE } from "./scenes";
 
 export const DEFAULT_TITLE = "…"; // GUIDE.md, decision 84
 
-export type ParsedScene = { title: string; paragraphs: string[] };
+export type ParsedScene = { title: string; paragraphs: string[]; kind?: "asterism" };
 export type ParsedChapter = { name: string; scenes: ParsedScene[] };
 
 const HEADING = /^(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
@@ -35,6 +36,13 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
   };
 
   for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
+    if (line.trim() === ASTERISM_LINE) {
+      // an asterism ends the scene before it; what follows starts a scene of its own
+      flushBlock();
+      scenes.push({ kind: "asterism", title: "*", paragraphs: [] });
+      scene = null;
+      continue;
+    }
     const heading = HEADING.exec(line);
     if (heading && heading[1].length <= 2) {
       flushBlock();

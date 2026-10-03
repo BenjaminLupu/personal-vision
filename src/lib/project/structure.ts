@@ -9,6 +9,7 @@ import { save } from "$lib/stores/save.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { planStructure, sceneHasText, type Op } from "./plan";
+import { isAsterism } from "./scenes";
 import * as api from "./api";
 
 let busy = false;
@@ -48,8 +49,12 @@ export async function runStructure(op: Op): Promise<StructureResult | null> {
   busy = true;
   try {
     if (op.kind === "delete") {
-      const { message, label } = confirmationFor(op.id);
-      if (!(await api.confirmDelete(message, label))) return null;
+      const target = doc.findScene(op.id);
+      if (!(target && isAsterism(target))) {
+        // an asterism has nothing in it to lose: no question
+        const { message, label } = confirmationFor(op.id);
+        if (!(await api.confirmDelete(message, label))) return null;
+      }
     }
     activeEditor.flushAll(); // the last typing must be in the document before it is rewritten
     const real = doc.project !== null;
