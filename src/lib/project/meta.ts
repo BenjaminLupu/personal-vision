@@ -8,9 +8,11 @@ export type ProjectSettings = {
   title: string;
   /** Chapters have titles (the default). When off, they are hidden — kept in the files, not exported. */
   chapterTitles: boolean;
+  /** No chapters (a short story): the text is a run of scenes in one file, the chapter level is not shown. */
+  noChapters: boolean;
 };
 
-export const DEFAULT_SETTINGS: ProjectSettings = { title: "", chapterTitles: true };
+export const DEFAULT_SETTINGS: ProjectSettings = { title: "", chapterTitles: true, noChapters: false };
 
 function read(text: string | null | undefined): Record<string, unknown> {
   if (!text) return {};
@@ -25,7 +27,7 @@ function read(text: string | null | undefined): Record<string, unknown> {
 /** The settings in a `project.yaml`; defaults for a missing, unreadable or incomplete file. */
 export function parseProjectMeta(text: string | null | undefined): ProjectSettings {
   const o = read(text);
-  return { title: typeof o.title === "string" ? o.title : "", chapterTitles: o.chapterTitles !== false };
+  return { title: typeof o.title === "string" ? o.title : "", chapterTitles: o.chapterTitles !== false, noChapters: o.noChapters === true };
 }
 
 /** The file for these settings, over what the previous file held (its other keys stay). */
@@ -34,8 +36,10 @@ export function serializeProjectMeta(settings: ProjectSettings, previous?: strin
   o.title = settings.title;
   if (settings.chapterTitles) delete o.chapterTitles;
   else o.chapterTitles = false;
+  if (settings.noChapters) o.noChapters = true;
+  else delete o.noChapters;
   return stringify(o);
 }
 
 /** Whether these settings would need a file at all. */
-export const needsFile = (settings: ProjectSettings) => settings.title !== "" || !settings.chapterTitles;
+export const needsFile = (settings: ProjectSettings) => settings.title !== "" || !settings.chapterTitles || settings.noChapters;

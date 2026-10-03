@@ -2,6 +2,7 @@
   import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { search } from "$lib/stores/search.svelte";
+  import { doc } from "$lib/stores/document.svelte";
   import { reveal } from "$lib/search/reveal";
   import { replaceAll, replaceCurrent, undoGlobal } from "$lib/search/apply";
 
@@ -98,7 +99,7 @@
       {:else if !total}
         Aucune <mark class="hit">occurrence</mark>
       {:else}
-        <b>{search.index + 1}</b> sur <b>{total}</b> <mark class="hit">occurrence{total > 1 ? "s" : ""}</mark> · {chapterCount} chapitre{chapterCount > 1 ? "s" : ""}
+        <b>{search.index + 1}</b> sur <b>{total}</b> <mark class="hit">occurrence{total > 1 ? "s" : ""}</mark>{#if !doc.hideChapters} · {chapterCount} chapitre{chapterCount > 1 ? "s" : ""}{/if}
       {/if}
     </div>
     <button class="round-btn sm" title="Occurrence suivante" aria-label="Occurrence suivante" disabled={total < 2} onclick={() => move(1)}>

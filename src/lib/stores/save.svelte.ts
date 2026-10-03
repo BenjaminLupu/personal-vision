@@ -109,7 +109,7 @@ class SaveStore {
       if (doc.metaDirty) {
         // the title of the project: no file is made for a title that was never set
         const version = doc.metaVersion;
-        const settings = { title: doc.projectTitle, chapterTitles: doc.chapterTitles };
+        const settings = { title: doc.projectTitle, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters };
         const text = serializeProjectMeta(settings, doc.metaSavedText);
         try {
           if (needsFile(settings) || doc.metaSavedText !== null) {

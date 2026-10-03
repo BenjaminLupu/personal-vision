@@ -141,6 +141,15 @@ class DocumentStore {
   projectTitle = $state("");
   /** Chapters have titles (option of the project). Off: they are hidden, never removed. */
   chapterTitles = $state(true);
+  /** The project has no chapters (option): one chapter file holds all the scenes, and the chapter level is not shown. */
+  noChapters = $state(false);
+  /** The chapter level is hidden: the option is on and the project really has one chapter (a project that
+   * has several — edited from outside — keeps showing them). */
+  hideChapters = $derived(this.noChapters && this.chapters.length <= 1);
+  /** The option can be turned on: the project has exactly one chapter. */
+  get canHaveNoChapters(): boolean {
+    return this.chapters.length === 1 && !this.chapters[0].unloaded;
+  }
   /** What `resources/project.yaml` held when we last read or wrote it (null: no such file). */
   metaSavedText = $state<string | null>(null);
   /** The title was edited and not written yet; `metaVersion` lets a save tell whether more typing happened meanwhile. */
@@ -161,10 +170,18 @@ class DocumentStore {
     this.metaVersion++;
     this.onChange?.();
   }
+  setNoChapters(on: boolean) {
+    if ((!this.project && !this.demo) || on === this.noChapters || (on && !this.canHaveNoChapters)) return;
+    this.noChapters = on;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
   /** The settings file was read (or changed outside the app): take what it says. */
-  applyMeta(settings: { title: string; chapterTitles: boolean }, text: string | null) {
+  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean }, text: string | null) {
     this.projectTitle = settings.title;
     this.chapterTitles = settings.chapterTitles;
+    this.noChapters = settings.noChapters === true;
     this.metaSavedText = text;
     this.metaDirty = false;
   }
@@ -309,6 +326,7 @@ class DocumentStore {
     this.demo = false;
     this.projectTitle = "";
     this.chapterTitles = true;
+    this.noChapters = false;
     this.metaSavedText = null;
     this.metaDirty = false;
     this.chapters = [];
@@ -324,7 +342,7 @@ class DocumentStore {
 
   /** Replaces what is open (nothing, or the demo data) with a project read from disk. Selection and the
    * current position survive a reload (external change) when they still exist. */
-  loadProject(meta: ProjectMeta, chapters: Chapter[], numbering: Numbering, settings = { title: "", chapterTitles: true }, metaText: string | null = null) {
+  loadProject(meta: ProjectMeta, chapters: Chapter[], numbering: Numbering, settings = { title: "", chapterTitles: true, noChapters: false }, metaText: string | null = null) {
     const sameProject = this.project?.path === meta.path;
     // ids belong to one load: a place is found again by its file and the scene's rank in it
     const place = (id: string) => {

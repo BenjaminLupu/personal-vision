@@ -188,6 +188,7 @@
     {/if}
     {#each mountedChapters as c, ci (c.id)}
       {#if ci > 0}<hr class="chapter-break" />{/if}
+      {#if !doc.hideChapters}
       <h1 id="ch-{c.id}">
         {#if doc.chapterTitles}
           <span class="prefix">{doc.chapterPrefix(c.id)}</span><EditableTitle
@@ -201,6 +202,7 @@
           <span class="prefix">{doc.chapterLabel(c.id)}</span>
         {/if}
       </h1>
+      {/if}
       {#each c.scenes as s (s.id)}
         {#if isAsterism(s)}
           <!-- an asterism (GUIDE.md, B6): a "*" between two scenes, with a small cross to remove it -->

@@ -262,18 +262,22 @@
   function addMenu(e: MouseEvent) {
     e.stopPropagation();
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const items: MenuEntry[] = [
-      {
-        label: "Chapitre",
-        shortcut: "+",
-        action: () => structure({ kind: "insert-chapter", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
-      },
-      {
-        label: "Scène",
-        shortcut: "+",
-        action: () => structure({ kind: "insert-scene", target: resolveTargetChapterId() ?? doc.currentChapterId, where: "end" })
-      }
-    ];
+    const scene: MenuEntry = {
+      label: "Scène",
+      shortcut: "+",
+      action: () => structure({ kind: "insert-scene", target: resolveTargetChapterId() ?? doc.currentChapterId, where: "end" })
+    };
+    // without chapters (a short story) there is only the scene to add
+    const items: MenuEntry[] = doc.hideChapters
+      ? [scene]
+      : [
+          {
+            label: "Chapitre",
+            shortcut: "+",
+            action: () => structure({ kind: "insert-chapter", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
+          },
+          scene
+        ];
     contextMenu.showAt(b.left, b.bottom + 4, items);
   }
 </script>
@@ -289,7 +293,8 @@
     </div>
   {/if}
   {#each doc.chapters as c (c.id)}
-    <div class="group" class:cut={doc.clipboard?.cut && doc.clipboard.kind === "chapter" && doc.clipboard.id === c.id}>
+    <div class="group" class:flat={doc.hideChapters} class:cut={doc.clipboard?.cut && doc.clipboard.kind === "chapter" && doc.clipboard.id === c.id}>
+      {#if !doc.hideChapters}
       <div
         class="row chapter"
         class:current={doc.currentChapterId === c.id}
@@ -330,6 +335,7 @@
           <span class="note">{c.note ?? "vide"}</span>
         {/if}
       </div>
+      {/if}
       {#if c.unloaded}
         <div class="children">
           <div class="row scene"><span class="name note">non chargé — charger au retour du réseau</span></div>
@@ -428,6 +434,13 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* without chapters the scenes are the first level of the list */
+  .group.flat .row.scene {
+    margin-left: 0;
+  }
+  .group.flat .row.scene.current::before {
+    left: -3px;
   }
   /* an asterism between two scenes: a "*", centred, discreet */
   .row.scene.asterism {

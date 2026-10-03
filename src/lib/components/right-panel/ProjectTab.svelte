@@ -1,14 +1,49 @@
 <script lang="ts">
   import { doc } from "$lib/stores/document.svelte";
+
+  const usable = $derived(doc.project !== null || doc.demo);
+  // "Pas de chapitre" can be turned on when the project has a single chapter (it becomes the implicit one);
+  // it can always be turned off.
+  const noChaptersUsable = $derived(usable && (doc.noChapters || doc.canHaveNoChapters));
+  const chaptersCount = $derived(doc.chapters.length);
 </script>
 
 <div class="panel-section">
   <div class="panel-section-label">Chapitres</div>
+
+  <div class="option">
+    <div class="option-text">
+      <span id="opt-no-chapters" class="option-label">Pas de chapitre</span>
+      <span class="option-hint">
+        {#if doc.noChapters}
+          Le texte est une suite de scènes (une nouvelle) : le niveau chapitre n’est pas affiché.
+        {:else if usable && !doc.canHaveNoChapters}
+          Possible quand le projet n’a qu’un seul chapitre (il en a {chaptersCount}).
+        {:else}
+          Pour une nouvelle : le texte est une suite de scènes, sans chapitres.
+        {/if}
+      </span>
+    </div>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={doc.noChapters}
+      aria-labelledby="opt-no-chapters"
+      title={!usable ? "Ouvrez un projet pour régler ses options" : doc.noChapters ? "Afficher les chapitres" : "Cacher le niveau chapitre"}
+      disabled={!noChaptersUsable}
+      onclick={() => doc.setNoChapters(!doc.noChapters)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+
   <div class="option">
     <div class="option-text">
       <span id="opt-chapter-titles" class="option-label">Titre de chapitre</span>
       <span class="option-hint">
-        {#if doc.chapterTitles}
+        {#if doc.noChapters}
+          Sans objet : le projet n’a pas de chapitre.
+        {:else if doc.chapterTitles}
           Chaque chapitre peut avoir un titre, après son numéro.
         {:else}
           Les titres sont cachés : ils restent dans les fichiers, mais ne sont pas exportés.
@@ -20,14 +55,15 @@
       role="switch"
       aria-checked={doc.chapterTitles}
       aria-labelledby="opt-chapter-titles"
-      title={doc.project || doc.demo ? (doc.chapterTitles ? "Cacher les titres de chapitre" : "Afficher les titres de chapitre") : "Ouvrez un projet pour régler ses options"}
-      disabled={!doc.project && !doc.demo}
+      title={usable ? (doc.chapterTitles ? "Cacher les titres de chapitre" : "Afficher les titres de chapitre") : "Ouvrez un projet pour régler ses options"}
+      disabled={!usable || doc.noChapters}
       onclick={() => doc.setChapterTitles(!doc.chapterTitles)}
     >
       <span class="knob"></span>
     </button>
   </div>
-  {#if !doc.project && !doc.demo}
+
+  {#if !usable}
     <p class="no-project">Aucun projet ouvert : ses options apparaîtront ici.</p>
   {/if}
 </div>
@@ -38,6 +74,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+  }
+  .option + .option {
+    margin-top: 16px;
   }
   .option-text {
     display: flex;
