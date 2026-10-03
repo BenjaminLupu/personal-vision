@@ -35,6 +35,13 @@
     });
   });
 
+  /** Nouveau chercher/remplacer: both fields are emptied (the highlights go with the query) and the cursor is in the search field. */
+  function startOver() {
+    search.query = "";
+    search.replacement = "";
+    queryEl?.focus();
+  }
+
   function move(delta: 1 | -1) {
     search.step(delta);
     void reveal(search.current);
@@ -71,6 +78,7 @@
     <button class="toggle" aria-pressed={search.options.wholeWord} title="Mot entier" onclick={() => (search.options.wholeWord = !search.options.wholeWord)}>ab</button>
     <button class="toggle" aria-pressed={search.options.ignoreAccents} title="Ignorer les accents" onclick={() => (search.options.ignoreAccents = !search.options.ignoreAccents)}>é</button>
   </div>
+  <div class="center-actions start-over"><button class="btn" onclick={startOver}>Nouveau chercher/remplacer</button></div>
 </div>
 
 <div class="panel-section">
@@ -110,6 +118,9 @@
 </div>
 
 <style>
+  .start-over {
+    margin-top: 10px;
+  }
   .toggles {
     display: flex;
     gap: 4px;
