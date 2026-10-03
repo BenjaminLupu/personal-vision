@@ -11,6 +11,8 @@
   const total = $derived(search.hits.length);
   /** Valider, Refuser and Tout remplacer wait for a replacement text: an empty field is "not replacing yet". */
   const canReplace = $derived(total > 0 && search.replacement !== "");
+  /** With a single occurrence there is nothing to skip to and nothing more to replace than Valider does. */
+  const canSeveral = $derived(canReplace && total > 1);
 
   // The search runs as the query or an option changes; the page then goes to the
   // first occurrence from where the cursor is (after a short pause, so typing is not
@@ -37,7 +39,7 @@
     });
   });
 
-  /** Nouveau chercher/remplacer: both fields are emptied (the highlights go with the query) and the cursor is in the search field. */
+  /** Effacer: both fields are emptied (the highlights go with the query) and the cursor is in the search field. */
   function startOver() {
     search.query = "";
     search.replacement = "";
@@ -80,7 +82,7 @@
     <button class="toggle" aria-pressed={search.options.wholeWord} title="Mot entier" onclick={() => (search.options.wholeWord = !search.options.wholeWord)}>ab</button>
     <button class="toggle" aria-pressed={search.options.ignoreAccents} title="Ignorer les accents" onclick={() => (search.options.ignoreAccents = !search.options.ignoreAccents)}>é</button>
   </div>
-  <div class="center-actions start-over"><button class="btn" onclick={startOver}>Nouveau chercher/remplacer</button></div>
+  <div class="center-actions start-over"><button class="btn" onclick={startOver}>Effacer</button></div>
 </div>
 
 <div class="panel-section">
@@ -95,7 +97,7 @@
       {:else if !total}
         Aucune <mark class="hit">occurrence</mark>
       {:else}
-        <b>{search.index + 1}</b> sur <b>{total}</b> <mark class="hit">occurrences</mark> · {chapterCount} chapitre{chapterCount > 1 ? "s" : ""}
+        <b>{search.index + 1}</b> sur <b>{total}</b> <mark class="hit">occurrence{total > 1 ? "s" : ""}</mark> · {chapterCount} chapitre{chapterCount > 1 ? "s" : ""}
       {/if}
     </div>
     <button class="round-btn sm" title="Occurrence suivante" aria-label="Occurrence suivante" disabled={!total} onclick={() => move(1)}>
@@ -106,14 +108,14 @@
     <button class="round-btn accept" title="Valider (remplace et passe à la suivante)" aria-label="Valider" disabled={!canReplace} onclick={() => void replaceCurrent()}>
       <Icon name="check" size={16} />
     </button>
-    <button class="round-btn reject" title="Refuser (passe à la suivante sans remplacer)" aria-label="Refuser" disabled={!canReplace} onclick={() => move(1)}>
+    <button class="round-btn reject" title="Refuser (passe à la suivante sans remplacer)" aria-label="Refuser" disabled={!canSeveral} onclick={() => move(1)}>
       <Icon name="x" size={16} />
     </button>
   </div>
 </div>
 
 <div class="panel-section">
-  <div class="center-actions"><button class="btn" disabled={!canReplace} onclick={() => void replaceAll()}>Tout remplacer</button></div>
+  <div class="center-actions"><button class="btn" disabled={!canSeveral} onclick={() => void replaceAll()}>Tout remplacer</button></div>
   {#if search.hasGlobalUndo}
     <div class="center-actions"><button class="btn" onclick={undoGlobal}>Annuler le dernier remplacement global</button></div>
   {/if}
