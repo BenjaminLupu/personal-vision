@@ -268,7 +268,7 @@
       <div
         class="row chapter"
         class:current={doc.currentChapterId === c.id}
-        class:reading={doc.readingId === c.id}
+        class:reading={doc.readingId === c.id && !doc.readingPinned}
         class:muted={c.unloaded || c.scenes.length === 0}
         class:selected={doc.selectedId === c.id}
         class:dragging={doc.dragKind === "chapter" && doc.dragId === c.id}
@@ -315,7 +315,7 @@
             <div
               class="row scene"
               class:current={doc.currentSceneId === s.id}
-              class:reading={doc.readingId === s.id}
+              class:reading={doc.readingId === s.id && !doc.readingPinned}
               class:selected={doc.selectedId === s.id}
               class:cut={doc.clipboard?.cut && doc.clipboard.kind === "scene" && doc.clipboard.id === s.id}
               class:dragging={doc.dragKind === "scene" && doc.dragId === s.id}
@@ -474,8 +474,10 @@
     font-style: italic;
   }
   /* Where the page is being read: a tinted row and a firmer text, neutral on
-     purpose — the terracotta marks the cursor, not the page. */
-  .row.reading:not(.current) {
+     purpose — the terracotta marks the cursor, not the page. It also covers the row of
+     the cursor once the reader scrolls; right after a click on a row it is not shown
+     (the row is already marked: see `readingPinned`). */
+  .row.reading {
     background: var(--hover);
   }
   .row.reading .name {

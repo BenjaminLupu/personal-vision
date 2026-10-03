@@ -126,7 +126,7 @@ class DocumentStore {
    * stays there until the reader scrolls. (A short scene lands at the top of the
    * page with later headings above the reading line; measuring would then mark a
    * later chapter, not the one that was clicked.) */
-  readingPinned = false;
+  readingPinned = $state(false);
 
   numbering = $state<Numbering>(DEFAULT_NUMBERING);
   project = $state<ProjectMeta | null>(null);
