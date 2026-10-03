@@ -346,9 +346,11 @@
     position: absolute;
     left: calc(50% + 20px);
     top: 50%;
-    transform: translateY(-50%);
+    /* centred on the asterisk itself, not on its line: the glyph sits about 0.18em above the middle of the line */
+    transform: translateY(calc(-50% - 0.18em));
     width: 22px;
     height: 22px;
+    padding: 0; /* the default padding of a button is wider than the icon's room: it pushed the cross aside */
     display: grid;
     place-items: center;
     border-radius: 50%;
@@ -360,6 +362,9 @@
   .asterism:hover .asterism-x,
   .asterism-x:focus-visible {
     opacity: 1;
+  }
+  .asterism-x :global(svg) {
+    display: block;
   }
   .asterism-x:hover {
     background: #c42b1c;
