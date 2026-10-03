@@ -6,11 +6,17 @@
   import { closeProject, newProject, openProjectFromDialog } from "$lib/project/session";
   import { doc } from "$lib/stores/document.svelte";
   import { save } from "$lib/stores/save.svelte";
+  import { getVersion } from "@tauri-apps/api/app";
+  import { inTauri } from "$lib/project/api";
 
   let menuEl: HTMLDivElement | undefined = $state();
   let submenuEl: HTMLDivElement | undefined = $state();
   let submenuBtnEl: HTMLButtonElement | undefined = $state();
   let submenuPos = $state({ x: 0, y: 0 });
+
+  // the version of the application, as the build says it (nothing in a plain browser)
+  let version = $state("");
+  if (inTauri()) void getVersion().then((v) => (version = v));
 
   $effect(() => {
     if (!mainMenu.open || !menuEl) return;
@@ -121,9 +127,8 @@
       Onglets<span class="kbd"><Icon name="right" size={14} /></span>
     </button>
     <hr />
-    <button class="item">Paramètres</button>
     <button class="item">Aide</button>
-    <div class="menu-footer">Version 1.0.0</div>
+    {#if version}<div class="menu-footer">Version {version}</div>{/if}
   </div>
 
   {#if mainMenu.submenuOpen}
