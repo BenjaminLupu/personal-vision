@@ -9,6 +9,8 @@
 
   const chapterCount = $derived(search.perChapter.size);
   const total = $derived(search.hits.length);
+  /** Valider, Refuser and Tout remplacer wait for a replacement text: an empty field is "not replacing yet". */
+  const canReplace = $derived(total > 0 && search.replacement !== "");
 
   // The search runs as the query or an option changes; the page then goes to the
   // first occurrence from where the cursor is (after a short pause, so typing is not
@@ -101,17 +103,17 @@
     </button>
   </div>
   <div class="round-actions">
-    <button class="round-btn accept" title="Valider (remplace et passe à la suivante)" aria-label="Valider" disabled={!total} onclick={() => void replaceCurrent()}>
+    <button class="round-btn accept" title="Valider (remplace et passe à la suivante)" aria-label="Valider" disabled={!canReplace} onclick={() => void replaceCurrent()}>
       <Icon name="check" size={16} />
     </button>
-    <button class="round-btn reject" title="Refuser (passe à la suivante sans remplacer)" aria-label="Refuser" disabled={!total} onclick={() => move(1)}>
+    <button class="round-btn reject" title="Refuser (passe à la suivante sans remplacer)" aria-label="Refuser" disabled={!canReplace} onclick={() => move(1)}>
       <Icon name="x" size={16} />
     </button>
   </div>
 </div>
 
 <div class="panel-section">
-  <div class="center-actions"><button class="btn" disabled={!total} onclick={() => void replaceAll()}>Tout remplacer</button></div>
+  <div class="center-actions"><button class="btn" disabled={!canReplace} onclick={() => void replaceAll()}>Tout remplacer</button></div>
   {#if search.hasGlobalUndo}
     <div class="center-actions"><button class="btn" onclick={undoGlobal}>Annuler le dernier remplacement global</button></div>
   {/if}

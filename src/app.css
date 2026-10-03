@@ -105,6 +105,28 @@ textarea:focus-visible {
   color: #fff;
 }
 
+/* A button that cannot be used yet: dimmed, and none of the hover colours */
+.btn:disabled,
+.round-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.btn:disabled:hover {
+  border-color: var(--border);
+  color: inherit;
+}
+.round-btn:disabled:hover,
+.round-btn.accept:disabled:hover,
+.round-btn.reject:disabled:hover {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--muted);
+}
+.round-btn.accept:disabled:hover {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
 /* Menus (main, context, flyout submenus) */
 .menu {
   position: fixed;
