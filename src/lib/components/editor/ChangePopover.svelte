@@ -95,6 +95,7 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
+    padding: 0; /* the default padding of a button is wider than the icon's room: it pushed the icon aside */
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--muted);
@@ -112,5 +113,9 @@
     background: #c42b1c;
     border-color: #c42b1c;
     color: #fff;
+  }
+  button :global(svg) {
+    display: block;
+    flex: none;
   }
 </style>
