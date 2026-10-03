@@ -2,8 +2,8 @@
   import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { search } from "$lib/stores/search.svelte";
-  import { toast } from "$lib/stores/toast.svelte";
   import { reveal } from "$lib/search/reveal";
+  import { replaceAll, replaceCurrent, undoGlobal } from "$lib/search/apply";
 
   let queryEl: HTMLInputElement | undefined = $state();
 
@@ -40,8 +40,6 @@
     void reveal(search.current);
   }
 
-  // Replacing comes with the next step; the controls are in place.
-  const notYet = () => toast.show("Le remplacement arrive à l’étape suivante de la phase 5.");
 </script>
 
 <div class="panel-section">
@@ -96,17 +94,20 @@
     </button>
   </div>
   <div class="round-actions">
-    <button class="round-btn accept" title="Valider (remplace et passe à la suivante)" aria-label="Valider" onclick={notYet}>
+    <button class="round-btn accept" title="Valider (remplace et passe à la suivante)" aria-label="Valider" disabled={!total} onclick={() => void replaceCurrent()}>
       <Icon name="check" size={16} />
     </button>
-    <button class="round-btn reject" title="Refuser (passe à la suivante sans remplacer)" aria-label="Refuser" onclick={() => move(1)}>
+    <button class="round-btn reject" title="Refuser (passe à la suivante sans remplacer)" aria-label="Refuser" disabled={!total} onclick={() => move(1)}>
       <Icon name="x" size={16} />
     </button>
   </div>
 </div>
 
 <div class="panel-section">
-  <div class="center-actions"><button class="btn" onclick={notYet}>Tout remplacer</button></div>
+  <div class="center-actions"><button class="btn" disabled={!total} onclick={() => void replaceAll()}>Tout remplacer</button></div>
+  {#if search.hasGlobalUndo}
+    <div class="center-actions"><button class="btn" onclick={undoGlobal}>Annuler le dernier remplacement global</button></div>
+  {/if}
 </div>
 
 <style>

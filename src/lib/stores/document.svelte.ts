@@ -14,6 +14,7 @@ import { plainText } from "$lib/project/inline";
 
 export type Scene = {
   id: string;
+  rev?: number; // bumped when its text is replaced from outside its editor (search and replace), so the editor is built again
   title: string;
   collapsed: boolean;
   paragraphs: string[];

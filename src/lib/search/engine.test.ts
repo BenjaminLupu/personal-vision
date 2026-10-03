@@ -72,3 +72,55 @@ describe("what is searched", () => {
     expect(searchChapters(chapters, null)).toEqual([]);
   });
 });
+
+import { makeReplacer } from "./engine";
+import { replaceInBlock, replaceInScene } from "./replace";
+
+const replacing = (query: string, template: string, text: string, o: Partial<SearchOptions> = {}) => {
+  const { replacer } = makeReplacer(query, { ...base, ...o }, template);
+  return replacer ? replacer(text).map((r) => r.text) : null;
+};
+
+describe("what replaces an occurrence", () => {
+  it("is the text as typed, unless the search is a regular expression", () => {
+    expect(replacing("a", "$&$&", "a")).toEqual(["$&$&"]);
+    expect(replacing("(a)(b)?", "[$1|$2|$&|$$|$3]", "a", { regex: true })).toEqual(["[a||a|$|$3]"]);
+    expect(replacing("(?<x>\\w+)", "<$<x>>", "mot", { regex: true })).toEqual(["<mot>"]);
+  });
+
+  it("gives the groups and the match with their accents even when accents are ignored", () => {
+    expect(replacing("(e)te", "$1-$&", "été", { regex: true, ignoreAccents: true })).toEqual(["é-été"]);
+  });
+});
+
+describe("replacing in a scene", () => {
+  const replacer = (q: string, t: string, o: Partial<SearchOptions> = {}) => makeReplacer(q, { ...base, ...o }, t).replacer!;
+
+  it("keeps the emphasis of the text it replaces, and the Markdown around it", () => {
+    expect(replaceInBlock("Un *chat* noir, un chat.", replacer("chat", "chien")("Un chat noir, un chat."))).toEqual(["Un *chien* noir, un chien."]);
+    expect(replaceInBlock("**chat** et chat", replacer("chat", "chien")("chat et chat"))).toEqual(["**chien** et chien"]);
+  });
+
+  it("replaces everywhere, counting what it replaced", () => {
+    const r = replaceInScene(["un chat", "rien", "chat chat"], replacer("chat", "chien"));
+    expect(r).toEqual({ paragraphs: ["un chien", "rien", "chien chien"], count: 3 });
+  });
+
+  it("replaces only the occurrence asked for", () => {
+    const r = replaceInScene(["chat chat", "chat"], replacer("chat", "chien"), { block: 0, start: 5 });
+    expect(r).toEqual({ paragraphs: ["chat chien", "chat"], count: 1 });
+  });
+
+  it("can replace with nothing, and drops a block that is left empty", () => {
+    expect(replaceInScene(["a", "bab"], replacer("a", ""))).toEqual({ paragraphs: ["bb"], count: 2 });
+  });
+
+  it("writes characters that are special in Markdown so that they stay text", () => {
+    expect(replaceInScene(["un mot"], replacer("mot", "*x*"))).toEqual({ paragraphs: ["un \\*x\\*"], count: 1 });
+  });
+
+  it("leaves a block alone when nothing matches, hard breaks included", () => {
+    expect(replaceInScene(["ligne un\nligne deux"], replacer("deux", "trois"))).toEqual({ paragraphs: ["ligne un\nligne trois"], count: 1 });
+    expect(replaceInScene(["ligne un\nligne deux"], replacer("zzz", "x"))).toEqual({ paragraphs: ["ligne un\nligne deux"], count: 0 });
+  });
+});

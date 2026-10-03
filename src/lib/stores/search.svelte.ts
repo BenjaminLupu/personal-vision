@@ -26,6 +26,9 @@ class SearchStore {
   perScene = $derived(count(this.hits, (h) => h.sceneId));
   perChapter = $derived(count(this.hits, (h) => h.chapterId));
 
+  /** A global replacement can be undone (the command is offered in the panel). */
+  hasGlobalUndo = $state(false);
+
   /** Asks the panel to put the focus in the search field (Ctrl+F). */
   focusRequest = $state(0);
 
@@ -46,16 +49,32 @@ class SearchStore {
     const n = this.hits.length;
     if (n) this.at = (this.index + delta + n) % n;
   }
+  /** Makes the first occurrence after a place — a block of a scene and an offset in its text — the current one. */
+  selectAfter(sceneId: string, block: number, offset: number) {
+    const order = sceneOrder();
+    const here = order.get(sceneId) ?? 0;
+    const found = this.hits.findIndex((h) => {
+      const rank = order.get(h.sceneId) ?? 0;
+      return rank > here || (rank === here && (h.block > block || (h.block === block && h.start >= offset)));
+    });
+    this.at = found >= 0 ? found : 0;
+  }
   /** The occurrence to start from: the first one in the scene where the cursor is or after
    * it, else the first of the novel. */
   nearest(): number {
     if (!this.hits.length) return 0;
-    const order = new Map<string, number>();
-    for (const c of doc.chapters) for (const s of c.scenes) order.set(s.id, order.size);
+    const order = sceneOrder();
     const from = order.get(doc.currentSceneId) ?? 0;
     const found = this.hits.findIndex((h) => (order.get(h.sceneId) ?? 0) >= from);
     return found >= 0 ? found : 0;
   }
+}
+
+/** Each scene's rank in the novel. */
+function sceneOrder(): Map<string, number> {
+  const order = new Map<string, number>();
+  for (const c of doc.chapters) for (const s of c.scenes) order.set(s.id, order.size);
+  return order;
 }
 
 function count(hits: Hit[], key: (h: Hit) => string): Map<string, number> {

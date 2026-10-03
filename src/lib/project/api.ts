@@ -41,6 +41,12 @@ export async function confirmDelete(message: string, okLabel = "Supprimer"): Pro
   return ask(message, { title: "Supprimer", kind: "warning", okLabel, cancelLabel: "Annuler" });
 }
 
+/** Asks before a global replacement; a plain browser confirm outside the app. */
+export async function confirmReplaceAll(message: string): Promise<boolean> {
+  if (!inTauri()) return window.confirm(message);
+  return ask(message, { title: "Tout remplacer", kind: "warning", okLabel: "Remplacer", cancelLabel: "Annuler" });
+}
+
 export async function pickProjectFolder(): Promise<string | null> {
   const picked = await open({ directory: true, multiple: false, title: "Ouvrir un projet" });
   return typeof picked === "string" ? picked : null;

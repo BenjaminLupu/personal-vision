@@ -184,7 +184,7 @@
         <!-- a folded scene shows its title only and needs no editor (GUIDE.md, B3);
              the key rebuilds the editors when the chapter is replaced from disk -->
         {#if !s.collapsed}
-          {#key `${s.id}:${c.rev ?? 0}`}
+          {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}`}
             <div class="body"><SceneEditor sceneId={s.id} blocks={s.paragraphs} /></div>
           {/key}
         {/if}
