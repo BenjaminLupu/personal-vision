@@ -8,6 +8,26 @@
   import { openProjectFromDialog } from "$lib/project/session";
   import { save } from "$lib/stores/save.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
+  import { onMount } from "svelte";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { inTauri } from "$lib/project/api";
+
+  // The bar is the window's own title bar (the system one is turned off): it moves the window, and its
+  // three buttons minimise, maximise or restore, and close it. Closing goes through the same path as the
+  // system's cross (the pending typing is saved first, see session.ts).
+  let maximized = $state(false);
+  onMount(() => {
+    if (!inTauri()) return;
+    const win = getCurrentWindow();
+    const refresh = () => void win.isMaximized().then((m) => (maximized = m));
+    refresh();
+    let stop: (() => void) | undefined;
+    void win.onResized(refresh).then((un) => (stop = un));
+    return () => stop?.();
+  });
+  const windowAction = (action: "minimize" | "toggleMaximize" | "close") => {
+    if (inTauri()) void getCurrentWindow()[action]();
+  };
 
   // Save state (GUIDE.md, C1): saved / unsaved changes / error, with the time of
   // the last save, shown as jj/mm/aaaa hh:mm (a compact on-screen convention).
@@ -42,7 +62,7 @@
   }}
 />
 
-<header class="titlebar">
+<header class="titlebar" data-tauri-drag-region>
   <button
     class="logo-btn"
     class:menu-open={mainMenu.open}
@@ -55,13 +75,13 @@
     <EyeLogo class="mark" size={20} />
     <Icon name="down" class="chev" size={13} strokeWidth={2.2} />
   </button>
-  <div class="title-group">
-    <span class="filename">{doc.currentFilename}</span>
+  <div class="title-group" data-tauri-drag-region>
+    <span class="filename" data-tauri-drag-region>{doc.currentFilename}</span>
     {#if doc.project || doc.demo}
-      <span class="save-info">
+      <span class="save-info" data-tauri-drag-region>
         {#key save.pulse}
-          <span class="dot" class:dirty={save.state === "dirty"} class:error={save.state === "error"} class:claude={exchange.locked} class:blink={save.pulse > 0} title={saveTitle}></span>
-        {/key}<span>{exchange.locked ? "Lecture seule" : saveText}</span>
+          <span class="dot" class:dirty={save.state === "dirty"} class:error={save.state === "error"} class:claude={exchange.locked} class:blink={save.pulse > 0} title={saveTitle} data-tauri-drag-region></span>
+        {/key}<span data-tauri-drag-region>{exchange.locked ? "Lecture seule" : saveText}</span>
       </span>
     {/if}
   </div>
@@ -69,9 +89,16 @@
     <button class="icon-btn" title="Basculer le thème clair/sombre" onclick={() => theme.toggle()}>
       <Icon name={theme.dark ? "sun" : "moon"} size={16} />
     </button>
-    <button class="win-btn" title="Réduire"><Icon name="min" size={16} /></button>
-    <button class="win-btn" title="Agrandir"><Icon name="max" size={16} /></button>
-    <button class="win-btn close" title="Fermer"><Icon name="x" size={16} /></button>
+    <button class="win-btn" title="Réduire" aria-label="Réduire" onclick={() => windowAction("minimize")}><Icon name="min" size={16} /></button>
+    <button class="win-btn" title={maximized ? "Restaurer" : "Agrandir"} aria-label={maximized ? "Restaurer" : "Agrandir"} onclick={() => windowAction("toggleMaximize")}>
+      {#if maximized}
+        <!-- restore: two squares, one behind the other -->
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="13" height="13" rx="1.5" /><path d="M8 8V5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H16" /></svg>
+      {:else}
+        <Icon name="max" size={16} />
+      {/if}
+    </button>
+    <button class="win-btn close" title="Fermer" aria-label="Fermer" onclick={() => windowAction("close")}><Icon name="x" size={16} /></button>
   </div>
 </header>
 

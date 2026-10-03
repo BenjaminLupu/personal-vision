@@ -144,7 +144,6 @@
         settings.open = true;
       }}>Réglages</button
     >
-    <button class="item">Aide</button>
     {#if version}<div class="menu-footer">Version {version}</div>{/if}
   </div>
 
