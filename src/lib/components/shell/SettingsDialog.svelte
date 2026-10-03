@@ -1,6 +1,6 @@
 <script lang="ts">
   // Réglages (menu ☰): the settings of this device, in a window over the page. Each change counts at once;
-  // the window closes with its cross, with Échap, or with a click beside it.
+  // the window closes with Valider, its cross, Échap, or a click beside it (the changes are already in).
   import Icon from "$lib/components/Icon.svelte";
   import { LANGUAGES, settings, type Language } from "$lib/stores/settings.svelte";
 
@@ -51,6 +51,8 @@
           {/each}
         </select>
       </div>
+
+      <div class="foot"><button class="btn primary" onclick={() => (settings.open = false)}>Valider</button></div>
     </div>
   </div>
 {/if}
@@ -109,6 +111,10 @@
   select:focus {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
+  }
+  .foot {
+    display: flex;
+    justify-content: flex-end;
   }
   .hint {
     font-size: 12px;
