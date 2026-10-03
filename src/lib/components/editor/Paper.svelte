@@ -39,6 +39,19 @@
     activeEditor.focusStart(sceneId);
   }
 
+  /** A click anywhere in the title of the project (not only on its words) puts the cursor in it:
+   * at the start while it is empty — the faint invitation is not text — else where the click was,
+   * or at the end when it was beside the words. */
+  function titleClick(e: MouseEvent) {
+    const span = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(".title-text");
+    if (!span) return;
+    const empty = (span.textContent ?? "") === "";
+    const onWords = e.target instanceof Node && span.contains(e.target);
+    if (!empty && onWords) return; // the browser has put the cursor where the click was
+    span.focus();
+    getSelection()?.collapse(span, empty ? 0 : span.childNodes.length);
+  }
+
   // Only mounted chapters are shown — the rest aren't "loaded" yet (GUIDE.md,
   // B2: chapter-level lazy loading).
   const mountedChapters = $derived(doc.chapters.filter((c) => c.mounted));
@@ -168,7 +181,7 @@
     <div class="top-sentinel" bind:this={topSentinel}></div>
     <!-- the title of the project (optional), before the first chapter: shown once the first chapter is in the paper -->
     {#if doc.project && !doc.hasUnmountedBefore}
-      <div class="project-title" id="project-title">
+      <div class="project-title" id="project-title" role="presentation" onclick={titleClick}>
         <EditableTitle value={doc.projectTitle} placeholder="Titre du projet" allowEmpty onchange={(v) => doc.setProjectTitle(v.trim())} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />
       </div>
     {/if}
