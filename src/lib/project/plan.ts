@@ -3,6 +3,7 @@
 // chapter files to write under which names, which to remove, which text goes to
 // little-darlings — without touching the document or the disk. The caller
 // applies the plan to the disk, and only if that worked, to the document.
+import { t } from "$lib/i18n";
 import { newId, type Chapter, type Scene } from "$lib/stores/document.svelte";
 import { DEFAULT_TITLE } from "./markdown";
 import type { Numbering } from "./styles";
@@ -88,8 +89,8 @@ const oneLine = (title: string) => title.replace(/\s*\n\s*/g, " ").trim() || DEF
 
 function unavailable(c: Chapter): string {
   return c.unloaded
-    ? `« ${c.filename ?? c.name} » n’est disponible qu’en ligne : rendez-le disponible sur cet appareil, puis recommencez.`
-    : `« ${c.filename ?? c.name} » est illisible (fichier non UTF-8) : impossible de le renuméroter ou de le supprimer.`;
+    ? t("« {file} » n’est disponible qu’en ligne : rendez-le disponible sur cet appareil, puis recommencez.", { file: c.filename ?? c.name })
+    : t("« {file} » est illisible (fichier non UTF-8) : impossible de le renuméroter ou de le supprimer.", { file: c.filename ?? c.name });
 }
 
 function firstScene(chapters: Chapter[], chapterId: string): number {
@@ -114,7 +115,7 @@ function placeBeforeFirst(drafts: PlannedChapter[], draft: PlannedChapter, aster
     return null;
   }
   if (before.chapter.unloaded || before.chapter.note) return unavailable(before.chapter);
-  if (before.scenes.length && isAsterism(before.scenes[before.scenes.length - 1])) return "Il y a déjà un astérisme ici.";
+  if (before.scenes.length && isAsterism(before.scenes[before.scenes.length - 1])) return t("Il y a déjà un astérisme ici.");
   before.scenes = [...before.scenes, asterism];
   return null;
 }
@@ -135,7 +136,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     let at = drafts.length;
     if (op.target !== null) {
       const i = drafts.findIndex((d) => d.chapter.id === op.target);
-      if (i < 0) return { error: "Chapitre introuvable." };
+      if (i < 0) return { error: t("Chapitre introuvable.") };
       at = op.where === "after" ? i + 1 : i;
     }
     drafts.splice(at, 0, { chapter, scenes: chapter.scenes, isNew: true });
@@ -143,7 +144,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
   } else if (op.kind === "insert-scene") {
     const byChapter = op.where === "end";
     const draft = drafts.find((d) => (byChapter ? d.chapter.id === op.target : d.scenes.some((s) => s.id === op.target)));
-    if (!draft) return { error: "Emplacement introuvable." };
+    if (!draft) return { error: t("Emplacement introuvable.") };
     if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
     const scene: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: [] };
     const scenes = draft.scenes.slice();
@@ -153,13 +154,13 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     focusId = scene.id;
   } else if (op.kind === "add-asterism") {
     const draft = drafts.find((d) => d.scenes.some((s) => s.id === op.target));
-    if (!draft) return { error: "Emplacement introuvable." };
+    if (!draft) return { error: t("Emplacement introuvable.") };
     if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
     const asterism: Scene = { id: newId("s"), kind: "asterism", title: "*", collapsed: false, paragraphs: [] };
     const scenes = draft.scenes.slice();
     const at = scenes.findIndex((s) => s.id === op.target) + (op.where === "after" ? 1 : 0);
     // two asterisms side by side would mean nothing
-    if ((scenes[at - 1] && isAsterism(scenes[at - 1])) || (scenes[at] && isAsterism(scenes[at]))) return { error: "Il y a déjà un astérisme ici." };
+    if ((scenes[at - 1] && isAsterism(scenes[at - 1])) || (scenes[at] && isAsterism(scenes[at]))) return { error: t("Il y a déjà un astérisme ici.") };
     if (at === 0 && drafts.indexOf(draft) > 0) {
       // before the first scene of a chapter: at the end of the chapter before, not between this chapter's title and its first scene
       const why = placeBeforeFirst(drafts, draft, asterism);
@@ -171,11 +172,11 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     focusId = asterism.id;
   } else if (op.kind === "insert-asterism") {
     const draft = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
-    if (!draft) return { error: "Scène introuvable." };
+    if (!draft) return { error: t("Scène introuvable.") };
     if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
     const k = draft.scenes.findIndex((s) => s.id === op.id);
     const scene = draft.scenes[k];
-    if (isAsterism(scene)) return { error: "Placez le curseur dans le texte d’une scène." };
+    if (isAsterism(scene)) return { error: t("Placez le curseur dans le texte d’une scène.") };
     const previous = draft.scenes[k - 1];
     const following = draft.scenes[k + 1];
     const star = (): Scene => ({ id: newId("s"), kind: "asterism", title: "*", collapsed: false, paragraphs: [] });
@@ -183,7 +184,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     const atEnd = op.after.length === 0; // (an empty scene counts as its end)
     if (atStart) {
       // at the very start of a scene: the asterism goes just before it, no empty scene is left behind
-      if (previous && isAsterism(previous)) return { error: "Il y a déjà un astérisme ici." };
+      if (previous && isAsterism(previous)) return { error: t("Il y a déjà un astérisme ici.") };
       if (k === 0) {
         const why = placeBeforeFirst(drafts, draft, star());
         if (why) return { error: why };
@@ -191,7 +192,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       if (k > 0) draft.scenes = [...draft.scenes.slice(0, k), star(), ...draft.scenes.slice(k)];
       focusId = scene.id;
     } else if (atEnd) {
-      if (following && isAsterism(following)) return { error: "Il y a déjà un astérisme ici." };
+      if (following && isAsterism(following)) return { error: t("Il y a déjà un astérisme ici.") };
       if (following) {
         // at the end of a scene that another scene follows: just the asterism, no new scene
         draft.scenes = [...draft.scenes.slice(0, k + 1), star(), ...draft.scenes.slice(k + 1)];
@@ -213,7 +214,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
   } else if (op.kind === "copy-chapter") {
     const src = drafts.find((d) => d.chapter.id === op.id);
     const at = drafts.findIndex((d) => d.chapter.id === op.target);
-    if (!src || at < 0) return { error: "Chapitre introuvable." };
+    if (!src || at < 0) return { error: t("Chapitre introuvable.") };
     if (src.chapter.unloaded || src.chapter.note) return { error: unavailable(src.chapter) };
     const scenes = src.scenes.map((s): Scene => ({ id: newId("s"), kind: s.kind, title: s.title, collapsed: false, paragraphs: [...s.paragraphs] }));
     const chapter: Chapter = { id: newId("c"), name: `${src.chapter.name}${COPY_SUFFIX}`, unloaded: false, mounted: false, scenes, version: 0 };
@@ -222,7 +223,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
   } else if (op.kind === "copy-scene") {
     const src = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
     const dest = drafts.find((d) => (op.where === "into" ? d.chapter.id === op.target : d.scenes.some((s) => s.id === op.target)));
-    if (!src || !dest) return { error: "Emplacement introuvable." };
+    if (!src || !dest) return { error: t("Emplacement introuvable.") };
     for (const { chapter } of [src, dest]) if (chapter.unloaded || chapter.note) return { error: unavailable(chapter) };
     const original = src.scenes.find((s) => s.id === op.id)!;
     const copy: Scene = {
@@ -238,7 +239,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     createdId = copy.id;
   } else if (op.kind === "move-chapter") {
     const from = drafts.findIndex((d) => d.chapter.id === op.id);
-    if (from < 0 || !drafts.some((d) => d.chapter.id === op.target)) return { error: "Chapitre introuvable." };
+    if (from < 0 || !drafts.some((d) => d.chapter.id === op.target)) return { error: t("Chapitre introuvable.") };
     if (op.id === op.target) return { noop: true };
     const { chapter } = drafts[from];
     if (chapter.unloaded || chapter.note) return { error: unavailable(chapter) };
@@ -248,7 +249,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
   } else if (op.kind === "move-scene") {
     const src = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
     const dest = drafts.find((d) => (op.where === "into" ? d.chapter.id === op.target : d.scenes.some((s) => s.id === op.target)));
-    if (!src || !dest) return { error: "Emplacement introuvable." };
+    if (!src || !dest) return { error: t("Emplacement introuvable.") };
     if (op.where !== "into" && op.id === op.target) return { noop: true };
     for (const { chapter } of [src, dest]) if (chapter.unloaded || chapter.note) return { error: unavailable(chapter) };
     const scene = src.scenes.find((s) => s.id === op.id)!;
@@ -277,7 +278,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       focusId = near?.chapter.id ?? null;
     } else {
       const draft = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
-      if (!draft) return { error: "Élément introuvable." };
+      if (!draft) return { error: t("Élément introuvable.") };
       const at = draft.scenes.findIndex((s) => s.id === op.id);
       const scene = draft.scenes[at];
       if (ctx.real && sceneHasText(scene)) {

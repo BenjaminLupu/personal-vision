@@ -2,6 +2,7 @@
 // words around the passage; it is placed only when those words are found exactly once in that scene.
 // Anything else (the passage was edited since, the scene is gone, the words appear twice) makes it
 // obsolete: it is shown as such and never applied.
+import { t } from "$lib/i18n";
 import { Fragment, type Mark } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { blocksToDoc, docToBlocks } from "$lib/editor/convert";
@@ -31,12 +32,12 @@ export function parseSceneLabel(label: string): { number: number | null; title: 
 export function findScene(chapters: ChapterLike[], change: Pick<Change, "file" | "scene">): { scene: SceneLike } | { reason: string } {
   const slug = slugOf(change.file);
   const chapter = chapters.find((c) => c.filename === change.file) ?? chapters.find((c) => c.filename && slugOf(c.filename) === slug);
-  if (!chapter) return { reason: `le chapitre « ${change.file} » n'existe plus` };
-  if (chapter.unloaded) return { reason: `le chapitre « ${change.file} » n'est pas chargé (fichier en ligne uniquement)` };
+  if (!chapter) return { reason: t("le chapitre « {file} » n'existe plus", { file: change.file }) };
+  if (chapter.unloaded) return { reason: t("le chapitre « {file} » n'est pas chargé (fichier en ligne uniquement)", { file: change.file }) };
   const { number, title } = parseSceneLabel(change.scene);
   const same = chapter.scenes.filter((s) => !isAsterism(s) && s.title === title);
   if (same.length === 1) return { scene: same[0] };
-  if (!same.length) return { reason: `la scène « ${title} » n'existe plus` };
+  if (!same.length) return { reason: t("la scène « {title} » n'existe plus", { title }) };
   // several scenes of that title: the running number of scenes in the novel tells them apart
   if (number !== null) {
     let count = 0;
@@ -47,7 +48,7 @@ export function findScene(chapters: ChapterLike[], change: Pick<Change, "file" |
         if (c === chapter && count === number && s.title === title) return { scene: s };
       }
   }
-  return { reason: `plusieurs scènes s'appellent « ${title} »` };
+  return { reason: t("plusieurs scènes s'appellent « {title} »", { title }) };
 }
 
 /** The place of the passage in its scene: the words around it, with it, found exactly once. */
@@ -56,7 +57,7 @@ export function locate(chapters: ChapterLike[], change: Change): Located {
   if (!("scene" in found)) return { ok: false, reason: found.reason };
   const { scene } = found;
   const needle = plainText(change.aroundBefore) + plainText(change.before) + plainText(change.aroundAfter);
-  if (!needle) return { ok: false, reason: "il n'y a pas de texte pour retrouver l'endroit" };
+  if (!needle) return { ok: false, reason: t("il n'y a pas de texte pour retrouver l'endroit") };
   const lead = plainText(change.aroundBefore).length;
   const length = plainText(change.before).length;
   const hits: Place[] = [];
@@ -67,7 +68,7 @@ export function locate(chapters: ChapterLike[], change: Change): Located {
     }
   });
   if (hits.length === 1) return { ok: true, place: hits[0] };
-  return { ok: false, reason: hits.length ? "ce passage apparaît plusieurs fois dans la scène" : "le passage a changé depuis la proposition" };
+  return { ok: false, reason: hits.length ? t("ce passage apparaît plusieurs fois dans la scène") : t("le passage a changé depuis la proposition") };
 }
 
 /** The nodes for the new text: the emphasis it is written with, or, when it has none, the emphasis around it. */

@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { t } from "$lib/i18n";
   import Icon from "$lib/components/Icon.svelte";
   import { mainMenu } from "$lib/stores/mainMenu.svelte";
   import { panels } from "$lib/stores/panels.svelte";
-  import { rightTabs, TAB_ICONS, TAB_TITLES, type TabName } from "$lib/stores/rightTabs.svelte";
+  import { rightTabs, TAB_ICONS, TAB_NAMES, tabTitle, type TabName } from "$lib/stores/rightTabs.svelte";
   import { closeProject, newProject, openProjectFromDialog } from "$lib/project/session";
   import { doc } from "$lib/stores/document.svelte";
   import { save } from "$lib/stores/save.svelte";
@@ -68,7 +69,7 @@
     onmouseenter={() => mainMenu.cancelClose()}
     onmouseleave={() => mainMenu.scheduleClose()}
   >
-    <div class="group-label">Projet</div>
+    <div class="group-label">{t("Projet")}</div>
     <button
       class="item"
       class:disabled={!doc.project}
@@ -76,23 +77,23 @@
       onclick={() => {
         mainMenu.close();
         void save.saveNow();
-      }}>Enregistrer<span class="kbd">Ctrl+S</span></button
+      }}>{t("Enregistrer")}<span class="kbd">Ctrl+S</span></button
     >
     <button
       class="item"
       onclick={() => {
         mainMenu.close();
         void newProject();
-      }}>Nouveau</button
+      }}>{t("Nouveau")}</button
     >
     <button
       class="item"
       onclick={() => {
         mainMenu.close();
         openProjectFromDialog();
-      }}>Ouvrir<span class="kbd">Ctrl+O</span></button
+      }}>{t("Ouvrir")}<span class="kbd">Ctrl+O</span></button
     >
-    <button class="item">Ouvrir dans une nouvelle fenêtre</button>
+    <button class="item">{t("Ouvrir dans une nouvelle fenêtre")}</button>
     <button
       class="item"
       class:disabled={!doc.project}
@@ -100,7 +101,7 @@
       onclick={() => {
         mainMenu.close();
         void exportDocx();
-      }}>Exporter</button
+      }}>{t("Exporter")}</button
     >
     <button
       class="item"
@@ -109,15 +110,15 @@
       onclick={() => {
         mainMenu.close();
         void closeProject();
-      }}>Fermer</button
+      }}>{t("Fermer")}</button
     >
     <hr />
-    <div class="group-label">Affichage</div>
+    <div class="group-label">{t("Affichage")}</div>
     <button class="item" role="menuitemcheckbox" aria-checked={panels.leftOpen} onclick={() => panels.set("left", !panels.leftOpen)}>
-      Navigation<span class="kbd" style="visibility:{panels.leftOpen ? 'visible' : 'hidden'}"><Icon name="check" size={14} /></span>
+      {t("Navigation")}<span class="kbd" style="visibility:{panels.leftOpen ? 'visible' : 'hidden'}"><Icon name="check" size={14} /></span>
     </button>
     <button class="item" role="menuitemcheckbox" aria-checked={panels.rightOpen} onclick={() => panels.set("right", !panels.rightOpen)}>
-      Outils<span class="kbd" style="visibility:{panels.rightOpen ? 'visible' : 'hidden'}"><Icon name="check" size={14} /></span>
+      {t("Outils")}<span class="kbd" style="visibility:{panels.rightOpen ? 'visible' : 'hidden'}"><Icon name="check" size={14} /></span>
     </button>
     <button
       class="item"
@@ -134,7 +135,7 @@
         openSubmenu();
       }}
     >
-      Onglets<span class="kbd"><Icon name="right" size={14} /></span>
+      {t("Onglets")}<span class="kbd"><Icon name="right" size={14} /></span>
     </button>
     <hr />
     <button
@@ -142,9 +143,9 @@
       onclick={() => {
         mainMenu.close();
         settings.open = true;
-      }}>Réglages</button
+      }}>{t("Réglages")}</button
     >
-    {#if version}<div class="menu-footer">Version {version}</div>{/if}
+    {#if version}<div class="menu-footer">{t("Version {version}", { version })}</div>{/if}
   </div>
 
   {#if mainMenu.submenuOpen}
@@ -159,12 +160,11 @@
       }}
       onmouseleave={scheduleSubmenuClose}
     >
-      {#each Object.keys(TAB_TITLES) as name (name)}
-        {@const n = name as TabName}
+      {#each TAB_NAMES as n (n)}
         <button class="item" onclick={() => toggleTab(n)}>
           <span style="display:flex;align-items:center;gap:8px">
             <Icon name={TAB_ICONS[n]} size={15} />
-            {TAB_TITLES[n]}
+            {tabTitle(n)}
           </span>
           <span class="kbd" style="visibility:{rightTabs.visible[n] ? 'visible' : 'hidden'}"><Icon name="check" size={14} /></span>
         </button>

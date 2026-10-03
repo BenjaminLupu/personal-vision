@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n";
   // In the left margin of the page, a vertical blue bar at the height of each proposed modification
   // (stronger for the one selected in the panel). It is measured from where the modifications are on
   // screen, so it is measured again whenever the page changes.
@@ -69,7 +70,7 @@
       class:current={exchange.current?.key === b.key}
       style:top="{b.top}px"
       style:height="{b.height}px"
-      title="Modification proposée"
+      title={t("Modification proposée")}
       onclick={() => pick(b.key)}
     ></button>
   {/each}

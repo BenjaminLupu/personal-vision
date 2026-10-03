@@ -3,12 +3,13 @@
 // (the Rust side writes everything to temporary files first), and only then
 // shown in the document, so the navigation and the paper never get ahead of
 // the files.
+import { t, tn } from "$lib/i18n";
 import { tick } from "svelte";
 import { doc } from "$lib/stores/document.svelte";
 import { save } from "$lib/stores/save.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
-import { exchange, LOCKED_MESSAGE } from "$lib/stores/exchange.svelte";
+import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
 import { planStructure, sceneHasText, type Op } from "./plan";
 import { isAsterism } from "./scenes";
 import * as api from "./api";
@@ -21,17 +22,22 @@ function confirmationFor(id: string): { message: string; label: string } {
     const n = chapter.scenes.length;
     return {
       message: chapter.scenes.some(sceneHasText)
-        ? `Supprimer le chapitre « ${doc.chapterTitle(chapter)} » et ses ${n} scène${n > 1 ? "s" : ""} ?\n\nSon fichier sera conservé dans resources/little-darlings/.`
-        : `Supprimer le chapitre vide « ${doc.chapterTitle(chapter)} » ?`, // no text: nothing is kept
-      label: "Supprimer le chapitre"
+        ? tn(
+            n,
+            "Supprimer le chapitre « {title} » et sa scène ?\n\nSon fichier sera conservé dans resources/little-darlings/.",
+            "Supprimer le chapitre « {title} » et ses {n} scènes ?\n\nSon fichier sera conservé dans resources/little-darlings/.",
+            { title: doc.chapterTitle(chapter) }
+          )
+        : t("Supprimer le chapitre vide « {title} » ?", { title: doc.chapterTitle(chapter) }), // no text: nothing is kept
+      label: t("Supprimer le chapitre")
     };
   }
   const scene = doc.findScene(id);
   return {
     message: scene && sceneHasText(scene)
-      ? `Supprimer la scène « ${scene.title} » ?\n\nSon texte sera conservé dans resources/little-darlings/.`
-      : `Supprimer la scène vide « ${scene?.title ?? ""} » ?`,
-    label: "Supprimer la scène"
+      ? t("Supprimer la scène « {title} » ?\n\nSon texte sera conservé dans resources/little-darlings/.", { title: scene.title })
+      : t("Supprimer la scène vide « {title} » ?", { title: scene?.title ?? "" }),
+    label: t("Supprimer la scène")
   };
 }
 
@@ -48,7 +54,7 @@ export type StructureResult = {
 export async function runStructure(op: Op): Promise<StructureResult | null> {
   if (busy) return null;
   if (exchange.locked) {
-    toast.show(LOCKED_MESSAGE);
+    toast.show(lockedMessage());
     return null;
   }
   busy = true;
@@ -74,7 +80,7 @@ export async function runStructure(op: Op): Promise<StructureResult | null> {
         try {
           await api.applyChanges({ write: plan.write, remove: plan.remove, archive: plan.archive });
         } catch (e) {
-          toast.show("Opération annulée — " + api.describeError(e));
+          toast.show(t("Opération annulée — {error}", { error: api.describeError(e) }));
           return null;
         }
       }

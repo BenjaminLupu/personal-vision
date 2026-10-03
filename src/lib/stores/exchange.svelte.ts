@@ -1,6 +1,7 @@
 // What Claude and the author exchange through the project folder (PROTOCOLE-IA.md): the lock Claude
 // sets while it works on the text, and the modifications it proposes. This store holds what the files
 // say and what the author decided; the panels, the banner and the editors read it.
+import { t, tn } from "$lib/i18n";
 import * as api from "$lib/project/api";
 import { applyChange, locate, type Place } from "$lib/exchange/locate";
 import {
@@ -36,7 +37,7 @@ export type PendingChange = {
 /** How a stretch of Claude's work on the text ended: it finished, the author took over, or the lock ran out. */
 export type Ending = { task: string; how: "done" | "taken" | "expired" };
 
-export const LOCKED_MESSAGE = "Claude travaille sur le texte : il est en lecture seule. Vous pouvez « Reprendre la main » à tout moment.";
+export const lockedMessage = () => t("Claude travaille sur le texte : il est en lecture seule. Vous pouvez « Reprendre la main » à tout moment.");
 
 const sceneOrder = () => new Map(doc.chapters.flatMap((c, ci) => c.scenes.map((s, si) => [s.id, ci * 100000 + si] as const)));
 
@@ -144,7 +145,7 @@ class ExchangeStore {
     for (const r of refused) {
       if (this.warned.has(r.name)) continue;
       this.warned.add(r.name);
-      toast.show(`Un lot de propositions de Claude est refusé : ${r.error}`);
+      toast.show(t("Un lot de propositions de Claude est refusé : {error}", { error: r.error }));
     }
     await this.acknowledge();
     this.watchTime();
@@ -217,7 +218,7 @@ class ExchangeStore {
   /** Validate (accept) or refuse proposals; they are decided in reading order, each one placed again after the one before. */
   async decide(keys: string[], decision: Decision) {
     if (this.locked) {
-      toast.show("Claude travaille encore sur le texte : validez ou refusez ensuite.");
+      toast.show(t("Claude travaille encore sur le texte : validez ou refusez ensuite."));
       return;
     }
     activeEditor.flushAll();
@@ -242,7 +243,7 @@ class ExchangeStore {
       this.decisions = { ...this.decisions, [key]: decision };
     }
     await this.persist();
-    if (skipped) toast.show(`${skipped} modification${skipped > 1 ? "s" : ""} ne s'applique${skipped > 1 ? "nt" : ""} plus au texte et ${skipped > 1 ? "sont" : "est"} laissée${skipped > 1 ? "s" : ""}.`);
+    if (skipped) toast.show(tn(skipped, "{n} modification ne s'applique plus au texte et est laissée.", "{n} modifications ne s'appliquent plus au texte et sont laissées."));
   }
 
   /** Forgets an obsolete proposal (it is recorded as refused). */

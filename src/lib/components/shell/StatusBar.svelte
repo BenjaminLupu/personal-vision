@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n";
   import Icon from "$lib/components/Icon.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
   import { doc } from "$lib/stores/document.svelte";
@@ -8,14 +9,14 @@
 </script>
 
 <footer class="statusbar">
-  <span class="status-item"><b>{charCount}</b>&nbsp;signes (espaces comprises){#if exchange.locked}<span class="working"><span class="pulse"></span>Claude travaille sur le texte</span>{/if}</span>
+  <span class="status-item"><b>{charCount}</b>&nbsp;{t("signes (espaces comprises)")}{#if exchange.locked}<span class="working"><span class="pulse"></span>{t("Claude travaille sur le texte")}</span>{/if}</span>
   <div class="group">
-    <span class="status-item zoom" title="Zoom de lecture">
-      <button class="zoom-btn" title="Réduire le zoom" aria-label="Réduire le zoom" disabled={formatState.screenZoom <= 80} onclick={() => formatState.zoomDown()}>–</button>
+    <span class="status-item zoom" title={t("Zoom de lecture")}>
+      <button class="zoom-btn" title={t("Réduire le zoom")} aria-label={t("Réduire le zoom")} disabled={formatState.screenZoom <= 80} onclick={() => formatState.zoomDown()}>–</button>
       <span class="zoom-value">{formatState.screenZoom} %</span>
-      <button class="zoom-btn" title="Agrandir le zoom" aria-label="Agrandir le zoom" disabled={formatState.screenZoom >= 150} onclick={() => formatState.zoomUp()}>+</button>
+      <button class="zoom-btn" title={t("Agrandir le zoom")} aria-label={t("Agrandir le zoom")} disabled={formatState.screenZoom >= 150} onclick={() => formatState.zoomUp()}>+</button>
     </span>
-    <span class="status-item"><Icon name="wifi" size={14} style="margin-right:6px" />Connecté</span>
+    <span class="status-item"><Icon name="wifi" size={14} style="margin-right:6px" />{t("Connecté")}</span>
   </div>
 </footer>
 

@@ -1,6 +1,7 @@
 // Exporter (GUIDE.md, F1): the whole novel as a Word file, with the default styles of Word. It is the text as the
 // editor holds it — typing not yet saved included — that is written; a chapter that is only online (OneDrive) is
 // read first, after asking, since reading it downloads it.
+import { t, tn } from "$lib/i18n";
 import { doc } from "$lib/stores/document.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
@@ -23,20 +24,20 @@ export function defaultExportName(projectTitle: string, folderName: string, now 
 export async function exportDocx() {
   const project = doc.project;
   if (!project) {
-    toast.show("Ouvrez d’abord un projet à exporter.");
+    toast.show(t("Ouvrez d’abord un projet à exporter."));
     return;
   }
   activeEditor.flushAll(); // the last typing is in the document
 
   const unreadable = doc.chapters.filter((c) => c.note);
   if (unreadable.length) {
-    toast.show(`Export impossible : « ${unreadable[0].filename} » est illisible (fichier non UTF-8 ?).`);
+    toast.show(t("Export impossible : « {file} » est illisible (fichier non UTF-8 ?).", { file: unreadable[0].filename ?? "" }));
     return;
   }
   const online = doc.chapters.filter((c) => c.unloaded);
   if (online.length) {
-    const message = `${online.length} chapitre${online.length > 1 ? "s sont" : " est"} « en ligne uniquement » (OneDrive). L’export va ${online.length > 1 ? "les" : "le"} télécharger.`;
-    if (!(await api.confirmAction(message, "Exporter", "Exporter"))) return;
+    const message = tn(online.length, "{n} chapitre est « en ligne uniquement » (OneDrive). L’export va le télécharger.", "{n} chapitres sont « en ligne uniquement » (OneDrive). L’export va les télécharger.");
+    if (!(await api.confirmAction(message, t("Exporter"), t("Exporter")))) return;
   }
 
   try {
@@ -51,8 +52,8 @@ export async function exportDocx() {
     const path = await api.pickExportFile(defaultExportName(doc.projectTitle, project.name));
     if (!path) return;
     await api.exportDocx(path, model);
-    toast.show("Roman exporté : " + path.split(/[\\/]/).pop());
+    toast.show(t("Roman exporté : {file}", { file: path.split(/[\\/]/).pop() ?? "" }));
   } catch (e) {
-    toast.show("Export impossible — " + api.describeError(e));
+    toast.show(t("Export impossible — {error}", { error: api.describeError(e) }));
   }
 }

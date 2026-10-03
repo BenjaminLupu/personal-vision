@@ -1,6 +1,7 @@
 // Saving (GUIDE.md, C1): after a short pause in typing, with a maximum delay
 // between two saves; only the chapters that changed are rewritten; the
 // indicator shows saved / unsaved / error and when the last save happened.
+import { t } from "$lib/i18n";
 import { doc } from "./document.svelte";
 import { activeEditor } from "./activeEditor.svelte";
 import { toast } from "./toast.svelte";
@@ -128,7 +129,7 @@ class SaveStore {
     }
     if (!ok) {
       this.state = "error";
-      toast.show("Enregistrement impossible — " + this.error);
+      toast.show(t("Enregistrement impossible — {error}", { error: this.error }));
     } else if (doc.hasUnsaved || this.again) {
       this.again = false;
       this.schedule();

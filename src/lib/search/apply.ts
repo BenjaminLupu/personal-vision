@@ -2,8 +2,9 @@
 // of them after a confirmation, with a command to undo the last global replacement.
 // The new text goes into the document like any typing, so the usual save writes
 // the files; the editors of the scenes that changed are built again from it.
+import { t, tn } from "$lib/i18n";
 import { doc } from "$lib/stores/document.svelte";
-import { exchange, LOCKED_MESSAGE } from "$lib/stores/exchange.svelte";
+import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
 import { search } from "$lib/stores/search.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
@@ -28,7 +29,7 @@ const setParagraphs = (sceneId: string, paragraphs: string[]) => doc.replaceScen
 /** Nothing is replaced while Claude works on the text. */
 function refusedWhileLocked(): boolean {
   if (!exchange.locked) return false;
-  toast.show(LOCKED_MESSAGE);
+  toast.show(lockedMessage());
   return true;
 }
 
@@ -75,19 +76,20 @@ export async function replaceAll() {
     }
   }
   if (!total) {
-    toast.show("Aucune occurrence à remplacer.");
+    toast.show(t("Aucune occurrence à remplacer."));
     return;
   }
   const message =
-    `${total} remplacement${total > 1 ? "s" : ""} dans ${chapters.size} chapitre${chapters.size > 1 ? "s" : ""}.\n\n` +
-    "Vous pourrez annuler le dernier remplacement global.";
+    t("{done} dans {chapters}.", { done: tn(total, "{n} remplacement", "{n} remplacements"), chapters: tn(chapters.size, "{n} chapitre", "{n} chapitres") }) +
+    "\n\n" +
+    t("Vous pourrez annuler le dernier remplacement global.");
   if (!(await api.confirmReplaceAll(message))) return;
   activeEditor.flushAll(); // typing during the question
   const fresh = changes.filter((c) => doc.findScene(c.sceneId)?.paragraphs.join("\n") === c.before.join("\n"));
   for (const change of fresh) setParagraphs(change.sceneId, change.after);
   lastGlobal = fresh;
   search.hasGlobalUndo = fresh.length > 0;
-  toast.show(`${total} remplacement${total > 1 ? "s" : ""} effectué${total > 1 ? "s" : ""} dans ${chapters.size} chapitre${chapters.size > 1 ? "s" : ""}.`);
+  toast.show(t("{done} dans {chapters}.", { done: tn(total, "{n} remplacement effectué", "{n} remplacements effectués"), chapters: tn(chapters.size, "{n} chapitre", "{n} chapitres") }));
 }
 
 /** Annuler le dernier remplacement global: every scene it changed gets its text back, unless it was
@@ -109,7 +111,10 @@ export function undoGlobal() {
   search.hasGlobalUndo = false;
   toast.show(
     kept
-      ? `${restored} scène${restored > 1 ? "s" : ""} rétablie${restored > 1 ? "s" : ""} ; ${kept} modifiée${kept > 1 ? "s" : ""} depuis, laissée${kept > 1 ? "s" : ""} telle${kept > 1 ? "s" : ""} quelle${kept > 1 ? "s" : ""}.`
-      : "Dernier remplacement global annulé."
+      ? t("{restored} ; {kept}.", {
+          restored: tn(restored, "{n} scène rétablie", "{n} scènes rétablies"),
+          kept: tn(kept, "{n} modifiée depuis, laissée telle quelle", "{n} modifiées depuis, laissées telles quelles")
+        })
+      : t("Dernier remplacement global annulé.")
   );
 }

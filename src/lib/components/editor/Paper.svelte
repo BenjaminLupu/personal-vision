@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n";
   import { tick } from "svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import Icon from "$lib/components/Icon.svelte";
@@ -28,21 +29,21 @@
       await api.clipboardWrite(text);
       if (cut) activeEditor.cut();
     } catch (e) {
-      toast.show("Presse-papiers inaccessible — " + api.describeError(e));
+      toast.show(t("Presse-papiers inaccessible — {error}", { error: api.describeError(e) }));
     }
   }
   async function pasteIn() {
     try {
       const text = await api.clipboardRead();
-      if (!text) toast.show("Le presse-papiers est vide.");
+      if (!text) toast.show(t("Le presse-papiers est vide."));
       else activeEditor.paste(text);
     } catch (e) {
-      toast.show("Presse-papiers inaccessible — " + api.describeError(e));
+      toast.show(t("Presse-papiers inaccessible — {error}", { error: api.describeError(e) }));
     }
   }
   function textMenu(e: MouseEvent) {
     e.preventDefault();
-    const find: MenuEntry = { label: "Rechercher", shortcut: "Ctrl+F", action: () => search.open() };
+    const find: MenuEntry = { label: t("Rechercher"), shortcut: "Ctrl+F", action: () => search.open() };
     const inText = e.target instanceof Element && e.target.closest(".ProseMirror");
     if (!inText) {
       contextMenu.showAt(e.clientX, e.clientY, [find]);
@@ -52,9 +53,9 @@
     const mine = !!activeEditor.view && activeEditor.view.dom.contains(e.target as Node);
     const selected = mine && activeEditor.hasSelection;
     const items: MenuEntry[] = [
-      { label: "Couper", shortcut: "Ctrl+X", disabled: !selected || exchange.locked, action: () => void copyOut(true) },
-      { label: "Copier", shortcut: "Ctrl+C", disabled: !selected, action: () => void copyOut(false) },
-      { label: "Coller", shortcut: "Ctrl+V", disabled: !mine || exchange.locked, action: () => void pasteIn() },
+      { label: t("Couper"), shortcut: "Ctrl+X", disabled: !selected || exchange.locked, action: () => void copyOut(true) },
+      { label: t("Copier"), shortcut: "Ctrl+C", disabled: !selected, action: () => void copyOut(false) },
+      { label: t("Coller"), shortcut: "Ctrl+V", disabled: !mine || exchange.locked, action: () => void pasteIn() },
       { sep: true },
       find
     ];
@@ -203,11 +204,11 @@
 >
   {#if !doc.project && !doc.demo}
     <div class="empty-state">
-      <p class="empty-title">Aucun projet ouvert</p>
-      <p class="empty-hint">Ouvrez un projet existant, ou créez-en un nouveau.</p>
+      <p class="empty-title">{t("Aucun projet ouvert")}</p>
+      <p class="empty-hint">{t("Ouvrez un projet existant, ou créez-en un nouveau.")}</p>
       <div class="empty-actions">
-        <button class="btn" onclick={() => void openProjectFromDialog()}>Ouvrir un projet</button>
-        <button class="btn primary" onclick={() => void newProject()}>Nouveau projet</button>
+        <button class="btn" onclick={() => void openProjectFromDialog()}>{t("Ouvrir un projet")}</button>
+        <button class="btn primary" onclick={() => void newProject()}>{t("Nouveau projet")}</button>
       </div>
     </div>
   {:else}
@@ -218,7 +219,7 @@
     <!-- the title of the project (optional), before the first chapter: shown once the first chapter is in the paper -->
     {#if doc.project && !doc.hasUnmountedBefore}
       <div class="project-title" id="project-title" role="presentation" onclick={titleClick}>
-        <EditableTitle value={doc.projectTitle} placeholder="Titre du projet" allowEmpty readonly={exchange.locked} onchange={(v) => doc.setProjectTitle(v.trim())} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />
+        <EditableTitle value={doc.projectTitle} placeholder={t("Titre du projet")} allowEmpty readonly={exchange.locked} onchange={(v) => doc.setProjectTitle(v.trim())} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />
       </div>
     {/if}
     {#each mountedChapters as c, ci (c.id)}
@@ -244,7 +245,7 @@
           <!-- an asterism (GUIDE.md, B6): a "*" between two scenes, with a small cross to remove it -->
           <div class="asterism" id="sc-{s.id}">
             <span class="mark">*</span>
-            <button class="asterism-x" disabled={exchange.locked} title="Supprimer l’astérisme" aria-label="Supprimer l’astérisme" onclick={() => void runStructure({ kind: "delete", id: s.id })}>
+            <button class="asterism-x" disabled={exchange.locked} title={t("Supprimer l’astérisme")} aria-label={t("Supprimer l’astérisme")} onclick={() => void runStructure({ kind: "delete", id: s.id })}>
               <Icon name="x" size={14} />
             </button>
           </div>
@@ -252,7 +253,7 @@
         <h2 id="sc-{s.id}" class:collapsed={s.collapsed}>
           <button
             class="fold"
-            title={s.collapsed ? "Déplier la scène" : "Plier la scène"}
+            title={s.collapsed ? t("Déplier la scène") : t("Plier la scène")}
             onclick={() => (s.collapsed = !s.collapsed)}
           >
             <Icon name="down" class="chev" size={14} />
@@ -276,7 +277,7 @@
       {/each}
     {/each}
     <div class="fade-more" bind:this={sentinel}>
-      {#if doc.hasUnmountedAfter}↓ les chapitres suivants se chargent en défilant{/if}
+      {#if doc.hasUnmountedAfter}↓ {t("les chapitres suivants se chargent en défilant")}{/if}
     </div>
   </article>
   {/if}

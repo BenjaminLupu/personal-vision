@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n";
   // Réglages (menu ☰): the settings of this device, in a window over the page. Each change counts at once;
   // the window closes with Valider, its cross, Échap, or a click beside it (the changes are already in).
   import Icon from "$lib/components/Icon.svelte";
@@ -24,35 +25,35 @@
   <div class="back" onmousedown={(e) => e.target === e.currentTarget && (settings.open = false)}>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <div class="head">
-        <h2 id="settings-title">Réglages</h2>
-        <button class="icon-btn" title="Fermer" aria-label="Fermer" onclick={() => (settings.open = false)}><Icon name="x" size={16} /></button>
+        <h2 id="settings-title">{t("Réglages")}</h2>
+        <button class="icon-btn" title={t("Fermer")} aria-label={t("Fermer")} onclick={() => (settings.open = false)}><Icon name="x" size={16} /></button>
       </div>
 
       <div class="field">
-        <label for="set-author">Auteur</label>
+        <label for="set-author">{t("Auteur")}</label>
         <input
           id="set-author"
           type="text"
           spellcheck="false"
           autocomplete="off"
-          placeholder="Votre nom"
+          placeholder={t("Votre nom")}
           bind:this={authorEl}
           value={settings.author}
           oninput={(e) => settings.setAuthor(e.currentTarget.value)}
         />
-        <span class="hint">Inscrit dans les propriétés du fichier Word exporté, pour tous vos projets sur cet appareil.</span>
+        <span class="hint">{t("Inscrit dans les propriétés du fichier Word exporté, pour tous vos projets sur cet appareil.")}</span>
       </div>
 
       <div class="field">
-        <label for="set-language">Langue de l’interface</label>
+        <label for="set-language">{t("Langue de l’interface")}</label>
         <select id="set-language" value={settings.language} onchange={(e) => settings.setLanguage(e.currentTarget.value as Language)}>
           {#each LANGUAGES as l (l.code)}
-            <option value={l.code} disabled={!l.available}>{l.label}{l.available ? "" : " (traduction à venir)"}</option>
+            <option value={l.code} disabled={!l.available}>{l.label}{l.available ? "" : " " + t("(traduction à venir)")}</option>
           {/each}
         </select>
       </div>
 
-      <div class="foot"><button class="btn primary" onclick={() => (settings.open = false)}>Valider</button></div>
+      <div class="foot"><button class="btn primary" onclick={() => (settings.open = false)}>{t("Valider", undefined, "réglages")}</button></div>
     </div>
   </div>
 {/if}

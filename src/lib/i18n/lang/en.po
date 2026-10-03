@@ -1,0 +1,902 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "(rien : ajout)"
+msgstr "(nothing: addition)"
+
+msgid "(supprimé)"
+msgstr "(removed)"
+
+msgid "(traduction à venir)"
+msgstr "(translation to come)"
+
+msgid ", puis importez ce fichier."
+msgstr ", then import this file."
+
+msgid "Affichage"
+msgstr "View"
+
+msgid "Afficher le panneau de droite"
+msgstr "Show the right panel"
+
+msgid "Afficher le panneau de navigation"
+msgstr "Show the navigation panel"
+
+msgid "Afficher les chapitres"
+msgstr "Show the chapters"
+
+msgid "Afficher les panneaux latéraux"
+msgstr "Show the side panels"
+
+msgid "Afficher les titres de chapitre"
+msgstr "Show chapter titles"
+
+msgid "Agrandir"
+msgstr "Maximize"
+
+msgid "Agrandir le zoom"
+msgstr "Zoom in"
+
+msgid "Ajouter un chapitre ou une scène"
+msgstr "Add a chapter or a scene"
+
+msgid "Ajouter une scène"
+msgstr "Add a scene"
+
+msgid "Aller à cette modification"
+msgstr "Go to this change"
+
+msgid "Annuler"
+msgstr "Cancel"
+
+msgid "Annuler le dernier remplacement global"
+msgstr "Undo the last global replacement"
+
+msgid "Appliquer la modification proposée au texte ?"
+msgid_plural "Appliquer les {n} modifications proposées au texte ?"
+msgstr[0] "Apply the proposed change to the text?"
+msgstr[1] "Apply the {n} proposed changes to the text?"
+
+msgid "Après"
+msgstr "After"
+
+msgid "Archive ZIP"
+msgstr "ZIP archive"
+
+msgid "Astérisme"
+msgstr "Asterism"
+
+msgid "Astérisme : coupe la scène au curseur et place un « * » entre les deux parties"
+msgstr "Asterism: cuts the scene at the cursor and puts a “*” between the two parts"
+
+msgid "Aucun projet n'est ouvert."
+msgstr "No project is open."
+
+msgid "Aucun projet ouvert"
+msgstr "No project open"
+
+msgid "Aucun projet ouvert : ses options apparaîtront ici."
+msgstr "No project open: its options will appear here."
+
+msgid "Aucune"
+msgstr "No"
+
+msgid "Aucune modification en attente."
+msgstr "No changes waiting."
+
+msgid "Aucune occurrence à remplacer."
+msgstr "No match to replace."
+
+msgid "Auteur"
+msgstr "Author"
+
+msgid "Avant"
+msgstr "Before"
+
+msgid "Basculer le thème clair/sombre"
+msgstr "Switch between light and dark theme"
+
+msgid "Cacher le niveau chapitre"
+msgstr "Hide the chapter level"
+
+msgid "Cacher les titres de chapitre"
+msgstr "Hide chapter titles"
+
+msgid "Ce dossier n'est pas vide : choisissez un dossier vide (la boîte permet d'en créer un), ou utilisez « Ouvrir » pour un projet existant."
+msgstr "This folder is not empty: choose an empty folder (the box lets you create one), or use “Open” for an existing project."
+
+msgid "ce n'est pas une modification"
+msgstr "this is not a change"
+
+msgid "ce passage apparaît plusieurs fois dans la scène"
+msgstr "this passage appears several times in the scene"
+
+msgid "Ce projet est déjà ouvert dans une autre fenêtre de PersonalVision."
+msgstr "This project is already open in another PersonalVision window."
+
+msgid "Changer de projet"
+msgstr "Change project"
+
+msgid "Chapitre"
+msgstr "Chapter"
+
+msgid "Chapitre introuvable."
+msgstr "Chapter not found."
+
+msgid "Chapitre non chargé : impossible de le copier ou de le couper."
+msgstr "Chapter not loaded: it cannot be copied or cut."
+
+msgid "Chapitre non chargé : impossible de le déplacer."
+msgstr "Chapter not loaded: it cannot be moved."
+
+msgid "Chapitre non chargé : impossible de le renommer."
+msgstr "Chapter not loaded: it cannot be renamed."
+
+msgid "Chapitres"
+msgstr "Chapters"
+
+msgid "Chaque chapitre peut avoir un titre, après son numéro."
+msgstr "Each chapter can have a title, after its number."
+
+msgid "Chercher reste possible ; remplacer attend la fin du travail de Claude."
+msgstr "Searching stays possible; replacing waits until Claude has finished."
+
+msgid "Chercher/remplacer"
+msgstr "Find/replace"
+
+msgid "Claude"
+msgstr "Claude"
+
+msgid "Claude a terminé"
+msgstr "Claude has finished"
+
+msgid "Claude a terminé : aucune modification proposée."
+msgstr "Claude has finished: no changes proposed."
+
+msgid "Claude a terminé : {n} modification à examiner."
+msgid_plural "Claude a terminé : {n} modifications à examiner."
+msgstr[0] "Claude has finished: {n} change to review."
+msgstr[1] "Claude has finished: {n} changes to review."
+
+msgid "Claude a été prévenu et s’arrête. Les propositions déjà déposées sont conservées."
+msgstr "Claude has been told and stops. The proposals already left are kept."
+
+msgid "Claude peut travailler sur ce projet. Dans Claude Desktop, demandez-lui par exemple : « Relis le chapitre 2 et allège le style »."
+msgstr "Claude can work on this project. In Claude Desktop, ask it for example: “Read chapter 2 again and lighten the style.”"
+
+msgid "Claude sera prévenu et s’arrêtera. Ce qu’il a déjà proposé est conservé."
+msgstr "Claude will be told and will stop. What it has already proposed is kept."
+
+msgid "Claude s’est interrompu"
+msgstr "Claude stopped"
+
+msgid "Claude travaille encore sur le texte : validez ou refusez ensuite."
+msgstr "Claude is still working on the text: accept or refuse afterwards."
+
+msgid "Claude travaille encore sur votre texte"
+msgstr "Claude is still working on your text"
+
+msgid "Claude travaille sur le texte"
+msgstr "Claude is working on the text"
+
+msgid "Claude travaille sur le texte : il est en lecture seule. Vous pouvez « Reprendre la main » à tout moment."
+msgstr "Claude is working on the text: it is read-only. You can “Take over” at any time."
+
+msgid "Claude travaille sur votre texte"
+msgstr "Claude is working on your text"
+
+msgid "Coller"
+msgstr "Paste"
+
+msgid "Collé : {label} — numérotation mise à jour."
+msgstr "Pasted: {label} — numbering updated."
+
+msgid "Connecté"
+msgstr "Online"
+
+msgid "Continuer à attendre"
+msgstr "Keep waiting"
+
+msgid "Copier"
+msgstr "Copy"
+
+msgid "Couper"
+msgstr "Cut"
+
+msgid "Création annulée : des modifications n’ont pas pu être enregistrées."
+msgstr "Creation cancelled: some changes could not be saved."
+
+msgid "Dans Claude Desktop :"
+msgstr "In Claude Desktop:"
+
+msgid "de Claude attend votre avis."
+msgid_plural "de Claude attendent votre avis."
+msgstr[0] "from Claude is waiting for your opinion."
+msgstr[1] "from Claude are waiting for your opinion."
+
+msgid "Dernier remplacement global annulé."
+msgstr "Last global replacement undone."
+
+msgid "Des fichiers du projet ont changé ailleurs : enregistrez, puis rouvrez le projet (Ctrl+O)."
+msgstr "Project files changed elsewhere: save, then reopen the project (Ctrl+O)."
+
+msgid "Des modifications n’ont pas pu être enregistrées. Quitter quand même ?"
+msgstr "Some changes could not be saved. Quit anyway?"
+
+msgid "Document Word"
+msgstr "Word document"
+
+msgid "Démarré à {time}"
+msgstr "Started at {time}"
+
+msgid "Déplacé : {label} — numérotation mise à jour."
+msgstr "Moved: {label} — numbering updated."
+
+msgid "Déplier la scène"
+msgstr "Expand the scene"
+
+msgid "Effacer"
+msgstr "Clear"
+
+msgid "Emplacement introuvable."
+msgstr "Place not found."
+
+msgid "Enregistrement impossible"
+msgstr "Could not save"
+
+msgid "Enregistrement impossible — {error}"
+msgstr "Could not save — {error}"
+
+msgid "Enregistrer"
+msgstr "Save"
+
+msgid "Enregistrer le skill pour Claude Desktop"
+msgstr "Save the skill for Claude Desktop"
+
+msgid "Enregistrer le skill pour Claude Desktop…"
+msgstr "Save the skill for Claude Desktop…"
+
+msgid "Enregistrez le fichier"
+msgstr "Save the file"
+
+msgid "Enregistré"
+msgstr "Saved"
+
+msgid "Erreur d’enregistrement : {error}"
+msgstr "Could not save: {error}"
+
+msgid "Export impossible : « {file} » est illisible (fichier non UTF-8 ?)."
+msgstr "Export impossible: “{file}” cannot be read (not UTF-8?)."
+
+msgid "Export impossible — {error}"
+msgstr "Export impossible — {error}"
+
+msgid "Exporter"
+msgstr "Export"
+
+msgid "Exporter le roman"
+msgstr "Export the novel"
+
+msgid "Fermer"
+msgstr "Close"
+
+msgid "Fermer cet onglet"
+msgstr "Close this tab"
+
+msgid "Fermer le projet"
+msgstr "Close the project"
+
+msgid "Fermer quand même"
+msgstr "Close anyway"
+
+msgid "Fermeture annulée : des modifications n’ont pas pu être enregistrées."
+msgstr "Closing cancelled: some changes could not be saved."
+
+msgid "Fichier en ligne uniquement : non chargé"
+msgstr "Online-only file: not loaded"
+
+msgid "Garder mes modifications"
+msgstr "Keep my changes"
+
+msgid "Gras"
+msgstr "Bold"
+
+msgid "Ignorer les accents"
+msgstr "Ignore accents"
+
+msgid "il n'y a pas de texte pour retrouver l'endroit"
+msgstr "there is no text to find the place"
+
+msgid "Il y a déjà un astérisme ici."
+msgstr "There is already an asterism here."
+
+msgid "il y a {n} h"
+msgstr "{n} h ago"
+
+msgid "il y a {n} j"
+msgstr "{n} d ago"
+
+msgid "il y a {n} min"
+msgstr "{n} min ago"
+
+msgid "Inscrit dans les propriétés du fichier Word exporté, pour tous vos projets sur cet appareil."
+msgstr "Written in the properties of the exported Word file, for all your projects on this device."
+
+msgid "Insérer un astérisme après"
+msgstr "Insert an asterism after"
+
+msgid "Insérer un astérisme avant"
+msgstr "Insert an asterism before"
+
+msgid "Insérer un chapitre après"
+msgstr "Insert a chapter after"
+
+msgid "Insérer un chapitre avant"
+msgstr "Insert a chapter before"
+
+msgid "Insérer une scène après"
+msgstr "Insert a scene after"
+
+msgid "Insérer une scène avant"
+msgstr "Insert a scene before"
+
+msgid "Italique"
+msgstr "Italic"
+
+msgid "l'identifiant « {id} » est utilisé deux fois"
+msgstr "the identifier “{id}” is used twice"
+
+msgid "La création d’un projet nécessite l’application (pas le navigateur)."
+msgstr "Creating a project needs the application (not the browser)."
+
+msgid "La mise en forme attend la fin du travail de Claude."
+msgstr "Formatting waits until Claude has finished."
+
+msgid "la scène « {title} » n'existe plus"
+msgstr "the scene “{title}” no longer exists"
+
+msgid "Langue de l’interface"
+msgstr "Interface language"
+
+msgid "le chapitre « {file} » n'est pas chargé (fichier en ligne uniquement)"
+msgstr "the chapter “{file}” is not loaded (online-only file)"
+
+msgid "le chapitre « {file} » n'existe plus"
+msgstr "the chapter “{file}” no longer exists"
+
+msgid "le fichier n'est pas du YAML valide ({reason})"
+msgstr "the file is not valid YAML ({reason})"
+
+msgid "le fichier ne contient pas de lot de modifications"
+msgstr "the file does not hold a batch of changes"
+
+msgid "le passage a changé depuis la proposition"
+msgstr "the passage has changed since the proposal"
+
+msgid "Le presse-papiers est vide."
+msgstr "The clipboard is empty."
+
+msgid "Le skill apprend à Claude à lire votre projet et à vous proposer des modifications, sans jamais écrire lui-même dans vos chapitres."
+msgstr "The skill teaches Claude to read your project and to propose changes to you, without ever writing in your chapters itself."
+
+msgid "Le texte a changé depuis la proposition : elles ne seront pas appliquées."
+msgstr "The text has changed since they were proposed: they will not be applied."
+
+msgid "Le texte est de nouveau modifiable."
+msgstr "The text can be edited again."
+
+msgid "Le texte est en lecture seule pendant ce temps : vous pouvez le lire et le parcourir. Si Claude s’interrompt, le verrou se lève seul dans {minutes} min."
+msgstr "The text is read-only meanwhile: you can read it and move around in it. If Claude stops, the lock lifts by itself in {minutes} min."
+
+msgid "Le texte est en lecture seule. Vous pouvez le lire, mais pas le modifier."
+msgstr "The text is read-only. You can read it, but not change it."
+
+msgid "Le texte est une suite de scènes (une nouvelle) : le niveau chapitre n’est pas affiché."
+msgstr "The text is a series of scenes (a short story): the chapter level is not shown."
+
+msgid "Le verrou a expiré sans que Claude le lève : le texte est de nouveau modifiable."
+msgstr "The lock ran out without Claude lifting it: the text can be edited again."
+
+msgid "Lecture seule"
+msgstr "Read-only"
+
+msgid "les chapitres suivants se chargent en défilant"
+msgstr "the next chapters load as you scroll"
+
+msgid "Les ignorer"
+msgstr "Ignore them"
+
+msgid "Les titres sont cachés : ils restent dans les fichiers, mais ne sont pas exportés."
+msgstr "Titles are hidden: they stay in the files, but are not exported."
+
+msgid "Lots refusés"
+msgstr "Refused batches"
+
+msgid "L’ouverture d’un projet nécessite l’application (pas le navigateur)."
+msgstr "Opening a project needs the application (not the browser)."
+
+msgid "Masquer le panneau de droite"
+msgstr "Hide the right panel"
+
+msgid "Masquer le panneau de navigation"
+msgstr "Hide the navigation panel"
+
+msgid "Masquer les panneaux latéraux"
+msgstr "Hide the side panels"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Mise en forme"
+msgstr "Formatting"
+
+msgid "modification"
+msgid_plural "modifications"
+msgstr[0] "change"
+msgstr[1] "changes"
+
+msgid "Modification externe"
+msgstr "Changed outside the application"
+
+msgid "modification n° {n}"
+msgstr "change no. {n}"
+
+msgid "Modification proposée"
+msgstr "Proposed change"
+
+msgid "Modification précédente"
+msgstr "Previous change"
+
+msgid "Modification suivante"
+msgstr "Next change"
+
+msgid "Modifications"
+msgstr "Changes"
+
+msgid "Modifications non enregistrées"
+msgstr "Unsaved changes"
+
+msgid "Modifications proposées"
+msgstr "Proposed changes"
+
+msgid "Modifications proposées par Claude"
+msgstr "Changes proposed by Claude"
+
+msgid "Mot entier"
+msgstr "Whole word"
+
+msgid "Motif : {why}"
+msgstr "Reason: {why}"
+
+msgid "Navigation"
+msgstr "Navigation"
+
+msgid "Ne s’appliquent plus"
+msgstr "No longer apply"
+
+msgid "Nom de fichier invalide : {name}"
+msgstr "Invalid file name: {name}"
+
+msgid "non chargé — charger au retour du réseau"
+msgstr "not loaded — load when the network is back"
+
+msgid "Nouveau"
+msgstr "New"
+
+msgid "Nouveau projet"
+msgstr "New project"
+
+msgid "Nouveau projet : choisissez un dossier vide"
+msgstr "New project: choose an empty folder"
+
+msgid "occurrence"
+msgid_plural "occurrences"
+msgstr[0] "match"
+msgstr[1] "matches"
+
+msgid "Occurrence précédente"
+msgstr "Previous match"
+
+msgid "Occurrence suivante"
+msgstr "Next match"
+
+msgid "Onglets"
+msgstr "Tabs"
+
+msgid "Onglets du panneau"
+msgstr "Panel tabs"
+
+msgid "Options de recherche"
+msgstr "Search options"
+
+msgid "Opération annulée — {error}"
+msgstr "Operation cancelled — {error}"
+
+msgid "Outils"
+msgstr "Tools"
+
+msgid "Ouverture annulée : des modifications n’ont pas pu être enregistrées."
+msgstr "Opening cancelled: some changes could not be saved."
+
+msgid "Ouvrez ce projet dans Claude Desktop et demandez ce que vous voulez."
+msgstr "Open this project in Claude Desktop and ask what you like."
+
+msgid "Ouvrez d’abord un projet à exporter."
+msgstr "Open a project to export first."
+
+msgid "Ouvrez un projet existant, ou créez-en un nouveau."
+msgstr "Open an existing project, or create a new one."
+
+msgid "Ouvrez un projet pour régler ses options"
+msgstr "Open a project to set its options"
+
+msgid "Ouvrir"
+msgstr "Open"
+
+msgid "Ouvrir dans une nouvelle fenêtre"
+msgstr "Open in a new window"
+
+msgid "Ouvrir un projet"
+msgstr "Open a project"
+
+msgid "Par {author}"
+msgstr "By {author}"
+
+msgid "Paramètres"
+msgstr "Settings"
+
+msgid "Paramètres › Fonctionnalités › Skills"
+msgstr "Settings › Features › Skills"
+
+msgid "Pas de chapitre"
+msgstr "No chapters"
+
+msgid "Placez d’abord le curseur dans le texte."
+msgstr "Put the cursor in the text first."
+
+msgid "Placez le curseur dans le texte d’une scène."
+msgstr "Put the cursor in the text of a scene."
+
+msgid "Plier la scène"
+msgstr "Collapse the scene"
+
+msgid "plus de {max} modifications dans un seul lot"
+msgstr "more than {max} changes in a single batch"
+
+msgid "plusieurs scènes s'appellent « {title} »"
+msgstr "several scenes are called “{title}”"
+
+msgid "Possible quand le projet n’a qu’un seul chapitre (il en a {n})."
+msgstr "Possible when the project has only one chapter (it has {n})."
+
+msgid "Pour une nouvelle : le texte est une suite de scènes, sans chapitres."
+msgstr "For a short story: the text is a series of scenes, without chapters."
+
+msgid "Presse-papiers inaccessible — {error}"
+msgstr "Clipboard not available — {error}"
+
+msgid "Projet"
+msgstr "Project"
+
+msgid "Projet rechargé : modification externe."
+msgstr "Project reloaded: changed outside the application."
+
+msgid "Prêt"
+msgstr "Ready"
+
+msgid "Quitter"
+msgstr "Quit"
+
+msgid "Recharger le fichier"
+msgstr "Reload the file"
+
+msgid "Rechercher"
+msgstr "Find"
+
+msgid "Redimensionner (double-clic : taille par défaut)"
+msgstr "Resize (double-click: default size)"
+
+msgid "Refuser"
+msgstr "Refuse"
+
+msgid "Refuser (passe à la suivante sans remplacer)"
+msgstr "Refuse (moves to the next without replacing)"
+
+msgid "Refuser cette modification (le texte d’origine est conservé)"
+msgstr "Refuse this change (the original text is kept)"
+
+msgid "Refuser la modification proposée ? Le texte d’origine est conservé."
+msgid_plural "Refuser les {n} modifications proposées ? Le texte d’origine est conservé."
+msgstr[0] "Refuse the proposed change? The original text is kept."
+msgstr[1] "Refuse the {n} proposed changes? The original text is kept."
+
+msgid "Remplacer"
+msgstr "Replace"
+
+msgid "Remplacer par"
+msgstr "Replace with"
+
+msgid "Renommer"
+msgstr "Rename"
+
+msgid "Reprendre"
+msgstr "Take over"
+
+msgid "Reprendre la main"
+msgstr "Take over"
+
+msgid "Reprendre la main ?"
+msgstr "Take over?"
+
+msgid "Respecter la casse"
+msgstr "Match case"
+
+msgid "Restaurer"
+msgstr "Restore"
+
+msgid "Rester"
+msgstr "Stay"
+
+msgid "Roman exporté : {file}"
+msgstr "Novel exported: {file}"
+
+msgid "Réduire"
+msgstr "Minimize"
+
+msgid "Réduire le zoom"
+msgstr "Zoom out"
+
+msgid "Réglages"
+msgstr "Settings"
+
+msgid "Réglages du projet rechargés : modification externe."
+msgstr "Project settings reloaded: changed outside the application."
+
+msgid "Résultats"
+msgstr "Results"
+
+msgid "Saisissez un texte à chercher"
+msgstr "Type the text to look for"
+
+msgid "Sans objet : le projet n’a pas de chapitre."
+msgstr "Not applicable: the project has no chapters."
+
+msgid "Scène"
+msgstr "Scene"
+
+msgid "Scène introuvable."
+msgstr "Scene not found."
+
+msgid "scène {n} « {title} »"
+msgstr "scene {n} “{title}”"
+
+msgid "Si vous avez déjà importé le skill et que PersonalVision a été mis à jour, enregistrez-le et importez-le de nouveau."
+msgstr "If you have already imported the skill and PersonalVision has been updated, save it and import it again."
+
+msgid "Si vous fermez maintenant, Claude ne pourra pas finir : ce qu’il a déjà proposé est conservé, mais le reste est perdu. Vous retrouverez le projet avec le texte inchangé."
+msgstr "If you close now, Claude will not be able to finish: what it has already proposed is kept, but the rest is lost. You will find the project again with the text unchanged."
+
+msgid "signes (espaces comprises)"
+msgstr "characters (with spaces)"
+
+msgid "Skill enregistré : importez-le maintenant dans Claude Desktop."
+msgstr "Skill saved: now import it into Claude Desktop."
+
+msgid "Skill PersonalVision"
+msgstr "PersonalVision skill"
+
+msgid "Structure"
+msgstr "Structure"
+
+msgid "Style du texte"
+msgstr "Text style"
+
+msgid "Supprimer"
+msgstr "Delete"
+
+msgid "Supprimer la scène"
+msgstr "Delete the scene"
+
+msgid "Supprimer la scène vide « {title} » ?"
+msgstr "Delete the empty scene “{title}”?"
+
+msgid "Supprimer la scène « {title} » ?\n\nSon texte sera conservé dans resources/little-darlings/."
+msgstr "Delete the scene “{title}”?\n\nIts text will be kept in resources/little-darlings/."
+
+msgid "Supprimer le chapitre"
+msgstr "Delete the chapter"
+
+msgid "Supprimer le chapitre vide « {title} » ?"
+msgstr "Delete the empty chapter “{title}”?"
+
+msgid "Supprimer le chapitre « {title} » et sa scène ?\n\nSon fichier sera conservé dans resources/little-darlings/."
+msgid_plural "Supprimer le chapitre « {title} » et ses {n} scènes ?\n\nSon fichier sera conservé dans resources/little-darlings/."
+msgstr[0] "Delete the chapter “{title}” and its scene?\n\nIts file will be kept in resources/little-darlings/."
+msgstr[1] "Delete the chapter “{title}” and its {n} scenes?\n\nIts file will be kept in resources/little-darlings/."
+
+msgid "Supprimer l’astérisme"
+msgstr "Remove the asterism"
+
+msgid "sur"
+msgstr "of"
+
+msgid "Texte de remplacement"
+msgstr "Replacement text"
+
+msgid "Titre"
+msgstr "Title"
+
+msgid "Titre de chapitre"
+msgstr "Chapter title"
+
+msgid "Titre de la scène"
+msgstr "Scene title"
+
+msgid "Titre du chapitre"
+msgstr "Chapter title"
+
+msgid "Titre du projet"
+msgstr "Project title"
+
+msgid "Tout refuser"
+msgstr "Refuse all"
+
+msgid "Tout remplacer"
+msgstr "Replace all"
+
+msgid "Tout valider"
+msgstr "Accept all"
+
+msgid "Toutes les modifications ont été traitées."
+msgstr "All changes have been dealt with."
+
+msgid "un ajout a besoin de texte autour (« around_before » ou « around_after ») pour trouver sa place"
+msgstr "an addition needs text around it (“around_before” or “around_after”) to find its place"
+
+msgid "Un lot de propositions de Claude est refusé : {error}"
+msgstr "A batch of proposals from Claude is refused: {error}"
+
+msgctxt "réglages"
+msgid "Valider"
+msgstr "Done"
+
+msgid "Valider"
+msgstr "Accept"
+
+msgid "Valider (remplace et passe à la suivante)"
+msgstr "Accept (replaces and moves to the next)"
+
+msgid "Valider cette modification"
+msgstr "Accept this change"
+
+msgid "Valider ou refuser sera possible quand Claude aura terminé."
+msgstr "Accepting or refusing will be possible once Claude has finished."
+
+msgid "Version {version}"
+msgstr "Version {version}"
+
+msgid "version {version} inconnue"
+msgstr "unknown version {version}"
+
+msgid "Voir les modifications"
+msgstr "See the changes"
+
+msgid "Votre nom"
+msgstr "Your name"
+
+msgid "Vous avez repris la main"
+msgstr "You have taken over"
+
+msgid "Vous pourrez annuler le dernier remplacement global."
+msgstr "You will be able to undo the last global replacement."
+
+msgid "Zoom de lecture"
+msgstr "Reading zoom"
+
+msgid "{done} dans {chapters}."
+msgstr "{done} in {chapters}."
+
+msgid "{elapsed} écoulées"
+msgstr "{elapsed} elapsed"
+
+msgid "{n} chapitre"
+msgid_plural "{n} chapitres"
+msgstr[0] "{n} chapter"
+msgstr[1] "{n} chapters"
+
+msgid "{n} chapitre est « en ligne uniquement » (OneDrive). L’export va le télécharger."
+msgid_plural "{n} chapitres sont « en ligne uniquement » (OneDrive). L’export va les télécharger."
+msgstr[0] "{n} chapter is “online only” (OneDrive). The export will download it."
+msgstr[1] "{n} chapters are “online only” (OneDrive). The export will download them."
+
+msgid "{n} modification"
+msgid_plural "{n} modifications"
+msgstr[0] "{n} change"
+msgstr[1] "{n} changes"
+
+msgid "{n} modification ne s'applique plus au texte et est laissée."
+msgid_plural "{n} modifications ne s'appliquent plus au texte et sont laissées."
+msgstr[0] "{n} change no longer applies to the text and is left as it is."
+msgstr[1] "{n} changes no longer apply to the text and are left as they are."
+
+msgid "{n} modification à examiner."
+msgid_plural "{n} modifications à examiner."
+msgstr[0] "{n} change to review."
+msgstr[1] "{n} changes to review."
+
+msgid "{n} modifiée depuis, laissée telle quelle"
+msgid_plural "{n} modifiées depuis, laissées telles quelles"
+msgstr[0] "{n} changed since, left as it is"
+msgstr[1] "{n} changed since, left as they are"
+
+msgid "{n} remplacement"
+msgid_plural "{n} remplacements"
+msgstr[0] "{n} replacement"
+msgstr[1] "{n} replacements"
+
+msgid "{n} remplacement effectué"
+msgid_plural "{n} remplacements effectués"
+msgstr[0] "{n} replacement made"
+msgstr[1] "{n} replacements made"
+
+msgid "{n} scène rétablie"
+msgid_plural "{n} scènes rétablies"
+msgstr[0] "{n} scene restored"
+msgstr[1] "{n} scenes restored"
+
+msgid "{restored} ; {kept}."
+msgstr "{restored}; {kept}."
+
+msgid "« before » et « after » sont identiques"
+msgstr "“before” and “after” are the same"
+
+msgid "« changes » manque"
+msgstr "“changes” is missing"
+
+msgid "« file » doit être un nom de chapitre (.md)"
+msgstr "“file” must be a chapter file name (.md)"
+
+msgid "« id » manque ou contient autre chose que des lettres, chiffres, - et _"
+msgstr "“id” is missing or holds something other than letters, digits, - and _"
+
+msgid "« scene » manque"
+msgstr "“scene” is missing"
+
+msgid "« {file} » a été modifié ailleurs alors que vous avez des modifications non enregistrées."
+msgstr "“{file}” was changed elsewhere while you have unsaved changes."
+
+msgid "« {file} » est illisible (fichier non UTF-8) : impossible de le renuméroter ou de le supprimer."
+msgstr "“{file}” cannot be read (not UTF-8): it cannot be renumbered or deleted."
+
+msgid "« {file} » n’est disponible qu’en ligne : rendez-le disponible sur cet appareil, puis recommencez."
+msgstr "“{file}” is only available online: make it available on this device, then try again."
+
+msgid "« {file} » rechargé : modification externe."
+msgstr "“{file}” reloaded: changed outside the application."
+
+msgid "« {key} » doit être un texte"
+msgstr "“{key}” must be a text"
+
+msgid "« {key} » est trop long"
+msgstr "“{key}” is too long"
+
+msgid "« {key} » traverse plusieurs paragraphes : une modification reste dans un seul paragraphe"
+msgstr "“{key}” runs over several paragraphs: a change stays within one paragraph"
+
+msgid "« {name} » n'est disponible qu'en ligne."
+msgstr "“{name}” is only available online."
+
+msgid "« {name} » n'est pas un dossier."
+msgstr "“{name}” is not a folder."
+
+msgid "« {name} » n'est pas un fichier UTF-8."
+msgstr "“{name}” is not a UTF-8 file."
+
+msgid "à l’instant"
+msgstr "just now"
+
+msgid "Élément introuvable."
+msgstr "Item not found."

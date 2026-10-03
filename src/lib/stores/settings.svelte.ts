@@ -9,7 +9,7 @@ export type Language = "fr" | "en";
 /** The languages the interface can be shown in. English is offered once its translation exists. */
 export const LANGUAGES: { code: Language; label: string; available: boolean }[] = [
   { code: "fr", label: "Français", available: true },
-  { code: "en", label: "English", available: false }
+  { code: "en", label: "English", available: true }
 ];
 
 function read(key: string): string {

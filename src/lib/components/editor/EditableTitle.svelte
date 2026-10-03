@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n";
   // A chapter or scene title: one line of plain text, edited in place. Empty
   // means "…", the default title (GUIDE.md, decision 84). Enter ends the edit
   // and calls `onenter`, which takes the cursor on into the text below.
@@ -42,7 +43,7 @@
   role="textbox"
   aria-readonly={readonly}
   tabindex="0"
-  aria-label="Titre"
+  aria-label={t("Titre")}
   data-placeholder={placeholder}
   spellcheck="false"
   onfocus={() => onfocus?.()}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n";
   // The two small buttons (validate / refuse) that appear, always in the same place — centred just above
   // the first line of the modification — when the pointer is on a proposed modification. They stay a moment
   // after the pointer leaves, so they can be reached. Not shown while Claude works on the text.
@@ -63,7 +64,7 @@
     style:top="{box.y}px"
     role="toolbar"
     tabindex="-1"
-    aria-label="Modification proposée"
+    aria-label={t("Modification proposée")}
     onpointerenter={() => {
       overButtons = true;
       clearTimeout(hideTimer);
@@ -73,8 +74,8 @@
       later();
     }}
   >
-    <button class="ok" title="Valider cette modification" aria-label="Valider" onclick={() => void decide("accepted")}><Icon name="check" size={13} strokeWidth={2.4} /></button>
-    <button class="ko" title="Refuser cette modification (le texte d’origine est conservé)" aria-label="Refuser" onclick={() => void decide("rejected")}><Icon name="x" size={13} strokeWidth={2.4} /></button>
+    <button class="ok" title={t("Valider cette modification")} aria-label={t("Valider")} onclick={() => void decide("accepted")}><Icon name="check" size={13} strokeWidth={2.4} /></button>
+    <button class="ko" title={t("Refuser cette modification (le texte d’origine est conservé)")} aria-label={t("Refuser")} onclick={() => void decide("rejected")}><Icon name="x" size={13} strokeWidth={2.4} /></button>
   </div>
 {/if}
 

@@ -1,15 +1,27 @@
 import { panels } from "./panels.svelte";
+import { t } from "$lib/i18n";
 import type { IconName } from "$lib/components/Icon.svelte";
 
 export type TabName = "project" | "format" | "search" | "changes" | "claude";
 
-export const TAB_TITLES: Record<TabName, string> = {
-  project: "Projet",
-  format: "Mise en forme",
-  search: "Chercher/remplacer",
-  changes: "Modifications",
-  claude: "Claude"
-};
+/** The tabs, in the order of the column of icons. */
+export const TAB_NAMES: TabName[] = ["project", "format", "search", "changes", "claude"];
+
+/** The name of a tab, in the language of the interface. */
+export function tabTitle(name: TabName): string {
+  switch (name) {
+    case "project":
+      return t("Projet");
+    case "format":
+      return t("Mise en forme");
+    case "search":
+      return t("Chercher/remplacer");
+    case "changes":
+      return t("Modifications");
+    case "claude":
+      return t("Claude");
+  }
+}
 
 export const TAB_ICONS: Record<TabName, IconName> = { project: "book", format: "format", search: "search", changes: "diff", claude: "spark" };
 
@@ -18,7 +30,7 @@ class RightTabsStore {
   visible = $state<Record<TabName, boolean>>({ project: true, format: true, search: true, changes: true, claude: true });
 
   get activeTitle() {
-    return TAB_TITLES[this.active];
+    return tabTitle(this.active);
   }
 
   show(name: TabName) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n";
     import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import { runStructure } from "$lib/project/structure";
@@ -10,7 +11,7 @@
     activeEditor.flushAll();
     const cut = activeEditor.splitAtCursor();
     if (!cut) {
-      toast.show("Placez d’abord le curseur dans le texte.");
+      toast.show(t("Placez d’abord le curseur dans le texte."));
       return;
     }
     const res = await runStructure({ kind: "insert-asterism", id: cut.sceneId, before: cut.before, after: cut.after });
@@ -23,20 +24,20 @@
   // Buttons must not take the focus away from the text they act on.
   const keepFocus = (e: MouseEvent) => e.preventDefault();
   const format = (kind: "strong" | "em") => {
-    if (!activeEditor.toggle(kind)) toast.show("Placez d’abord le curseur dans le texte.");
+    if (!activeEditor.toggle(kind)) toast.show(t("Placez d’abord le curseur dans le texte."));
   };
 </script>
 
 <div class="panel-section">
-  <div class="panel-section-label">Style du texte</div>
-  {#if exchange.locked}<div class="lock-note">La mise en forme attend la fin du travail de Claude.</div>{/if}
+  <div class="panel-section-label">{t("Style du texte")}</div>
+  {#if exchange.locked}<div class="lock-note">{t("La mise en forme attend la fin du travail de Claude.")}</div>{/if}
   <div class="format-buttons">
     <button
       class="format-btn"
       style="font-weight:700"
-      title="Gras"
+      title={t("Gras")}
       aria-pressed={activeEditor.strong}
-      aria-label="Gras"
+      aria-label={t("Gras")}
       disabled={exchange.locked}
       onmousedown={keepFocus}
       onclick={() => format("strong")}>G</button
@@ -44,9 +45,9 @@
     <button
       class="format-btn"
       style="font-style:italic"
-      title="Italique"
+      title={t("Italique")}
       aria-pressed={activeEditor.em}
-      aria-label="Italique"
+      aria-label={t("Italique")}
       disabled={exchange.locked}
       onmousedown={keepFocus}
       onclick={() => format("em")}>I</button
@@ -54,12 +55,12 @@
   </div>
 </div>
 <div class="panel-section">
-  <div class="panel-section-label">Structure</div>
+  <div class="panel-section-label">{t("Structure")}</div>
   <div class="format-buttons">
     <button
       class="format-btn"
-      title="Astérisme : coupe la scène au curseur et place un « * » entre les deux parties"
-      aria-label="Astérisme"
+      title={t("Astérisme : coupe la scène au curseur et place un « * » entre les deux parties")}
+      aria-label={t("Astérisme")}
       disabled={exchange.locked}
       onmousedown={keepFocus}
       onclick={() => void asterism()}>*</button

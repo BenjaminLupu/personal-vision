@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, tn } from "$lib/i18n";
   import Icon from "$lib/components/Icon.svelte";
   import { panels } from "$lib/stores/panels.svelte";
   import { search } from "$lib/stores/search.svelte";
@@ -23,7 +24,7 @@
     if (ending.how !== "done") return;
     const n = exchange.placed.length;
     if (n) rightTabs.openTab("changes");
-    toast.show(n ? `Claude a terminé : ${n} modification${n > 1 ? "s" : ""} à examiner.` : "Claude a terminé : aucune modification proposée.");
+    toast.show(n ? tn(n, "Claude a terminé : {n} modification à examiner.", "Claude a terminé : {n} modifications à examiner.") : t("Claude a terminé : aucune modification proposée."));
   });
 
   let dualSize: "" | "wide" | "narrow" = $state("");
@@ -99,12 +100,12 @@
 
   <div class="main" bind:this={mainEl}>
     {#if !panels.leftOpen}
-      <button class="edge left" title="Afficher le panneau de navigation" onclick={() => panels.set("left", true)}>
+      <button class="edge left" title={t("Afficher le panneau de navigation")} onclick={() => panels.set("left", true)}>
         <Icon name="right" size={11} />
       </button>
     {/if}
     {#if !panels.rightOpen}
-      <button class="edge right" title="Afficher le panneau de droite" onclick={() => panels.set("right", true)}>
+      <button class="edge right" title={t("Afficher le panneau de droite")} onclick={() => panels.set("right", true)}>
         <Icon name="left" size={11} />
       </button>
     {/if}
@@ -112,7 +113,7 @@
       class="dual-toggle"
       class:wide={dualSize === "wide"}
       class:narrow={dualSize === "narrow"}
-      title={panels.anyOpen ? "Masquer les panneaux latéraux" : "Afficher les panneaux latéraux"}
+      title={panels.anyOpen ? t("Masquer les panneaux latéraux") : t("Afficher les panneaux latéraux")}
       onmouseenter={dualEnter}
       onmouseleave={dualLeave}
       onclick={toggleBothPanels}
@@ -124,7 +125,7 @@
 
     {#if panels.leftOpen}
       <aside class="side left" style="width:{panels.leftWidth}px">
-        <button class="panel-toggle left" title="Masquer le panneau de navigation" onclick={() => panels.set("left", false)}>
+        <button class="panel-toggle left" title={t("Masquer le panneau de navigation")} onclick={() => panels.set("left", false)}>
           <Icon name="left" size={11} />
         </button>
         <NavigationPanel />
@@ -132,7 +133,7 @@
       <div
         class="resizer"
         class:drag={dragSide === "left"}
-        title="Redimensionner (double-clic : taille par défaut)"
+        title={t("Redimensionner (double-clic : taille par défaut)")}
         onpointerdown={(e) => startResize("left", e)}
         ondblclick={() => panels.resetWidth("left")}
       ></div>
@@ -144,12 +145,12 @@
       <div
         class="resizer"
         class:drag={dragSide === "right"}
-        title="Redimensionner (double-clic : taille par défaut)"
+        title={t("Redimensionner (double-clic : taille par défaut)")}
         onpointerdown={(e) => startResize("right", e)}
         ondblclick={() => panels.resetWidth("right")}
       ></div>
       <aside class="side right" style="width:{panels.rightWidth}px">
-        <button class="panel-toggle right" title="Masquer le panneau de droite" onclick={() => panels.set("right", false)}>
+        <button class="panel-toggle right" title={t("Masquer le panneau de droite")} onclick={() => panels.set("right", false)}>
           <Icon name="right" size={11} />
         </button>
         <RightPanel />

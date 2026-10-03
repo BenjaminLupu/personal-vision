@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n";
   import Icon from "$lib/components/Icon.svelte";
   import EyeLogo from "$lib/components/EyeLogo.svelte";
   import { theme } from "$lib/stores/theme.svelte";
@@ -36,7 +37,7 @@
   // the demo data has nothing to save: it keeps the mockup's sample date
   const saveText = $derived(save.lastSaved ? stamp(save.lastSaved) : doc.project ? "" : "27/09/2026 14:32");
   const saveTitle = $derived(
-    save.state === "error" ? `Erreur d’enregistrement : ${save.error}` : save.state === "dirty" ? "Modifications non enregistrées" : "Enregistré"
+    save.state === "error" ? t("Erreur d’enregistrement : {error}", { error: save.error ?? "" }) : save.state === "dirty" ? t("Modifications non enregistrées") : t("Enregistré")
   );
 
   function openMenu(e: MouseEvent) {
@@ -66,7 +67,7 @@
   <button
     class="logo-btn"
     class:menu-open={mainMenu.open}
-    title="Menu"
+    title={t("Menu")}
     aria-haspopup="true"
     onclick={openMenu}
     onmouseenter={() => mainMenu.cancelClose()}
@@ -81,16 +82,16 @@
       <span class="save-info" data-tauri-drag-region>
         {#key save.pulse}
           <span class="dot" class:dirty={save.state === "dirty"} class:error={save.state === "error"} class:claude={exchange.locked} class:blink={save.pulse > 0} title={saveTitle} data-tauri-drag-region></span>
-        {/key}<span data-tauri-drag-region>{exchange.locked ? "Lecture seule" : saveText}</span>
+        {/key}<span data-tauri-drag-region>{exchange.locked ? t("Lecture seule") : saveText}</span>
       </span>
     {/if}
   </div>
   <div class="right">
-    <button class="icon-btn" title="Basculer le thème clair/sombre" onclick={() => theme.toggle()}>
+    <button class="icon-btn" title={t("Basculer le thème clair/sombre")} onclick={() => theme.toggle()}>
       <Icon name={theme.dark ? "sun" : "moon"} size={16} />
     </button>
-    <button class="win-btn" title="Réduire" aria-label="Réduire" onclick={() => windowAction("minimize")}><Icon name="min" size={16} /></button>
-    <button class="win-btn" title={maximized ? "Restaurer" : "Agrandir"} aria-label={maximized ? "Restaurer" : "Agrandir"} onclick={() => windowAction("toggleMaximize")}>
+    <button class="win-btn" title={t("Réduire")} aria-label={t("Réduire")} onclick={() => windowAction("minimize")}><Icon name="min" size={16} /></button>
+    <button class="win-btn" title={maximized ? t("Restaurer") : t("Agrandir")} aria-label={maximized ? t("Restaurer") : t("Agrandir")} onclick={() => windowAction("toggleMaximize")}>
       {#if maximized}
         <!-- restore: two squares, one behind the other -->
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="13" height="13" rx="1.5" /><path d="M8 8V5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H16" /></svg>
@@ -98,7 +99,7 @@
         <Icon name="max" size={16} />
       {/if}
     </button>
-    <button class="win-btn close" title="Fermer" aria-label="Fermer" onclick={() => windowAction("close")}><Icon name="x" size={16} /></button>
+    <button class="win-btn close" title={t("Fermer")} aria-label={t("Fermer")} onclick={() => windowAction("close")}><Icon name="x" size={16} /></button>
   </div>
 </header>
 

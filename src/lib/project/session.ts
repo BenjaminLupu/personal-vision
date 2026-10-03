@@ -3,6 +3,7 @@
 // store. Online-only chapters are listed but never read (reading one would
 // download it — GUIDE.md, D1). Changes made outside the app are folded in
 // chapter by chapter, without ever overwriting unsaved typing.
+import { t } from "$lib/i18n";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { doc, newId, type Chapter, type Scene } from "$lib/stores/document.svelte";
 import { save } from "$lib/stores/save.svelte";
@@ -54,10 +55,10 @@ async function load(info: api.ProjectInfo) {
 
 export async function openProject(path: string): Promise<boolean> {
   // another project (not a reload of this one) while Claude works: ask first
-  if (doc.project && doc.project.path !== path && !(await confirmLeaving("Changer de projet"))) return false;
+  if (doc.project && doc.project.path !== path && !(await confirmLeaving(t("Changer de projet")))) return false;
   // typing not yet written must reach the disk before the project is replaced
   if (doc.hasUnsaved && !(await save.saveAll())) {
-    toast.show("Ouverture annulée : des modifications n’ont pas pu être enregistrées.");
+    toast.show(t("Ouverture annulée : des modifications n’ont pas pu être enregistrées."));
     return false;
   }
   try {
@@ -71,7 +72,7 @@ export async function openProject(path: string): Promise<boolean> {
 
 export async function openProjectFromDialog() {
   if (!api.inTauri()) {
-    toast.show("L’ouverture d’un projet nécessite l’application (pas le navigateur).");
+    toast.show(t("L’ouverture d’un projet nécessite l’application (pas le navigateur)."));
     return;
   }
   const path = await api.pickProjectFolder();
@@ -87,14 +88,14 @@ async function confirmLeaving(okLabel: string): Promise<boolean> {
  * (which can create it). Replaces what is open, after saving it. */
 export async function newProject() {
   if (!api.inTauri()) {
-    toast.show("La création d’un projet nécessite l’application (pas le navigateur).");
+    toast.show(t("La création d’un projet nécessite l’application (pas le navigateur)."));
     return;
   }
-  if (!(await confirmLeaving("Changer de projet"))) return;
-  const path = await api.pickProjectFolder("Nouveau projet : choisissez un dossier vide");
+  if (!(await confirmLeaving(t("Changer de projet")))) return;
+  const path = await api.pickProjectFolder(t("Nouveau projet : choisissez un dossier vide"));
   if (!path) return;
   if (doc.hasUnsaved && !(await save.saveAll())) {
-    toast.show("Création annulée : des modifications n’ont pas pu être enregistrées.");
+    toast.show(t("Création annulée : des modifications n’ont pas pu être enregistrées."));
     return;
   }
   try {
@@ -111,9 +112,9 @@ export async function newProject() {
  * is saved first; if that fails the project stays open. */
 export async function closeProject() {
   if (!doc.project) return;
-  if (!(await confirmLeaving("Fermer le projet"))) return;
+  if (!(await confirmLeaving(t("Fermer le projet")))) return;
   if (!(await save.saveAll())) {
-    toast.show("Fermeture annulée : des modifications n’ont pas pu être enregistrées.");
+    toast.show(t("Fermeture annulée : des modifications n’ont pas pu être enregistrées."));
     return;
   }
   await api.closeProject(); // releases the lock on the folder and stops watching it
@@ -143,7 +144,7 @@ async function syncExternal(paths: string[]) {
       const text = (await api.openProjectAt(project.path)).meta;
       if (text !== doc.metaSavedText && !doc.metaDirty) {
         doc.applyMeta(parseProjectMeta(text), text);
-        toast.show("Réglages du projet rechargés : modification externe.");
+        toast.show(t("Réglages du projet rechargés : modification externe."));
       }
       continue;
     }
@@ -172,9 +173,9 @@ async function syncExternal(paths: string[]) {
 
   if (structural) {
     if (doc.hasUnsaved) {
-      toast.show("Des fichiers du projet ont changé ailleurs : enregistrez, puis rouvrez le projet (Ctrl+O).");
+      toast.show(t("Des fichiers du projet ont changé ailleurs : enregistrez, puis rouvrez le projet (Ctrl+O)."));
     } else if (await openProject(project.path)) {
-      toast.show("Projet rechargé : modification externe.");
+      toast.show(t("Projet rechargé : modification externe."));
     }
     return;
   }
@@ -191,7 +192,7 @@ async function syncExternal(paths: string[]) {
     const collapsed = chapter.scenes.map((s) => s.collapsed);
     const parsed = parseChapter(text, doc.numbering);
     doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed, collapsed), text);
-    toast.show(`« ${chapter.filename} » rechargé : modification externe.`);
+    toast.show(t("« {file} » rechargé : modification externe.", { file: chapter.filename ?? "" }));
   }
 }
 
@@ -218,7 +219,7 @@ export async function startProjectSession(): Promise<() => void> {
     activeEditor.flushAll(); // typing from the last moment is not in the document yet
     if (!doc.hasUnsaved && !exchange.locked) return;
     event.preventDefault();
-    if (!(await confirmLeaving("Fermer quand même"))) return;
+    if (!(await confirmLeaving(t("Fermer quand même")))) return;
     if (!doc.hasUnsaved || (await save.saveAll()) || (await api.askQuitAnyway())) await win.destroy();
   });
 

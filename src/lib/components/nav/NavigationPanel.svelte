@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n";
   import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { doc, type Chapter } from "$lib/stores/document.svelte";
@@ -6,7 +7,7 @@
   import { toast } from "$lib/stores/toast.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { search } from "$lib/stores/search.svelte";
-  import { exchange, LOCKED_MESSAGE } from "$lib/stores/exchange.svelte";
+  import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
   import { rightTabs } from "$lib/stores/rightTabs.svelte";
   import { revealChange } from "$lib/exchange/reveal";
   import { runStructure } from "$lib/project/structure";
@@ -73,11 +74,11 @@
 
   function rename(id: string) {
     if (exchange.locked) {
-      toast.show(LOCKED_MESSAGE);
+      toast.show(lockedMessage());
       return;
     }
     if (doc.chapters.find((c) => c.id === id)?.unloaded) {
-      toast.show("Chapitre non chargé : impossible de le renommer.");
+      toast.show(t("Chapitre non chargé : impossible de le renommer."));
       return;
     }
     renaming = id;
@@ -148,7 +149,7 @@
   // navigation the focus is in the text, where Ctrl+C / Ctrl+X / Ctrl+V are the
   // text's own. The paste goes after the row the menu was opened on.
   function onCopy(cut: boolean, kind: "chapter" | "scene", id: string) {
-    if (doc.setClipboard(cut, kind, id) === "unloaded") toast.show("Chapitre non chargé : impossible de le copier ou de le couper.");
+    if (doc.setClipboard(cut, kind, id) === "unloaded") toast.show(t("Chapitre non chargé : impossible de le copier ou de le couper."));
     // A successful copy/cut gets no toast — it's not a "final" action (GUIDE.md, popin de retour).
   }
   async function onPaste(targetId: string) {
@@ -172,24 +173,24 @@
     const id = res.createdId ?? clip.id;
     const chapter = doc.chapters.find((c) => c.id === id);
     const label = chapter ? doc.chapterTitle(chapter) : (doc.findScene(id)?.title ?? "");
-    toast.show((clip.cut ? "Déplacé : " : "Collé : ") + label + " — numérotation mise à jour.");
+    toast.show(clip.cut ? t("Déplacé : {label} — numérotation mise à jour.", { label }) : t("Collé : {label} — numérotation mise à jour.", { label }));
   }
 
   function chapterMenu(c: Chapter, e: MouseEvent) {
     e.preventDefault();
     doc.select(c.id);
     const items: MenuEntry[] = [
-      { label: "Insérer un chapitre avant", action: () => structure({ kind: "insert-chapter", target: c.id, where: "before" }) },
-      { label: "Insérer un chapitre après", action: () => structure({ kind: "insert-chapter", target: c.id, where: "after" }) },
-      { label: "Ajouter une scène", action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) },
+      { label: t("Insérer un chapitre avant"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "before" }) },
+      { label: t("Insérer un chapitre après"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "after" }) },
+      { label: t("Ajouter une scène"), action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) },
       { sep: true },
-      { label: "Couper", action: () => onCopy(true, "chapter", c.id) },
-      { label: "Copier", action: () => onCopy(false, "chapter", c.id) },
-      { label: "Coller", disabled: !doc.clipboard, action: () => onPaste(c.id) },
+      { label: t("Couper"), action: () => onCopy(true, "chapter", c.id) },
+      { label: t("Copier"), action: () => onCopy(false, "chapter", c.id) },
+      { label: t("Coller"), disabled: !doc.clipboard, action: () => onPaste(c.id) },
       { sep: true },
-      { label: "Renommer", disabled: !doc.chapterTitles, action: () => rename(c.id) },
+      { label: t("Renommer"), disabled: !doc.chapterTitles, action: () => rename(c.id) },
       { sep: true },
-      { label: "Supprimer", danger: true, action: () => structure({ kind: "delete", id: c.id }) }
+      { label: t("Supprimer"), danger: true, action: () => structure({ kind: "delete", id: c.id }) }
     ];
     contextMenu.showAt(e.clientX, e.clientY, frozen(items));
   }
@@ -198,23 +199,23 @@
     doc.select(sceneId);
     const onAsterism = isAsterism(doc.findScene(sceneId) ?? {});
     const items: MenuEntry[] = [
-      { label: "Insérer une scène avant", action: () => structure({ kind: "insert-scene", target: sceneId, where: "before" }) },
-      { label: "Insérer une scène après", action: () => structure({ kind: "insert-scene", target: sceneId, where: "after" }) },
+      { label: t("Insérer une scène avant"), action: () => structure({ kind: "insert-scene", target: sceneId, where: "before" }) },
+      { label: t("Insérer une scène après"), action: () => structure({ kind: "insert-scene", target: sceneId, where: "after" }) },
       // an asterism next to an asterism would mean nothing
       ...(onAsterism
         ? []
         : [
-            { label: "Insérer un astérisme avant", action: () => structure({ kind: "add-asterism", target: sceneId, where: "before" }) },
-            { label: "Insérer un astérisme après", action: () => structure({ kind: "add-asterism", target: sceneId, where: "after" }) }
+            { label: t("Insérer un astérisme avant"), action: () => structure({ kind: "add-asterism", target: sceneId, where: "before" }) },
+            { label: t("Insérer un astérisme après"), action: () => structure({ kind: "add-asterism", target: sceneId, where: "after" }) }
           ]),
       { sep: true },
-      { label: "Couper", action: () => onCopy(true, "scene", sceneId) },
-      { label: "Copier", action: () => onCopy(false, "scene", sceneId) },
-      { label: "Coller", disabled: !doc.clipboard, action: () => onPaste(sceneId) },
+      { label: t("Couper"), action: () => onCopy(true, "scene", sceneId) },
+      { label: t("Copier"), action: () => onCopy(false, "scene", sceneId) },
+      { label: t("Coller"), disabled: !doc.clipboard, action: () => onPaste(sceneId) },
       { sep: true },
-      { label: "Renommer", disabled: isAsterism(doc.findScene(sceneId) ?? {}), action: () => rename(sceneId) },
+      { label: t("Renommer"), disabled: isAsterism(doc.findScene(sceneId) ?? {}), action: () => rename(sceneId) },
       { sep: true },
-      { label: "Supprimer", danger: true, action: () => structure({ kind: "delete", id: sceneId }) }
+      { label: t("Supprimer"), danger: true, action: () => structure({ kind: "delete", id: sceneId }) }
     ];
     contextMenu.showAt(e.clientX, e.clientY, frozen(items));
   }
@@ -222,7 +223,7 @@
   function onDragStart(kind: "chapter" | "scene", id: string, unloaded: boolean, e: DragEvent) {
     if (unloaded) {
       e.preventDefault();
-      toast.show("Chapitre non chargé : impossible de le déplacer.");
+      toast.show(t("Chapitre non chargé : impossible de le déplacer."));
       return;
     }
     doc.startDrag(kind, id);
@@ -262,19 +263,19 @@
     if (!(e.currentTarget as HTMLElement).contains(related)) dropTarget = null;
   }
   async function onDrop(e: DragEvent) {
-    const t = dropTarget;
+    const over = dropTarget;
     dropTarget = null;
     const { dragKind, dragId } = doc;
     doc.endDrag();
-    if (!t || !dragKind || !dragId) return;
+    if (!over || !dragKind || !dragId) return;
     e.preventDefault();
     const op: Op =
       dragKind === "chapter"
-        ? { kind: "move-chapter", id: dragId, target: t.id, where: t.pos === "before" ? "before" : "after" }
-        : { kind: "move-scene", id: dragId, target: t.id, where: t.pos };
+        ? { kind: "move-chapter", id: dragId, target: over.id, where: over.pos === "before" ? "before" : "after" }
+        : { kind: "move-scene", id: dragId, target: over.id, where: over.pos };
     if (!(await runStructure(op))) return;
     const label = dragKind === "chapter" ? doc.chapterTitle(doc.chapters.find((c) => c.id === dragId)!) : (doc.findScene(dragId)?.title ?? "");
-    toast.show(`Déplacé : ${label} — numérotation mise à jour.`);
+    toast.show(t("Déplacé : {label} — numérotation mise à jour.", { label }));
   }
   function onDragEnd() {
     dropTarget = null;
@@ -291,7 +292,7 @@
     e.stopPropagation();
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const scene: MenuEntry = {
-      label: "Scène",
+      label: t("Scène"),
       shortcut: "+",
       action: () => structure({ kind: "insert-scene", target: resolveTargetChapterId() ?? doc.currentChapterId, where: "end" })
     };
@@ -300,7 +301,7 @@
       ? [scene]
       : [
           {
-            label: "Chapitre",
+            label: t("Chapitre"),
             shortcut: "+",
             action: () => structure({ kind: "insert-chapter", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
           },
@@ -311,13 +312,13 @@
 </script>
 
 <div class="side-head">
-  <span class="label">Navigation</span>
+  <span class="label">{t("Navigation")}</span>
 </div>
 <div class="tree" ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop}>
   {#if doc.project}
     <!-- the title of the project (optional): not a chapter, so not a target of drag and drop -->
-    <div class="row project-title" class:muted={!doc.projectTitle} title="Titre du projet" role="button" tabindex="-1" onclick={() => void goToTitle()} onkeydown={() => {}}>
-      <span class="name">{doc.projectTitle || "Titre du projet"}</span>
+    <div class="row project-title" class:muted={!doc.projectTitle} title={t("Titre du projet")} role="button" tabindex="-1" onclick={() => void goToTitle()} onkeydown={() => {}}>
+      <span class="name">{doc.projectTitle || t("Titre du projet")}</span>
     </div>
   {/if}
   {#each doc.chapters as c (c.id)}
@@ -335,7 +336,7 @@
         data-row-id={c.id}
         data-row-kind="chapter"
         draggable={renaming !== c.id && !exchange.locked}
-        title={c.unloaded ? "Fichier en ligne uniquement : non chargé" : undefined}
+        title={c.unloaded ? t("Fichier en ligne uniquement : non chargé") : undefined}
         onclick={() => navigate(c.id)}
         oncontextmenu={(e) => chapterMenu(c, e)}
         ondragstart={(e) => onDragStart("chapter", c.id, c.unloaded, e)}
@@ -347,7 +348,7 @@
             class="rename"
             spellcheck="false"
             autocomplete="off"
-            aria-label="Titre du chapitre"
+            aria-label={t("Titre du chapitre")}
             value={c.name}
             use:startEdit
             onclick={(e) => e.stopPropagation()}
@@ -366,7 +367,7 @@
       {/if}
       {#if c.unloaded}
         <div class="children">
-          <div class="row scene"><span class="name note">non chargé — charger au retour du réseau</span></div>
+          <div class="row scene"><span class="name note">{t("non chargé — charger au retour du réseau")}</span></div>
         </div>
       {:else if c.scenes.length}
         <div class="children">
@@ -398,7 +399,7 @@
                   class="rename"
             spellcheck="false"
             autocomplete="off"
-                  aria-label="Titre de la scène"
+                  aria-label={t("Titre de la scène")}
                   value={s.title}
                   use:startEdit
                   onclick={(e) => e.stopPropagation()}
@@ -409,7 +410,7 @@
                 <span class="name">{s.title}</span>
               {/if}
               {#if search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
-              {#if exchange.perScene.get(s.id)}<button class="badge chg" title="Modifications proposées par Claude" onclick={(e) => openChanges(s.id, e)}>{exchange.perScene.get(s.id)}</button>{/if}
+              {#if exchange.perScene.get(s.id)}<button class="badge chg" title={t("Modifications proposées par Claude")} onclick={(e) => openChanges(s.id, e)}>{exchange.perScene.get(s.id)}</button>{/if}
               {/if}
             </div>
           {/each}
@@ -419,7 +420,7 @@
   {/each}
 </div>
 <div class="tree-foot">
-  <button class="icon-btn" title="Ajouter un chapitre ou une scène" aria-haspopup="true" disabled={(!doc.project && !doc.demo) || exchange.locked} onclick={addMenu}>
+  <button class="icon-btn" title={t("Ajouter un chapitre ou une scène")} aria-haspopup="true" disabled={(!doc.project && !doc.demo) || exchange.locked} onclick={addMenu}>
     <Icon name="plus" size={16} />
   </button>
 </div>

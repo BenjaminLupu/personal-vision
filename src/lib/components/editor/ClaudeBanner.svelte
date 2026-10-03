@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n";
   // The banner above the page while Claude works on the text (GUIDE.md, Claude): the text is read-only,
   // and the author can take it back at any time ("Reprendre la main"), after a question.
   import Icon from "$lib/components/Icon.svelte";
@@ -17,17 +18,17 @@
     <Icon name="lock" size={15} class="lock" />
     {#if confirming}
       <div class="msg">
-        <b>Reprendre la main ?</b>
-        <div class="sub">Claude sera prévenu et s’arrêtera. Ce qu’il a déjà proposé est conservé.</div>
+        <b>{t("Reprendre la main ?")}</b>
+        <div class="sub">{t("Claude sera prévenu et s’arrêtera. Ce qu’il a déjà proposé est conservé.")}</div>
       </div>
-      <button class="btn primary" onclick={() => void exchange.takeBack()}>Reprendre</button>
-      <button class="btn" onclick={() => (confirming = false)}>Continuer à attendre</button>
+      <button class="btn primary" onclick={() => void exchange.takeBack()}>{t("Reprendre")}</button>
+      <button class="btn" onclick={() => (confirming = false)}>{t("Continuer à attendre")}</button>
     {:else}
       <div class="msg">
-        <b>Claude travaille sur votre texte</b>{#if exchange.lock?.task}&nbsp;— {exchange.lock.task}{/if}
-        <div class="sub">Le texte est en lecture seule. Vous pouvez le lire, mais pas le modifier.</div>
+        <b>{t("Claude travaille sur votre texte")}</b>{#if exchange.lock?.task}&nbsp;— {exchange.lock.task}{/if}
+        <div class="sub">{t("Le texte est en lecture seule. Vous pouvez le lire, mais pas le modifier.")}</div>
       </div>
-      <button class="btn" onclick={() => (confirming = true)}>Reprendre la main</button>
+      <button class="btn" onclick={() => (confirming = true)}>{t("Reprendre la main")}</button>
     {/if}
   </div>
 {/if}
