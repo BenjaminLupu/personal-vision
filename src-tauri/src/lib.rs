@@ -1,3 +1,4 @@
+mod cli;
 mod error;
 mod exchange;
 mod instance_lock;
@@ -167,7 +168,19 @@ fn close_project(state: State<AppState>) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // started as `personal-vision --cli …` (by Claude, through the skill): no window, just the command
+    if let Some(code) = cli::try_run() {
+        std::process::exit(code);
+    }
     tauri::Builder::default()
+        .setup(|app| {
+            // where the program is, for the skill to find it (it runs the commands of `cli.rs`)
+            if let (Ok(dir), Ok(exe)) = (app.path().app_local_data_dir(), std::env::current_exe()) {
+                let _ = std::fs::create_dir_all(&dir);
+                let _ = std::fs::write(dir.join("cli.txt"), exe.to_string_lossy().as_bytes());
+            }
+            Ok(())
+        })
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())

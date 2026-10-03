@@ -82,6 +82,23 @@ Règles de validation (un lot qui en viole une est refusé en entier par Persona
 - `around_before`, `before` et `around_after` sont le texte tel qu'on le lit (les `*` éventuels sont ignorés pour retrouver l'endroit) ; pour que la proposition soit prise en compte, leur enchaînement doit se trouver **exactement une fois** dans la scène, sinon elle est marquée obsolète.
 - Au plus 500 modifications par lot.
 
+## Le brouillon (pour la commande `propose`)
+
+Le même format que le lot, mais seulement `request` et `changes` ; la commande ajoute la version, la session, la date et le nom du fichier.
+
+```yaml
+request: "Relis le chapitre 2 et allège le style"
+changes:
+  - id: c1
+    file: 02-la-traversee.md
+    scene: "-4- La tempête"
+    around_before: "sous la coque, comme "
+    before: "une bête qui se réveille"
+    after: "une bête qu’on tire du sommeil"
+    around_after: ", et il serra"
+    why: "Évite « se réveille », déjà utilisé plus haut."
+```
+
 ## Le texte du projet
 
 ```markdown
