@@ -43,6 +43,12 @@ export async function confirmDelete(message: string, okLabel = "Supprimer"): Pro
   return ask(message, { title: "Supprimer", kind: "warning", okLabel, cancelLabel: "Annuler" });
 }
 
+/** A confirmation with its own title and button; a plain browser confirm outside the app. */
+export async function confirmAction(message: string, title: string, okLabel: string): Promise<boolean> {
+  if (!inTauri()) return window.confirm(message);
+  return ask(message, { title, kind: "warning", okLabel, cancelLabel: "Annuler" });
+}
+
 /** Asks before a global replacement; a plain browser confirm outside the app. */
 export async function confirmReplaceAll(message: string): Promise<boolean> {
   if (!inTauri()) return window.confirm(message);

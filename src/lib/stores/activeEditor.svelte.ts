@@ -19,6 +19,8 @@ class ActiveEditor {
   view = $state.raw<EditorView | null>(null);
   strong = $state(false);
   em = $state(false);
+  /** The text selected in the last editor used (kept when the focus goes to a panel): the assistant's "Sélection". */
+  selectedText = $state("");
 
   /** Every mounted scene editor, so a click in the navigation can put the cursor in one. */
   private views = new Map<string, EditorView>();
@@ -71,9 +73,12 @@ class ActiveEditor {
     if (this.view === view) {
       this.view = null;
       this.strong = this.em = false;
+      this.selectedText = "";
     }
   }
   refresh(state: EditorState) {
+    const sel = state.selection;
+    this.selectedText = sel.empty ? "" : state.doc.textBetween(sel.from, sel.to, "\n", "\n");
     this.strong = markActive(state, schema.marks.strong);
     this.em = markActive(state, schema.marks.em);
   }

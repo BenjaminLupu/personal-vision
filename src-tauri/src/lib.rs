@@ -1,3 +1,4 @@
+mod ai;
 mod error;
 mod instance_lock;
 mod project;
@@ -12,6 +13,7 @@ use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use sync_provider::SyncProvider;
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 /// The project currently open in this window. Dropping it releases the
@@ -26,6 +28,8 @@ struct OpenProject {
 #[derive(Default)]
 struct AppState {
     project: Mutex<Option<OpenProject>>,
+    /// Stops the answer being received from the AI, if there is one.
+    ai_abort: Mutex<Option<futures_util::future::AbortHandle>>,
 }
 
 #[derive(Serialize)]
@@ -124,6 +128,54 @@ fn apply_changes(changes: project::Changes, state: State<AppState>) -> Result<()
 }
 
 #[tauri::command]
+fn ai_has_key() -> bool {
+    ai::has_key()
+}
+
+#[tauri::command]
+fn ai_set_key(key: String) -> Result<(), AppError> {
+    ai::set_key(&key)
+}
+
+#[tauri::command]
+fn ai_delete_key() -> Result<(), AppError> {
+    ai::delete_key()
+}
+
+#[tauri::command]
+async fn ai_list_models() -> Result<Vec<ai::ModelInfo>, AppError> {
+    ai::list_models().await
+}
+
+#[tauri::command]
+async fn ai_count_tokens(model: String, system: String, messages: Vec<ai::Message>) -> Result<u64, AppError> {
+    ai::count_tokens(model, system, messages).await
+}
+
+/// Sends a conversation to the AI; the answer comes back piece by piece through `on_event`.
+#[tauri::command]
+async fn ai_chat(req: ai::ChatRequest, on_event: Channel<ai::ChatEvent>, state: State<'_, AppState>) -> Result<(), AppError> {
+    let (handle, registration) = futures_util::future::AbortHandle::new_pair();
+    *state.ai_abort.lock().unwrap() = Some(handle);
+    let outcome = futures_util::future::Abortable::new(ai::chat(req, on_event.clone()), registration).await;
+    *state.ai_abort.lock().unwrap() = None;
+    match outcome {
+        Ok(result) => result,
+        Err(_) => {
+            let _ = on_event.send(ai::ChatEvent::Done { stop: "cancelled".into() });
+            Ok(())
+        }
+    }
+}
+
+#[tauri::command]
+fn ai_cancel(state: State<AppState>) {
+    if let Some(handle) = state.ai_abort.lock().unwrap().take() {
+        handle.abort();
+    }
+}
+
+#[tauri::command]
 fn close_project(state: State<AppState>) {
     *state.project.lock().unwrap() = None;
 }
@@ -134,7 +186,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, close_project, ai_has_key, ai_set_key, ai_delete_key, ai_list_models, ai_count_tokens, ai_chat, ai_cancel])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
