@@ -2,6 +2,9 @@
   import Icon from "$lib/components/Icon.svelte";
   import { panels } from "$lib/stores/panels.svelte";
   import { search } from "$lib/stores/search.svelte";
+  import { exchange } from "$lib/stores/exchange.svelte";
+  import { rightTabs } from "$lib/stores/rightTabs.svelte";
+  import { toast } from "$lib/stores/toast.svelte";
   import TitleBar from "./TitleBar.svelte";
   import StatusBar from "./StatusBar.svelte";
   import NavigationPanel from "$lib/components/nav/NavigationPanel.svelte";
@@ -9,6 +12,19 @@
   import RightPanel from "$lib/components/right-panel/RightPanel.svelte";
 
   let mainEl: HTMLDivElement | undefined = $state();
+
+  // Claude has finished: the modifications panel opens by itself, and a notice says how many there are.
+  // (The author taking the text back, or a lock that ran out, is not a finish: nothing opens by itself.)
+  let seenEnding: unknown = null;
+  $effect(() => {
+    const ending = exchange.ending;
+    if (!ending || ending === seenEnding) return;
+    seenEnding = ending;
+    if (ending.how !== "done") return;
+    const n = exchange.placed.length;
+    if (n) rightTabs.openTab("changes");
+    toast.show(n ? `Claude a terminé : ${n} modification${n > 1 ? "s" : ""} à examiner.` : "Claude a terminé : aucune modification proposée.");
+  });
 
   let dualSize: "" | "wide" | "narrow" = $state("");
   let dualRest: "" | "wide" | "narrow" = "";

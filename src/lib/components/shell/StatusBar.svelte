@@ -2,12 +2,13 @@
   import Icon from "$lib/components/Icon.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
   import { doc } from "$lib/stores/document.svelte";
+  import { exchange } from "$lib/stores/exchange.svelte";
 
   const charCount = $derived(doc.signCount.toLocaleString("fr-FR"));
 </script>
 
 <footer class="statusbar">
-  <span class="status-item"><b>{charCount}</b>&nbsp;signes (espaces comprises)</span>
+  <span class="status-item"><b>{charCount}</b>&nbsp;signes (espaces comprises){#if exchange.locked}<span class="working"><span class="pulse"></span>Claude travaille sur le texte</span>{/if}</span>
   <div class="group">
     <span class="status-item zoom" title="Zoom de lecture">
       <button class="zoom-btn" title="Réduire le zoom" aria-label="Réduire le zoom" disabled={formatState.screenZoom <= 80} onclick={() => formatState.zoomDown()}>–</button>
@@ -19,6 +20,30 @@
 </footer>
 
 <style>
+  .working {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 16px;
+    color: var(--chg);
+    font-weight: 600;
+  }
+  .pulse {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--chg);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--chg) 55%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 0 6px color-mix(in srgb, var(--chg) 0%, transparent);
+    }
+  }
   .statusbar {
     display: flex;
     align-items: center;

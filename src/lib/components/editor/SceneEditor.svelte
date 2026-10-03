@@ -15,7 +15,9 @@
   import { doc } from "$lib/stores/document.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { search } from "$lib/stores/search.svelte";
+  import { exchange } from "$lib/stores/exchange.svelte";
   import { searchPlugin } from "$lib/editor/searchPlugin";
+  import { changesPlugin } from "$lib/editor/changesPlugin";
 
   let { sceneId, blocks }: { sceneId: string; blocks: string[] } = $props();
 
@@ -31,6 +33,20 @@
     editor?.dispatch(editor.state.tr.setMeta("search", true));
   });
 
+  // The modifications Claude proposed are shown in the text: told again when they change.
+  $effect(() => {
+    void exchange.placed;
+    void exchange.current;
+    void exchange.hotKey;
+    editor?.dispatch(editor.state.tr.setMeta("changes", true));
+  });
+
+  // Claude is working on the text: it can be read, not typed in.
+  $effect(() => {
+    void exchange.locked;
+    editor?.setProps({ editable: () => !exchange.locked });
+  });
+
   onMount(() => {
     let pending: ReturnType<typeof setTimeout> | undefined;
     const view: EditorView = new EditorView(host!, {
@@ -39,6 +55,7 @@
         plugins: [
           history(),
           searchPlugin(sceneId),
+          changesPlugin(sceneId),
           keymap({
             "Mod-z": undo,
             "Mod-y": redo,
@@ -54,6 +71,7 @@
         ]
       }),
       attributes: { spellcheck: "false", lang: "fr" },
+      editable: () => !exchange.locked,
       dispatchTransaction(tr) {
         const next = view.state.apply(tr);
         view.updateState(next);
@@ -118,6 +136,24 @@
   }
   .scene-editor :global(.search-hit.current) {
     background: var(--hit-current);
+  }
+  /* proposed modifications: red struck-through text, then the new text in green; a faint frame under the pointer */
+  .scene-editor :global(.chg-del) {
+    color: var(--del-text);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+  .scene-editor :global(.chg-ins) {
+    color: var(--ins-text);
+  }
+  .scene-editor :global(.chg-del + .chg-ins) {
+    margin-left: 3px;
+  }
+  .scene-editor :global(.chg-del.hot),
+  .scene-editor :global(.chg-ins.hot) {
+    outline: 1px solid color-mix(in srgb, var(--chg) 45%, transparent);
+    outline-offset: 2px;
+    border-radius: 2px;
   }
   .scene-editor :global(.ProseMirror p) {
     margin: 0 0 12px;

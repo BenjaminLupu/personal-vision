@@ -1,0 +1,104 @@
+// Finding where a proposal belongs, and making the change. A proposal names a file, a scene, and the
+// words around the passage; it is placed only when those words are found exactly once in that scene.
+// Anything else (the passage was edited since, the scene is gone, the words appear twice) makes it
+// obsolete: it is shown as such and never applied.
+import { Fragment, type Mark } from "prosemirror-model";
+import { EditorState } from "prosemirror-state";
+import { blocksToDoc, docToBlocks } from "$lib/editor/convert";
+import { positionIn } from "$lib/editor/positions";
+import { schema } from "$lib/editor/schema";
+import { parseInline, plainText } from "$lib/project/inline";
+import { blockText } from "$lib/search/engine";
+import { isAsterism } from "$lib/project/scenes";
+import type { Change } from "./format";
+
+type SceneLike = { id: string; title: string; kind?: string; paragraphs: string[] };
+type ChapterLike = { id: string; filename?: string; unloaded: boolean; scenes: SceneLike[] };
+
+export type Place = { sceneId: string; block: number; start: number; end: number };
+export type Located = { ok: true; place: Place } | { ok: false; reason: string };
+
+/** A chapter file without its rank: `02-la-traversee.md` and `03-la-traversee.md` are the same chapter. */
+export const slugOf = (filename: string) => filename.toLowerCase().replace(/^\d+-/, "");
+
+/** `## -4- La tempête`, `-4- La tempête` or `La tempête` → the number (if any) and the title. */
+export function parseSceneLabel(label: string): { number: number | null; title: string } {
+  const m = /^\s*(?:#{1,6}\s+)?(?:-(\d+)-\s+)?(.*?)\s*$/.exec(label)!;
+  return { number: m[1] ? Number(m[1]) : null, title: m[2] };
+}
+
+/** The scene a proposal talks about: in the chapter of that file, with that title (the number tells apart scenes of the same title). */
+export function findScene(chapters: ChapterLike[], change: Pick<Change, "file" | "scene">): { scene: SceneLike } | { reason: string } {
+  const slug = slugOf(change.file);
+  const chapter = chapters.find((c) => c.filename === change.file) ?? chapters.find((c) => c.filename && slugOf(c.filename) === slug);
+  if (!chapter) return { reason: `le chapitre « ${change.file} » n'existe plus` };
+  if (chapter.unloaded) return { reason: `le chapitre « ${change.file} » n'est pas chargé (fichier en ligne uniquement)` };
+  const { number, title } = parseSceneLabel(change.scene);
+  const same = chapter.scenes.filter((s) => !isAsterism(s) && s.title === title);
+  if (same.length === 1) return { scene: same[0] };
+  if (!same.length) return { reason: `la scène « ${title} » n'existe plus` };
+  // several scenes of that title: the running number of scenes in the novel tells them apart
+  if (number !== null) {
+    let count = 0;
+    for (const c of chapters)
+      for (const s of c.scenes) {
+        if (isAsterism(s)) continue;
+        count++;
+        if (c === chapter && count === number && s.title === title) return { scene: s };
+      }
+  }
+  return { reason: `plusieurs scènes s'appellent « ${title} »` };
+}
+
+/** The place of the passage in its scene: the words around it, with it, found exactly once. */
+export function locate(chapters: ChapterLike[], change: Change): Located {
+  const found = findScene(chapters, change);
+  if (!("scene" in found)) return { ok: false, reason: found.reason };
+  const { scene } = found;
+  const needle = plainText(change.aroundBefore) + plainText(change.before) + plainText(change.aroundAfter);
+  if (!needle) return { ok: false, reason: "il n'y a pas de texte pour retrouver l'endroit" };
+  const lead = plainText(change.aroundBefore).length;
+  const length = plainText(change.before).length;
+  const hits: Place[] = [];
+  scene.paragraphs.forEach((paragraph, block) => {
+    const text = blockText(paragraph);
+    for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + 1)) {
+      hits.push({ sceneId: scene.id, block, start: at + lead, end: at + lead + length });
+    }
+  });
+  if (hits.length === 1) return { ok: true, place: hits[0] };
+  return { ok: false, reason: hits.length ? "ce passage apparaît plusieurs fois dans la scène" : "le passage a changé depuis la proposition" };
+}
+
+/** The nodes for the new text: the emphasis it is written with, or, when it has none, the emphasis around it. */
+function nodesFor(afterMarkdown: string, inherited: readonly Mark[]) {
+  const spans = parseInline(afterMarkdown);
+  const marked = spans.some((s) => s.em || s.strong);
+  return spans.flatMap((s) => {
+    if (s.br) return [schema.nodes.hard_break.create()];
+    if (!s.text) return [];
+    const marks = marked ? [...(s.em ? [schema.marks.em.create()] : []), ...(s.strong ? [schema.marks.strong.create()] : [])] : [...inherited];
+    return [schema.text(s.text, marks)];
+  });
+}
+
+/** One block with a range of its text replaced (`after` is Markdown: *italique*, **gras**). An empty
+ * result — the whole block was the deleted passage — is no block at all. */
+export function replaceRange(markdown: string, start: number, end: number, afterMarkdown: string): string[] {
+  const doc = blocksToDoc([markdown]);
+  const block = doc.child(0);
+  const from = 1 + positionIn(block, start, false);
+  const to = 1 + positionIn(block, end, true);
+  const inherited = from === to ? doc.resolve(from).marks() : (doc.resolve(from).nodeAfter?.marks ?? []);
+  const nodes = nodesFor(afterMarkdown, inherited);
+  let tr = EditorState.create({ doc }).tr;
+  tr = nodes.length ? tr.replaceWith(from, to, Fragment.from(nodes)) : tr.delete(from, to);
+  return docToBlocks(tr.doc);
+}
+
+/** The blocks of a scene once a proposal is accepted. */
+export function applyChange(paragraphs: string[], place: Place, change: Pick<Change, "after">): string[] {
+  const out = [...paragraphs];
+  out.splice(place.block, 1, ...replaceRange(paragraphs[place.block], place.start, place.end, change.after));
+  return out;
+}

@@ -17,10 +17,10 @@
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import Wifi from "@lucide/svelte/icons/wifi";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
-  import Target from "@lucide/svelte/icons/target";
+  import Lock from "@lucide/svelte/icons/lock";
+  import FilePenLine from "@lucide/svelte/icons/file-pen-line";
   import BookOpen from "@lucide/svelte/icons/book-open";
   import Dot from "@lucide/svelte/icons/dot";
-  import ArrowUp from "@lucide/svelte/icons/arrow-up";
 
   // Single entry point for icons (see GUIDE.md, Stack technique): every other
   // component asks <Icon name="..."/> for a picto, never a library import
@@ -42,10 +42,10 @@
     spark: Sparkles,
     wifi: Wifi,
     warn: TriangleAlert,
-    target: Target,
+    lock: Lock,
+    diff: FilePenLine,
     book: BookOpen,
-    dot: Dot,
-    "arrow-up": ArrowUp
+    dot: Dot
   } satisfies Record<string, Component<LucideProps>>;
 
   export type IconName = keyof typeof icons;

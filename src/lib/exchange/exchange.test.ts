@@ -1,0 +1,231 @@
+import { describe, expect, it } from "vitest";
+import { decisionKey, lockHeld, parseAck, parseBatch, parseDecisions, parseLock, serializeAck, serializeDecisions } from "./format";
+import { applyChange, findScene, locate, parseSceneLabel, replaceRange } from "./locate";
+
+const NOW = Date.parse("2026-10-03T14:05:00+02:00");
+
+const LOCK = `version: 1
+session: a1f3
+by: Claude (skill PersonalVision)
+task: Relecture du chapitre 2
+started: 2026-10-03T14:02:11+02:00
+expires: 2026-10-03T14:12:11+02:00
+`;
+
+const BATCH = `version: 1
+session: a1f3
+by: Claude (skill PersonalVision)
+created: 2026-10-03T14:05:40+02:00
+request: Relis le chapitre 2 et allège le style
+changes:
+  - id: c1
+    file: 02-la-traversee.md
+    scene: "-4- La tempête"
+    around_before: "sous la coque, comme "
+    before: "une bête qui se réveille"
+    after: "une bête qu’on tire du sommeil"
+    around_after: ", et il serra"
+    why: Évite « se réveille ».
+  - id: c2
+    file: 02-la-traversee.md
+    scene: "-4- La tempête"
+    around_before: "Les vagues montaient "
+    before: "déjà "
+    after: ""
+    around_after: "plus haut"
+  - id: c3
+    file: 02-la-traversee.md
+    scene: "-4- La tempête"
+    around_before: "dans la pénombre"
+    before: ""
+    after: ", le souffle court"
+    around_after: ", puis il regarda"
+`;
+
+describe("the lock", () => {
+  it("is read, and held until it expires", () => {
+    const lock = parseLock(LOCK)!;
+    expect(lock).toMatchObject({ session: "a1f3", task: "Relecture du chapitre 2", by: "Claude (skill PersonalVision)" });
+    expect(lockHeld(lock, NOW)).toBe(true);
+    expect(lockHeld(lock, Date.parse("2026-10-03T14:12:12+02:00"))).toBe(false);
+    expect(lockHeld(null, NOW)).toBe(false);
+  });
+
+  it("is no lock when it cannot be understood, so a damaged file blocks nobody", () => {
+    expect(parseLock(null)).toBeNull();
+    expect(parseLock("")).toBeNull();
+    expect(parseLock("session: [oups\n")).toBeNull();
+    expect(parseLock("- une\n- liste\n")).toBeNull();
+    expect(parseLock("session: a1\nexpires: demain\n")).toBeNull();
+    expect(parseLock("expires: 2026-10-03T14:12:11+02:00\n")).toBeNull(); // no session
+  });
+
+  it("the acknowledgement round-trips and refuses an unknown state", () => {
+    const ack = { session: "a1f3", state: "revoked" as const, at: "2026-10-03T14:03:00+02:00" };
+    expect(parseAck(serializeAck(ack))).toEqual(ack);
+    expect(parseAck("session: a1\nstate: maybe\n")).toBeNull();
+    expect(parseAck(null)).toBeNull();
+  });
+});
+
+describe("a batch of proposals", () => {
+  it("is read with its changes", () => {
+    const result = parseBatch("2026-10-03-1402-a1f3.yaml", BATCH);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.batch.request).toBe("Relis le chapitre 2 et allège le style");
+    expect(result.batch.changes.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
+    expect(result.batch.changes[1]).toMatchObject({ before: "déjà ", after: "" });
+    expect(result.batch.changes[2]).toMatchObject({ before: "", after: ", le souffle court" });
+  });
+
+  const refused = (text: string) => {
+    const r = parseBatch("x.yaml", text);
+    return r.ok ? null : r.error;
+  };
+  const change = (extra = "") => `changes:\n  - id: c1\n    file: 01-a.md\n    scene: Une\n    around_before: avant\n    before: x\n    after: y\n${extra}`;
+
+  it("is refused whole, with the reason, when anything is wrong", () => {
+    expect(refused("changes: [oups")).toMatch(/pas du YAML/);
+    expect(refused("- une liste\n")).toMatch(/pas de lot/);
+    expect(refused("version: 2\nchanges: []\n")).toMatch(/version 2/);
+    expect(refused("session: a\n")).toMatch(/« changes »/);
+    expect(refused(change().replace("id: c1", "id: 'c 1'"))).toMatch(/« id »/);
+    expect(refused(change().replace("01-a.md", "../a.md"))).toMatch(/« file »/);
+    expect(refused(change().replace("scene: Une", "scene: ''"))).toMatch(/« scene »/);
+    expect(refused(change().replace("after: y", "after: x"))).toMatch(/identiques/);
+    expect(refused(change().replace("before: x", "before: ''").replace("    around_before: avant\n", ""))).toMatch(/besoin de texte autour/);
+    expect(refused(change().replace("after: y", 'after: "a\\n\\nb"'))).toMatch(/plusieurs paragraphes/);
+    expect(refused(change().replace("before: x", "before: 12"))).toMatch(/doit être un texte/);
+    expect(refused(change() + change().replace("changes:\n", ""))).toMatch(/utilisé deux fois/);
+  });
+
+  it("names the modification that is wrong", () => {
+    expect(refused(change() + "  - id: c2\n    file: 01-a.md\n")).toMatch(/n° 2/);
+  });
+
+  it("an empty batch is fine, and a missing 'why' is too", () => {
+    expect(parseBatch("x.yaml", "changes: []\n").ok).toBe(true);
+    const r = parseBatch("x.yaml", change());
+    expect(r.ok && r.batch.changes[0].why).toBe("");
+  });
+});
+
+describe("the decisions", () => {
+  it("round-trip, key by batch and id, and ignore what they do not know", () => {
+    const decisions = { [decisionKey("2026-10-03-1402-a1f3.yaml", "c1")]: "accepted" as const, "autre/c2": "rejected" as const };
+    expect(decisionKey("lot.yaml", "c1")).toBe("lot/c1");
+    expect(parseDecisions(serializeDecisions(decisions))).toEqual(decisions);
+    expect(parseDecisions("decided:\n  a/c1: peut-être\n  a/c2: accepted\n")).toEqual({ "a/c2": "accepted" });
+    expect(parseDecisions(null)).toEqual({});
+    expect(parseDecisions("décidé: oui\n")).toEqual({});
+  });
+});
+
+const chapters = [
+  { id: "c1", filename: "01-arrivee.md", unloaded: false, scenes: [{ id: "s1", title: "Le port", paragraphs: ["Un."] }] },
+  {
+    id: "c2",
+    filename: "03-la-traversee.md", // was 02-: a chapter inserted before it since the proposal was made
+    unloaded: false,
+    scenes: [
+      { id: "s2", title: "Départ", paragraphs: ["Le jour se leva."] },
+      { id: "star", title: "*", kind: "asterism", paragraphs: [] },
+      {
+        id: "s3",
+        title: "La tempête",
+        paragraphs: [
+          "Le vent tourna. Aldric sentit la mer changer sous la coque, comme une bête qui se réveille, et il serra la barre.",
+          "Les vagues montaient déjà plus haut que le pont. Aldric compta les survivants dans la pénombre, puis il regarda la mer."
+        ]
+      },
+      { id: "s4", title: "La tempête", paragraphs: ["Autre scène du même nom."] }
+    ]
+  },
+  { id: "c3", filename: "04-en-ligne.md", unloaded: true, scenes: [] }
+];
+
+const BATCH_CHANGES = (() => {
+  const r = parseBatch("a.yaml", BATCH);
+  if (!r.ok) throw new Error(r.error);
+  return r.batch.changes;
+})();
+
+describe("finding the scene", () => {
+  it("reads a scene label as the file writes it, or as a bare title", () => {
+    expect(parseSceneLabel("-4- La tempête")).toEqual({ number: 4, title: "La tempête" });
+    expect(parseSceneLabel("## -12- Un titre")).toEqual({ number: 12, title: "Un titre" });
+    expect(parseSceneLabel("Un titre")).toEqual({ number: null, title: "Un titre" });
+  });
+
+  it("follows the chapter when it was renumbered, and says why when it cannot", () => {
+    expect("scene" in findScene(chapters, { file: "02-la-traversee.md", scene: "Départ" })).toBe(true);
+    expect(findScene(chapters, { file: "02-inconnu.md", scene: "Départ" })).toEqual({ reason: "le chapitre « 02-inconnu.md » n'existe plus" });
+    expect(findScene(chapters, { file: "04-en-ligne.md", scene: "X" })).toMatchObject({ reason: expect.stringContaining("en ligne uniquement") });
+    expect(findScene(chapters, { file: "03-la-traversee.md", scene: "-9- Absente" })).toEqual({ reason: "la scène « Absente » n'existe plus" });
+  });
+
+  it("tells two scenes of the same title apart by their number, or gives up without one", () => {
+    // scenes count 1 (Le port), 2 (Départ), 3 (La tempête), 4 (La tempête) — the asterism has no number
+    const second = findScene(chapters, { file: "03-la-traversee.md", scene: "-4- La tempête" });
+    expect("scene" in second && second.scene.id).toBe("s4");
+    const first = findScene(chapters, { file: "03-la-traversee.md", scene: "-3- La tempête" });
+    expect("scene" in first && first.scene.id).toBe("s3");
+    expect(findScene(chapters, { file: "03-la-traversee.md", scene: "La tempête" })).toEqual({ reason: "plusieurs scènes s'appellent « La tempête »" });
+  });
+});
+
+describe("finding the passage", () => {
+  const withNumbers = (n: string) => BATCH_CHANGES.map((c) => ({ ...c, scene: n }));
+  const [replace, remove, insert] = withNumbers("-3- La tempête");
+
+  it("places a replacement, a deletion and an insertion", () => {
+    const text = chapters[1].scenes[2].paragraphs[0];
+    const at = text.indexOf("une bête qui se réveille");
+    expect(locate(chapters, replace)).toEqual({ ok: true, place: { sceneId: "s3", block: 0, start: at, end: at + "une bête qui se réveille".length } });
+    const second = chapters[1].scenes[2].paragraphs[1];
+    const gone = second.indexOf("déjà ");
+    expect(locate(chapters, remove)).toMatchObject({ ok: true, place: { block: 1, start: gone, end: gone + 5 } });
+    // an insertion is an empty range at the right place
+    const spot = second.indexOf(", puis");
+    expect(locate(chapters, insert)).toMatchObject({ ok: true, place: { block: 1, start: spot, end: spot } });
+  });
+
+  it("is obsolete when the passage changed, or when it is ambiguous", () => {
+    const edited = chapters.map((c) => ({ ...c, scenes: c.scenes.map((s) => (s.id === "s3" ? { ...s, paragraphs: ["Le vent tourna. Tout est réécrit."] } : s)) }));
+    expect(locate(edited, replace)).toEqual({ ok: false, reason: "le passage a changé depuis la proposition" });
+    const twice = chapters.map((c) => ({ ...c, scenes: c.scenes.map((s) => (s.id === "s3" ? { ...s, paragraphs: [...s.paragraphs, s.paragraphs[0]] } : s)) }));
+    expect(locate(twice, replace)).toEqual({ ok: false, reason: "ce passage apparaît plusieurs fois dans la scène" });
+  });
+
+  it("sees the passage through the emphasis of the text", () => {
+    const styled = [{ id: "c", filename: "01-a.md", unloaded: false, scenes: [{ id: "s", title: "Une", paragraphs: ["Il dit *non* sans regarder."] }] }];
+    const change = { ...BATCH_CHANGES[0], file: "01-a.md", scene: "Une", aroundBefore: "Il dit ", before: "non", after: "oui", aroundAfter: " sans" };
+    expect(locate(styled, change)).toMatchObject({ ok: true, place: { start: 7, end: 10 } });
+  });
+});
+
+describe("making the change", () => {
+  it("replaces the passage and keeps the emphasis around it", () => {
+    expect(replaceRange("Il dit *non* sans regarder.", 7, 10, "oui")).toEqual(["Il dit *oui* sans regarder."]);
+    expect(replaceRange("Il dit non sans regarder.", 7, 10, "*oui*")).toEqual(["Il dit *oui* sans regarder."]);
+    expect(replaceRange("Il **dit non** sans regarder.", 7, 10, "oui")).toEqual(["Il **dit oui** sans regarder."]);
+  });
+
+  it("deletes, inserts, and drops a block that is left empty", () => {
+    expect(replaceRange("Les vagues montaient déjà plus haut.", 20, 25, "")).toEqual(["Les vagues montaient plus haut."]);
+    expect(replaceRange("Il regarda longtemps.", 20, 20, ", sans un mot")).toEqual(["Il regarda longtemps, sans un mot."]);
+    expect(replaceRange("Tout disparaît.", 0, 15, "")).toEqual([]);
+  });
+
+  it("applies a located change to the paragraphs of a scene and leaves the others alone", () => {
+    const [replace] = BATCH_CHANGES.map((c) => ({ ...c, scene: "-3- La tempête" }));
+    const located = locate(chapters, replace);
+    expect(located.ok).toBe(true);
+    if (!located.ok) return;
+    const paragraphs = chapters[1].scenes[2].paragraphs;
+    const done = applyChange(paragraphs, located.place, replace);
+    expect(done[0]).toBe("Le vent tourna. Aldric sentit la mer changer sous la coque, comme une bête qu’on tire du sommeil, et il serra la barre.");
+    expect(done[1]).toBe(paragraphs[1]);
+  });
+});

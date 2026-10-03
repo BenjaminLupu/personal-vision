@@ -4,7 +4,8 @@
   import ProjectTab from "./ProjectTab.svelte";
   import FormatTab from "./FormatTab.svelte";
   import SearchTab from "./SearchTab.svelte";
-  import AiTab from "./AiTab.svelte";
+  import ChangesTab from "./ChangesTab.svelte";
+  import { exchange } from "$lib/stores/exchange.svelte";
 
   const names = Object.keys(TAB_TITLES) as TabName[];
 </script>
@@ -14,6 +15,7 @@
     {#if rightTabs.visible[n]}
       <button class="vtab" class:active={rightTabs.active === n} title={TAB_TITLES[n]} onclick={() => rightTabs.show(n)}>
         <Icon name={TAB_ICONS[n]} size={18} />
+        {#if n === "changes" && exchange.placed.length}<span class="pip">{exchange.placed.length}</span>{/if}
       </button>
     {/if}
   {/each}
@@ -26,7 +28,7 @@
       <Icon name="x" size={16} />
     </button>
   </div>
-  <section class="tab-panel active" class:ai-active={rightTabs.active === "ai"}>
+  <section class="tab-panel active">
     {#if rightTabs.active === "project"}
       <ProjectTab />
     {:else if rightTabs.active === "format"}
@@ -34,7 +36,7 @@
     {:else if rightTabs.active === "search"}
       <SearchTab />
     {:else}
-      <AiTab />
+      <ChangesTab />
     {/if}
   </section>
 </div>
@@ -61,6 +63,21 @@
     color: var(--muted);
     border-right: 2px solid transparent;
     margin-right: -1px;
+  }
+  .pip {
+    position: absolute;
+    top: 1px;
+    right: 0;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--chg);
+    color: var(--on-accent);
+    font-size: 10px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
   }
   .vtab:hover {
     background: var(--hover);
@@ -100,11 +117,5 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-  }
-  /* Assistant IA: its own thread scrolls, not this wrapper */
-  .tab-panel.ai-active {
-    padding: 0;
-    gap: 0;
-    overflow: hidden;
   }
 </style>

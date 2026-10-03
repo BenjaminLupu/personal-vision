@@ -10,7 +10,11 @@
   import { newProject, openProjectFromDialog } from "$lib/project/session";
   import { runStructure } from "$lib/project/structure";
   import { isAsterism } from "$lib/project/scenes";
+  import { exchange } from "$lib/stores/exchange.svelte";
   import SceneEditor from "./SceneEditor.svelte";
+  import ClaudeBanner from "./ClaudeBanner.svelte";
+  import ChangeGutter from "./ChangeGutter.svelte";
+  import ChangePopover from "./ChangePopover.svelte";
   import EditableTitle from "./EditableTitle.svelte";
 
   // Cut/copy/paste work from the keyboard inside an editor; these menu entries
@@ -178,12 +182,14 @@
       </div>
     </div>
   {:else}
+  <ClaudeBanner />
   <article class="paper" style:--zoom={formatState.screenZoom / 100}>
     <div class="top-sentinel" bind:this={topSentinel}></div>
+    <ChangeGutter />
     <!-- the title of the project (optional), before the first chapter: shown once the first chapter is in the paper -->
     {#if doc.project && !doc.hasUnmountedBefore}
       <div class="project-title" id="project-title" role="presentation" onclick={titleClick}>
-        <EditableTitle value={doc.projectTitle} placeholder="Titre du projet" allowEmpty onchange={(v) => doc.setProjectTitle(v.trim())} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />
+        <EditableTitle value={doc.projectTitle} placeholder="Titre du projet" allowEmpty readonly={exchange.locked} onchange={(v) => doc.setProjectTitle(v.trim())} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />
       </div>
     {/if}
     {#each mountedChapters as c, ci (c.id)}
@@ -193,6 +199,7 @@
         {#if doc.chapterTitles}
           <span class="prefix">{doc.chapterPrefix(c.id)}</span><EditableTitle
             value={c.name}
+            readonly={exchange.locked}
             onchange={(v) => doc.setChapterName(c.id, v)}
             onfocus={() => doc.setCurrentChapter(c.id)}
             onenter={() => enterText(c.scenes[0]?.id)}
@@ -208,7 +215,7 @@
           <!-- an asterism (GUIDE.md, B6): a "*" between two scenes, with a small cross to remove it -->
           <div class="asterism" id="sc-{s.id}">
             <span class="mark">*</span>
-            <button class="asterism-x" title="Supprimer l’astérisme" aria-label="Supprimer l’astérisme" onclick={() => void runStructure({ kind: "delete", id: s.id })}>
+            <button class="asterism-x" disabled={exchange.locked} title="Supprimer l’astérisme" aria-label="Supprimer l’astérisme" onclick={() => void runStructure({ kind: "delete", id: s.id })}>
               <Icon name="x" size={14} />
             </button>
           </div>
@@ -223,6 +230,7 @@
           </button>
           <span class="scene-num">{doc.sceneNumber(s.id)}</span><EditableTitle
             value={s.title}
+            readonly={exchange.locked}
             onchange={(v) => doc.setSceneTitle(s.id, v)}
             onfocus={() => doc.setCurrentScene(s.id)}
             onenter={() => enterText(s.id)}
@@ -243,6 +251,7 @@
     </div>
   </article>
   {/if}
+  <ChangePopover />
 </main>
 
 <style>
@@ -277,6 +286,7 @@
     background: var(--canvas);
   }
   .paper {
+    position: relative;
     width: min(740px, 100%);
     margin: 0 auto;
     background: var(--paper);

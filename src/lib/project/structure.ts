@@ -8,6 +8,7 @@ import { doc } from "$lib/stores/document.svelte";
 import { save } from "$lib/stores/save.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
+import { exchange, LOCKED_MESSAGE } from "$lib/stores/exchange.svelte";
 import { planStructure, sceneHasText, type Op } from "./plan";
 import { isAsterism } from "./scenes";
 import * as api from "./api";
@@ -46,6 +47,10 @@ export type StructureResult = {
 /** Runs a structure operation. Resolves to null when it was refused, failed or cancelled. */
 export async function runStructure(op: Op): Promise<StructureResult | null> {
   if (busy) return null;
+  if (exchange.locked) {
+    toast.show(LOCKED_MESSAGE);
+    return null;
+  }
   busy = true;
   try {
     if (op.kind === "delete") {

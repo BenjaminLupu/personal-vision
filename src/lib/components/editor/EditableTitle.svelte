@@ -8,7 +8,8 @@
     onfocus,
     onenter,
     placeholder,
-    allowEmpty = false
+    allowEmpty = false,
+    readonly = false
   }: {
     value: string;
     onchange: (value: string) => void;
@@ -18,6 +19,8 @@
     placeholder?: string;
     /** An empty title stays empty instead of becoming "…" (the title of the project is optional). */
     allowEmpty?: boolean;
+    /** Claude is working on the text: the title can be read, not typed in. */
+    readonly?: boolean;
   } = $props();
 
   let el: HTMLSpanElement | undefined = $state();
@@ -35,8 +38,9 @@
 <span
   bind:this={el}
   class="title-text"
-  contenteditable="plaintext-only"
+  contenteditable={readonly ? "false" : "plaintext-only"}
   role="textbox"
+  aria-readonly={readonly}
   tabindex="0"
   aria-label="Titre"
   data-placeholder={placeholder}

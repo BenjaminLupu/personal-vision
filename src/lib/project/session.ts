@@ -14,6 +14,7 @@ import { serializeChapter } from "./serialize";
 import { parseProjectMeta } from "./meta";
 import { filenameFor } from "./plan";
 import { clearGlobalUndo } from "$lib/search/apply";
+import { exchange } from "$lib/stores/exchange.svelte";
 import * as api from "./api";
 
 /** "03-les-hauts-plateaux.md" → "les hauts plateaux" (all we know of a chapter we cannot read). */
@@ -44,12 +45,16 @@ async function load(info: api.ProjectInfo) {
   const { numbering, warning } = parseNumbering(info.styles);
   const chapters = await Promise.all(info.chapters.map((f) => readOne(f, numbering)));
   doc.loadProject({ path: info.path, name: info.name, provider: info.provider }, chapters, numbering, parseProjectMeta(info.meta), info.meta);
+  exchange.reset();
+  await exchange.refresh().catch(() => {}); // what Claude left or is doing
   const unreadable = chapters.filter((c) => c.note).length;
   if (warning) toast.show(warning);
   else if (unreadable) toast.show(`${unreadable} chapitre(s) illisible(s) (fichier non UTF-8 ?).`);
 }
 
 export async function openProject(path: string): Promise<boolean> {
+  // another project (not a reload of this one) while Claude works: ask first
+  if (doc.project && doc.project.path !== path && !(await confirmLeaving("Changer de projet"))) return false;
   // typing not yet written must reach the disk before the project is replaced
   if (doc.hasUnsaved && !(await save.saveAll())) {
     toast.show("Ouverture annulée : des modifications n’ont pas pu être enregistrées.");
@@ -73,6 +78,11 @@ export async function openProjectFromDialog() {
   if (path) await openProject(path);
 }
 
+/** While Claude works on the text, leaving the project is asked about first. */
+async function confirmLeaving(okLabel: string): Promise<boolean> {
+  return !exchange.locked || (await api.askLeaveWhileClaudeWorks(okLabel));
+}
+
 /** Nouveau: a new project — one chapter with one scene — in an empty folder chosen in the native box
  * (which can create it). Replaces what is open, after saving it. */
 export async function newProject() {
@@ -80,6 +90,7 @@ export async function newProject() {
     toast.show("La création d’un projet nécessite l’application (pas le navigateur).");
     return;
   }
+  if (!(await confirmLeaving("Changer de projet"))) return;
   const path = await api.pickProjectFolder("Nouveau projet : choisissez un dossier vide");
   if (!path) return;
   if (doc.hasUnsaved && !(await save.saveAll())) {
@@ -100,6 +111,7 @@ export async function newProject() {
  * is saved first; if that fails the project stays open. */
 export async function closeProject() {
   if (!doc.project) return;
+  if (!(await confirmLeaving("Fermer le projet"))) return;
   if (!(await save.saveAll())) {
     toast.show("Fermeture annulée : des modifications n’ont pas pu être enregistrées.");
     return;
@@ -108,6 +120,7 @@ export async function closeProject() {
   doc.reset();
   clearGlobalUndo();
   save.reset();
+  exchange.reset();
 }
 
 /** Folds a change made outside the app into the open project. */
@@ -118,8 +131,13 @@ async function syncExternal(paths: string[]) {
   let structural = paths.includes("resources/styles.yaml"); // numbering formats may have changed
   const changed: { chapter: Chapter; text: string }[] = [];
 
+  let exchangeChanged = false;
   for (const path of paths) {
     if (path === "resources/styles.yaml") continue;
+    if (path.startsWith("resources/ai/")) {
+      exchangeChanged = true; // Claude's files: read together once the others are dealt with
+      continue;
+    }
     if (path === "resources/project.yaml") {
       // the title changed outside the app: take it, unless there is a title of ours still waiting to be written
       const text = (await api.openProjectAt(project.path)).meta;
@@ -142,6 +160,8 @@ async function syncExternal(paths: string[]) {
       if ((e as api.ApiError)?.code === "not-found") structural = true; // the file is gone
     }
   }
+
+  if (exchangeChanged) await exchange.refresh();
 
   if (structural && !paths.includes("resources/styles.yaml")) {
     // our own structure changes also show up as files appearing and disappearing:
@@ -196,9 +216,10 @@ export async function startProjectSession(): Promise<() => void> {
   const win = getCurrentWindow();
   const unlistenClose = await win.onCloseRequested(async (event) => {
     activeEditor.flushAll(); // typing from the last moment is not in the document yet
-    if (!doc.hasUnsaved) return;
+    if (!doc.hasUnsaved && !exchange.locked) return;
     event.preventDefault();
-    if ((await save.saveAll()) || (await api.askQuitAnyway())) await win.destroy();
+    if (!(await confirmLeaving("Fermer quand même"))) return;
+    if (!doc.hasUnsaved || (await save.saveAll()) || (await api.askQuitAnyway())) await win.destroy();
   });
 
   return () => {

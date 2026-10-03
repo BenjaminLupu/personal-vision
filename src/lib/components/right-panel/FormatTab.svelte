@@ -2,6 +2,7 @@
     import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import { runStructure } from "$lib/project/structure";
+  import { exchange } from "$lib/stores/exchange.svelte";
   import { tick } from "svelte";
 
   // Astérisme (GUIDE.md, B6): the scene at the cursor is cut in two there, with an asterism between.
@@ -28,6 +29,7 @@
 
 <div class="panel-section">
   <div class="panel-section-label">Style du texte</div>
+  {#if exchange.locked}<div class="lock-note">La mise en forme attend la fin du travail de Claude.</div>{/if}
   <div class="format-buttons">
     <button
       class="format-btn"
@@ -35,6 +37,7 @@
       title="Gras"
       aria-pressed={activeEditor.strong}
       aria-label="Gras"
+      disabled={exchange.locked}
       onmousedown={keepFocus}
       onclick={() => format("strong")}>G</button
     >
@@ -44,6 +47,7 @@
       title="Italique"
       aria-pressed={activeEditor.em}
       aria-label="Italique"
+      disabled={exchange.locked}
       onmousedown={keepFocus}
       onclick={() => format("em")}>I</button
     >
@@ -56,6 +60,7 @@
       class="format-btn"
       title="Astérisme : coupe la scène au curseur et place un « * » entre les deux parties"
       aria-label="Astérisme"
+      disabled={exchange.locked}
       onmousedown={keepFocus}
       onclick={() => void asterism()}>*</button
     >
@@ -79,6 +84,15 @@
   .format-btn:hover {
     border-color: var(--accent);
     color: var(--accent);
+  }
+  .format-btn:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+  .lock-note {
+    font-size: 12px;
+    color: var(--muted);
+    font-style: italic;
   }
   .format-btn[aria-pressed="true"] {
     background: var(--accent-soft);

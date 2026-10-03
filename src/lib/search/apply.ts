@@ -3,6 +3,7 @@
 // The new text goes into the document like any typing, so the usual save writes
 // the files; the editors of the scenes that changed are built again from it.
 import { doc } from "$lib/stores/document.svelte";
+import { exchange, LOCKED_MESSAGE } from "$lib/stores/exchange.svelte";
 import { search } from "$lib/stores/search.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
@@ -22,11 +23,13 @@ export function clearGlobalUndo() {
   search.hasGlobalUndo = false;
 }
 
-function setParagraphs(sceneId: string, paragraphs: string[]) {
-  const scene = doc.findScene(sceneId);
-  if (!scene) return;
-  doc.setSceneBlocks(sceneId, paragraphs);
-  scene.rev = (scene.rev ?? 0) + 1; // its editor starts again from the new text
+const setParagraphs = (sceneId: string, paragraphs: string[]) => doc.replaceSceneBlocks(sceneId, paragraphs);
+
+/** Nothing is replaced while Claude works on the text. */
+function refusedWhileLocked(): boolean {
+  if (!exchange.locked) return false;
+  toast.show(LOCKED_MESSAGE);
+  return true;
 }
 
 function replacer() {
@@ -35,6 +38,7 @@ function replacer() {
 
 /** Valider: replaces the current occurrence, then moves on to the next one. */
 export async function replaceCurrent() {
+  if (refusedWhileLocked()) return;
   const hit = search.current;
   const run = replacer();
   if (!hit || !run) return;
@@ -53,6 +57,7 @@ export async function replaceCurrent() {
 
 /** Tout remplacer: counts, asks, replaces everywhere. */
 export async function replaceAll() {
+  if (refusedWhileLocked()) return;
   const run = replacer();
   if (!run) return;
   activeEditor.flushAll();
@@ -88,6 +93,7 @@ export async function replaceAll() {
 /** Annuler le dernier remplacement global: every scene it changed gets its text back, unless it was
  * edited since (it would lose that typing). */
 export function undoGlobal() {
+  if (refusedWhileLocked()) return;
   if (!lastGlobal.length) return;
   activeEditor.flushAll();
   let restored = 0;

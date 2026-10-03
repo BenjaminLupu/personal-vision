@@ -274,6 +274,13 @@ class DocumentStore {
     scene.paragraphs = blocks;
     this.touch(owner.id);
   }
+  /** The text of a scene is replaced from outside its editor (search and replace, a proposal accepted): the editor starts again from it. */
+  replaceSceneBlocks(sceneId: string, blocks: string[]) {
+    const scene = this.findScene(sceneId);
+    if (!scene) return;
+    this.setSceneBlocks(sceneId, blocks);
+    scene.rev = (scene.rev ?? 0) + 1;
+  }
   setSceneTitle(sceneId: string, title: string) {
     const owner = this.chapterOf(sceneId);
     const scene = owner?.scenes.find((s) => s.id === sceneId);

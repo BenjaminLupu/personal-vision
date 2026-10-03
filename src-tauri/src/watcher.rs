@@ -12,13 +12,20 @@ use std::time::Duration;
 const DEBOUNCE: Duration = Duration::from_millis(300);
 
 /// Project-relative path (with `/`) if the change concerns something the
-/// application reads: a chapter at the root, the project's styles or its settings.
+/// application reads: a chapter at the root, the project's styles or its settings, the exchange files with Claude.
 fn relevant(root: &Path, path: &Path) -> Option<String> {
     let rel = path.strip_prefix(root).ok()?;
     let parts: Vec<_> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
     match parts.as_slice() {
         [name] if crate::project::is_valid_chapter_name(name) && !name.starts_with('~') => Some(name.clone()),
         [dir, file] if dir == "resources" && (file == "styles.yaml" || file == "project.yaml") => Some(format!("resources/{file}")),
+        // what Claude and the application exchange (see exchange.rs); temporary files are not reported
+        [dir, ai, file] if dir == "resources" && ai == "ai" && matches!(file.as_str(), "lock.yaml" | "lock-ack.yaml" | "decisions.yaml") => {
+            Some(format!("resources/ai/{file}"))
+        }
+        [dir, ai, folder, file] if dir == "resources" && ai == "ai" && folder == "proposals" && file.ends_with(".yaml") && !file.starts_with('.') => {
+            Some(format!("resources/ai/proposals/{file}"))
+        }
         _ => None,
     }
 }
@@ -75,6 +82,10 @@ mod tests {
         assert_eq!(relevant(root, Path::new("/p/.01-a.md.tmp")), None);
         assert_eq!(relevant(root, Path::new("/p/~$01-a.md")), None);
         assert_eq!(relevant(root, Path::new("/p/notes.txt")), None);
+        assert_eq!(relevant(root, Path::new("/p/resources/ai/lock.yaml")).as_deref(), Some("resources/ai/lock.yaml"));
+        assert_eq!(relevant(root, Path::new("/p/resources/ai/proposals/a.yaml")).as_deref(), Some("resources/ai/proposals/a.yaml"));
+        assert_eq!(relevant(root, Path::new("/p/resources/ai/proposals/.a.yaml.tmp")), None);
+        assert_eq!(relevant(root, Path::new("/p/resources/ai/archive/a.yaml")), None);
         assert_eq!(relevant(root, Path::new("/elsewhere/01-a.md")), None);
     }
 

@@ -1,0 +1,287 @@
+// What Claude and the author exchange through the project folder (PROTOCOLE-IA.md): the lock Claude
+// sets while it works on the text, and the modifications it proposes. This store holds what the files
+// say and what the author decided; the panels, the banner and the editors read it.
+import * as api from "$lib/project/api";
+import { applyChange, locate, type Place } from "$lib/exchange/locate";
+import {
+  decisionKey,
+  lockHeld,
+  parseAck,
+  parseBatch,
+  parseDecisions,
+  parseLock,
+  serializeAck,
+  serializeDecisions,
+  type Ack,
+  type Batch,
+  type Change,
+  type Decision,
+  type Decisions,
+  type Lock
+} from "$lib/exchange/format";
+import { activeEditor } from "./activeEditor.svelte";
+import { doc } from "./document.svelte";
+import { toast } from "./toast.svelte";
+
+/** A proposed modification that is still waiting for the author. `place` is null (and `reason` says why) when it is obsolete. */
+export type PendingChange = {
+  key: string;
+  batch: string;
+  change: Change;
+  chapterId: string | null;
+  place: Place | null;
+  reason: string;
+};
+
+/** How a stretch of Claude's work on the text ended: it finished, the author took over, or the lock ran out. */
+export type Ending = { task: string; how: "done" | "taken" | "expired" };
+
+export const LOCKED_MESSAGE = "Claude travaille sur le texte : il est en lecture seule. Vous pouvez « Reprendre la main » à tout moment.";
+
+const sceneOrder = () => new Map(doc.chapters.flatMap((c, ci) => c.scenes.map((s, si) => [s.id, ci * 100000 + si] as const)));
+
+class ExchangeStore {
+  lock = $state<Lock | null>(null);
+  ack = $state<Ack | null>(null);
+  batches = $state<Batch[]>([]);
+  refused = $state<{ name: string; error: string }[]>([]);
+  decisions = $state<Decisions>({});
+  /** The clock the lock is judged by: it ticks while a lock exists, so one that runs out is noticed. */
+  now = $state(Date.now());
+  /** The last stretch of work that ended, for the notification and the Claude tab. */
+  ending = $state<Ending | null>(null);
+  /** The proposal the panel shows, by key; the first one when none (or one that was treated). */
+  currentKey = $state<string | null>(null);
+  /** The proposal under the pointer, framed in the text (set by the small buttons that appear there). */
+  hotKey = $state<string | null>(null);
+
+  private ticker: ReturnType<typeof setInterval> | undefined;
+  private wasLocked = false;
+  private wasLock: Lock | null = null;
+  private acknowledged = "";
+  private warned = new Set<string>();
+  /** The author took over this session (the ack says so): the text is theirs again. */
+  private takenOver = (lock: Lock | null) => !!lock && this.ack?.state === "revoked" && this.ack.session === lock.session;
+
+  /** Claude is working on the text: it is read-only. */
+  get locked(): boolean {
+    return lockHeld(this.lock, this.now) && !this.takenOver(this.lock);
+  }
+
+  /** Every proposal not yet decided, with where it belongs now (or why it no longer belongs anywhere). */
+  all = $derived.by((): PendingChange[] => {
+    const order = sceneOrder();
+    const out: (PendingChange & { sort: number[] })[] = [];
+    for (const batch of this.batches) {
+      for (const change of batch.changes) {
+        const key = decisionKey(batch.name, change.id);
+        if (this.decisions[key]) continue;
+        const found = locate(doc.chapters, change);
+        if (found.ok) {
+          const { place } = found;
+          out.push({
+            key, batch: batch.name, change, place, reason: "",
+            chapterId: doc.chapterOf(place.sceneId)?.id ?? null,
+            sort: [order.get(place.sceneId) ?? 0, place.block, place.start]
+          });
+        } else {
+          out.push({ key, batch: batch.name, change, place: null, reason: found.reason, chapterId: null, sort: [Infinity, 0, 0] });
+        }
+      }
+    }
+    out.sort((a, b) => a.sort[0] - b.sort[0] || a.sort[1] - b.sort[1] || a.sort[2] - b.sort[2]);
+    return out;
+  });
+
+  /** The ones that can be validated, in reading order. */
+  get placed(): PendingChange[] {
+    return this.all.filter((c) => c.place);
+  }
+  /** The ones that no longer fit the text. */
+  get obsolete(): PendingChange[] {
+    return this.all.filter((c) => !c.place);
+  }
+  get current(): PendingChange | null {
+    const placed = this.placed;
+    return placed.find((c) => c.key === this.currentKey) ?? placed[0] ?? null;
+  }
+  /** How many waiting proposals each scene has (for the navigation's badges). */
+  get perScene(): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const c of this.placed) counts.set(c.place!.sceneId, (counts.get(c.place!.sceneId) ?? 0) + 1);
+    return counts;
+  }
+
+  select(key: string) {
+    this.currentKey = key;
+  }
+  /** Moves to the next (or previous) proposal in reading order, wrapping around. */
+  step(by: 1 | -1): PendingChange | null {
+    const placed = this.placed;
+    if (!placed.length) return null;
+    const i = placed.findIndex((c) => c.key === this.current?.key);
+    const next = placed[(i + by + placed.length) % placed.length];
+    this.currentKey = next.key;
+    return next;
+  }
+
+  /** Reads the files again: the lock, the proposals, the decisions. */
+  async refresh() {
+    if (!api.inTauri() || !doc.project) return;
+    const files = await api.readExchange();
+    this.lock = parseLock(files.lock);
+    this.ack = parseAck(files.ack);
+    this.decisions = parseDecisions(files.decisions);
+    const batches: Batch[] = [];
+    const refused: { name: string; error: string }[] = [];
+    for (const f of files.proposals) {
+      const r = parseBatch(f.name, f.text);
+      if (r.ok) batches.push(r.batch);
+      else refused.push({ name: r.name, error: r.error });
+    }
+    this.batches = batches;
+    this.refused = refused;
+    for (const r of refused) {
+      if (this.warned.has(r.name)) continue;
+      this.warned.add(r.name);
+      toast.show(`Un lot de propositions de Claude est refusé : ${r.error}`);
+    }
+    await this.acknowledge();
+    this.watchTime();
+    this.settle();
+    // a batch whose changes were all decided but not moved yet (the application stopped in between)
+    if (this.batches.some((b) => b.changes.every((c) => this.decisions[decisionKey(b.name, c.id)]))) await this.persist();
+  }
+
+  /** The application is open and sees the lock: it says so (once per session), which tells Claude it can start. */
+  private async acknowledge() {
+    const lock = this.lock;
+    if (!lock || !lockHeld(lock, Date.now()) || this.acknowledged === lock.session) return;
+    if (this.ack?.session === lock.session) {
+      this.acknowledged = lock.session;
+      return;
+    }
+    this.acknowledged = lock.session;
+    const ack: Ack = { session: lock.session, state: "locked", at: new Date().toISOString() };
+    this.ack = ack;
+    try {
+      await api.writeExchange("lock-ack.yaml", serializeAck(ack));
+    } catch (e) {
+      toast.show(api.describeError(e));
+    }
+  }
+
+  /** The clock only runs while there is a lock to watch. */
+  private watchTime() {
+    const needed = !!this.lock && lockHeld(this.lock, Date.now());
+    if (needed && !this.ticker) {
+      this.ticker = setInterval(() => {
+        this.settle();
+        this.watchTime(); // stops itself once the lock is gone or has run out
+      }, 1000);
+    } else if (!needed && this.ticker) {
+      clearInterval(this.ticker);
+      this.ticker = undefined;
+    }
+  }
+
+  /** Notices when Claude's work on the text starts or ends. */
+  private settle() {
+    this.now = Date.now();
+    const locked = this.locked;
+    if (locked) {
+      this.wasLock = this.lock;
+      this.ending = null;
+    } else if (this.wasLocked) {
+      const lock = this.wasLock;
+      const how = this.takenOver(lock) ? "taken" : this.lock && !lockHeld(this.lock, this.now) ? "expired" : "done";
+      this.ending = { task: lock?.task ?? "", how };
+    }
+    this.wasLocked = locked;
+  }
+
+  /** "Reprendre la main": tells Claude to stop (it reads this before each deposit), and the text is the author's again. */
+  async takeBack() {
+    const lock = this.lock;
+    if (!lock) return;
+    const ack: Ack = { session: lock.session, state: "revoked", at: new Date().toISOString() };
+    this.ack = ack;
+    this.settle();
+    try {
+      await api.writeExchange("lock-ack.yaml", serializeAck(ack));
+    } catch (e) {
+      toast.show(api.describeError(e));
+    }
+  }
+
+  /** Validate (accept) or refuse proposals; they are decided in reading order, each one placed again after the one before. */
+  async decide(keys: string[], decision: Decision) {
+    if (this.locked) {
+      toast.show("Claude travaille encore sur le texte : validez ou refusez ensuite.");
+      return;
+    }
+    activeEditor.flushAll();
+    let skipped = 0;
+    for (const key of keys) {
+      const item = this.all.find((c) => c.key === key);
+      if (!item) continue;
+      if (decision === "accepted") {
+        if (!item.place) {
+          skipped++;
+          continue;
+        }
+        const scene = doc.findScene(item.place.sceneId);
+        if (!scene) {
+          skipped++;
+          continue;
+        }
+        doc.replaceSceneBlocks(scene.id, applyChange(scene.paragraphs, item.place, item.change));
+      }
+      // keep the panel where it is: on the next one, not back at the first
+      if (this.currentKey === key) this.currentKey = null;
+      this.decisions = { ...this.decisions, [key]: decision };
+    }
+    await this.persist();
+    if (skipped) toast.show(`${skipped} modification${skipped > 1 ? "s" : ""} ne s'applique${skipped > 1 ? "nt" : ""} plus au texte et ${skipped > 1 ? "sont" : "est"} laissée${skipped > 1 ? "s" : ""}.`);
+  }
+
+  /** Forgets an obsolete proposal (it is recorded as refused). */
+  dismissObsolete() {
+    return this.decide(this.obsolete.map((c) => c.key), "rejected");
+  }
+
+  /** Writes the decisions, and moves the batches that are fully decided to the archive. */
+  private async persist() {
+    try {
+      const done = this.batches.filter((b) => b.changes.every((c) => this.decisions[decisionKey(b.name, c.id)]));
+      for (const b of done) {
+        await api.archiveBatch(b.name);
+        const stem = decisionKey(b.name, "");
+        this.decisions = Object.fromEntries(Object.entries(this.decisions).filter(([k]) => !k.startsWith(stem)));
+      }
+      if (done.length) this.batches = this.batches.filter((b) => !done.includes(b));
+      await api.writeExchange("decisions.yaml", serializeDecisions(this.decisions));
+    } catch (e) {
+      toast.show(api.describeError(e));
+    }
+  }
+
+  /** The project was closed. */
+  reset() {
+    clearInterval(this.ticker);
+    this.ticker = undefined;
+    this.lock = null;
+    this.ack = null;
+    this.batches = [];
+    this.refused = [];
+    this.decisions = {};
+    this.ending = null;
+    this.currentKey = null;
+    this.wasLocked = false;
+    this.wasLock = null;
+    this.acknowledged = "";
+    this.warned.clear();
+  }
+}
+
+export const exchange = new ExchangeStore();

@@ -1,5 +1,5 @@
-mod ai;
 mod error;
+mod exchange;
 mod instance_lock;
 mod project;
 mod sync_provider;
@@ -13,7 +13,6 @@ use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use sync_provider::SyncProvider;
-use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 /// The project currently open in this window. Dropping it releases the
@@ -28,8 +27,6 @@ struct OpenProject {
 #[derive(Default)]
 struct AppState {
     project: Mutex<Option<OpenProject>>,
-    /// Stops the answer being received from the AI, if there is one.
-    ai_abort: Mutex<Option<futures_util::future::AbortHandle>>,
 }
 
 #[derive(Serialize)]
@@ -127,52 +124,33 @@ fn apply_changes(changes: project::Changes, state: State<AppState>) -> Result<()
     project::apply_changes(&open.root, &changes)
 }
 
+/// Everything in `resources/ai/` (PROTOCOLE-IA.md): the lock, its acknowledgement, the proposals, the decisions.
 #[tauri::command]
-fn ai_has_key() -> bool {
-    ai::has_key()
+fn read_exchange(state: State<AppState>) -> Result<exchange::Exchange, AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    Ok(exchange::read_all(&open.root))
 }
 
 #[tauri::command]
-fn ai_set_key(key: String) -> Result<(), AppError> {
-    ai::set_key(&key)
+fn write_exchange(name: String, text: String, state: State<AppState>) -> Result<(), AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    exchange::write(&open.root, &name, &text)
 }
 
 #[tauri::command]
-fn ai_delete_key() -> Result<(), AppError> {
-    ai::delete_key()
+fn delete_exchange(name: String, state: State<AppState>) -> Result<(), AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    exchange::delete(&open.root, &name)
 }
 
 #[tauri::command]
-async fn ai_list_models() -> Result<Vec<ai::ModelInfo>, AppError> {
-    ai::list_models().await
-}
-
-#[tauri::command]
-async fn ai_count_tokens(model: String, system: String, messages: Vec<ai::Message>) -> Result<u64, AppError> {
-    ai::count_tokens(model, system, messages).await
-}
-
-/// Sends a conversation to the AI; the answer comes back piece by piece through `on_event`.
-#[tauri::command]
-async fn ai_chat(req: ai::ChatRequest, on_event: Channel<ai::ChatEvent>, state: State<'_, AppState>) -> Result<(), AppError> {
-    let (handle, registration) = futures_util::future::AbortHandle::new_pair();
-    *state.ai_abort.lock().unwrap() = Some(handle);
-    let outcome = futures_util::future::Abortable::new(ai::chat(req, on_event.clone()), registration).await;
-    *state.ai_abort.lock().unwrap() = None;
-    match outcome {
-        Ok(result) => result,
-        Err(_) => {
-            let _ = on_event.send(ai::ChatEvent::Done { stop: "cancelled".into() });
-            Ok(())
-        }
-    }
-}
-
-#[tauri::command]
-fn ai_cancel(state: State<AppState>) {
-    if let Some(handle) = state.ai_abort.lock().unwrap().take() {
-        handle.abort();
-    }
+fn archive_batch(name: String, state: State<AppState>) -> Result<(), AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    exchange::archive(&open.root, &name)
 }
 
 #[tauri::command]
@@ -186,7 +164,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, close_project, ai_has_key, ai_set_key, ai_delete_key, ai_list_models, ai_count_tokens, ai_chat, ai_cancel])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

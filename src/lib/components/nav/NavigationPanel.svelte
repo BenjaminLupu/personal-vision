@@ -6,6 +6,9 @@
   import { toast } from "$lib/stores/toast.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { search } from "$lib/stores/search.svelte";
+  import { exchange, LOCKED_MESSAGE } from "$lib/stores/exchange.svelte";
+  import { rightTabs } from "$lib/stores/rightTabs.svelte";
+  import { revealChange } from "$lib/exchange/reveal";
   import { runStructure } from "$lib/project/structure";
   import { isAsterism } from "$lib/project/scenes";
   import type { Op } from "$lib/project/plan";
@@ -55,7 +58,24 @@
   // move. Enter or leaving the field keeps the new title, Escape drops it.
   let renaming = $state<string | null>(null);
 
+  /** The blue badge of a scene: the panel of the modifications opens on its first one. */
+  function openChanges(sceneId: string, e: MouseEvent) {
+    e.stopPropagation();
+    const first = exchange.placed.find((c) => c.place!.sceneId === sceneId);
+    if (!first) return;
+    exchange.select(first.key);
+    rightTabs.openTab("changes");
+    void revealChange(first.key);
+  }
+
+  /** While Claude works on the text nothing in the structure can be changed: the entries of a menu are greyed. */
+  const frozen = (items: MenuEntry[]): MenuEntry[] => (exchange.locked ? items.map((i) => ("sep" in i ? i : { ...i, disabled: true })) : items);
+
   function rename(id: string) {
+    if (exchange.locked) {
+      toast.show(LOCKED_MESSAGE);
+      return;
+    }
     if (doc.chapters.find((c) => c.id === id)?.unloaded) {
       toast.show("Chapitre non chargé : impossible de le renommer.");
       return;
@@ -171,7 +191,7 @@
       { sep: true },
       { label: "Supprimer", danger: true, action: () => structure({ kind: "delete", id: c.id }) }
     ];
-    contextMenu.showAt(e.clientX, e.clientY, items);
+    contextMenu.showAt(e.clientX, e.clientY, frozen(items));
   }
   function sceneMenu(sceneId: string, e: MouseEvent) {
     e.preventDefault();
@@ -196,7 +216,7 @@
       { sep: true },
       { label: "Supprimer", danger: true, action: () => structure({ kind: "delete", id: sceneId }) }
     ];
-    contextMenu.showAt(e.clientX, e.clientY, items);
+    contextMenu.showAt(e.clientX, e.clientY, frozen(items));
   }
 
   function onDragStart(kind: "chapter" | "scene", id: string, unloaded: boolean, e: DragEvent) {
@@ -286,7 +306,7 @@
           },
           scene
         ];
-    contextMenu.showAt(b.left, b.bottom + 4, items);
+    contextMenu.showAt(b.left, b.bottom + 4, frozen(items));
   }
 </script>
 
@@ -314,7 +334,7 @@
         class:drop-after={dropTarget?.id === c.id && dropTarget.pos === "after"}
         data-row-id={c.id}
         data-row-kind="chapter"
-        draggable={renaming !== c.id}
+        draggable={renaming !== c.id && !exchange.locked}
         title={c.unloaded ? "Fichier en ligne uniquement : non chargé" : undefined}
         onclick={() => navigate(c.id)}
         oncontextmenu={(e) => chapterMenu(c, e)}
@@ -364,7 +384,7 @@
               class:drop-into={dropTarget?.id === c.id && dropTarget.pos === "into"}
               data-row-id={s.id}
               data-row-kind="scene"
-              draggable={renaming !== s.id}
+              draggable={renaming !== s.id && !exchange.locked}
               onclick={() => navigate(s.id)}
               oncontextmenu={(e) => sceneMenu(s.id, e)}
               ondragstart={(e) => onDragStart("scene", s.id, false, e)}
@@ -389,6 +409,7 @@
                 <span class="name">{s.title}</span>
               {/if}
               {#if search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
+              {#if exchange.perScene.get(s.id)}<button class="badge chg" title="Modifications proposées par Claude" onclick={(e) => openChanges(s.id, e)}>{exchange.perScene.get(s.id)}</button>{/if}
               {/if}
             </div>
           {/each}
@@ -398,7 +419,7 @@
   {/each}
 </div>
 <div class="tree-foot">
-  <button class="icon-btn" title="Ajouter un chapitre ou une scène" aria-haspopup="true" disabled={!doc.project && !doc.demo} onclick={addMenu}>
+  <button class="icon-btn" title="Ajouter un chapitre ou une scène" aria-haspopup="true" disabled={(!doc.project && !doc.demo) || exchange.locked} onclick={addMenu}>
     <Icon name="plus" size={16} />
   </button>
 </div>
@@ -539,6 +560,11 @@
     padding: 0 7px;
     font-size: 11px;
     font-weight: 600;
+  }
+  .row .badge.chg {
+    background: var(--chg);
+    color: var(--on-accent);
+    margin-left: 4px;
   }
   .row .note {
     font-size: 11px;

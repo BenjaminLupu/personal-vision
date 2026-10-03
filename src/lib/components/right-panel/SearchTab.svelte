@@ -3,6 +3,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import { search } from "$lib/stores/search.svelte";
   import { doc } from "$lib/stores/document.svelte";
+  import { exchange } from "$lib/stores/exchange.svelte";
   import { reveal } from "$lib/search/reveal";
   import { replaceAll, replaceCurrent, undoGlobal } from "$lib/search/apply";
 
@@ -11,7 +12,7 @@
   const chapterCount = $derived(search.perChapter.size);
   const total = $derived(search.hits.length);
   /** Valider, Refuser and Tout remplacer wait for a replacement text: an empty field is "not replacing yet". */
-  const canReplace = $derived(total > 0 && search.replacement !== "");
+  const canReplace = $derived(total > 0 && search.replacement !== "" && !exchange.locked);
   /** With a single occurrence there is nothing to skip to and nothing more to replace than Valider does. */
   const canSeveral = $derived(canReplace && total > 1);
 
@@ -74,10 +75,11 @@
       }}
     />
   </div>
+  {#if exchange.locked}<div class="lock-note">Chercher reste possible ; remplacer attend la fin du travail de Claude.</div>{/if}
   <div class="field">
     <label for="r">Remplacer par</label>
     <input id="r" type="text" spellcheck="false"
-      autocomplete="off" placeholder="Texte de remplacement" bind:value={search.replacement} />
+      autocomplete="off" placeholder="Texte de remplacement" disabled={exchange.locked} bind:value={search.replacement} />
   </div>
   <div class="toggles" role="group" aria-label="Options de recherche">
     <button class="toggle" aria-pressed={search.options.caseSensitive} title="Respecter la casse" onclick={() => (search.options.caseSensitive = !search.options.caseSensitive)}>Aa</button>
@@ -124,6 +126,11 @@
 </div>
 
 <style>
+  .lock-note {
+    font-size: 12px;
+    color: var(--muted);
+    font-style: italic;
+  }
   .start-over {
     margin-top: 10px;
   }

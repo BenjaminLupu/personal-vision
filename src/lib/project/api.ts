@@ -37,6 +37,19 @@ export type Changes = {
 export const writeProjectMeta = (text: string) => invoke<void>("write_project_meta", { text });
 export const applyChanges = (changes: Changes) => invoke<void>("apply_changes", { changes });
 
+/** What Claude and the application exchange, as raw texts (see src-tauri/src/exchange.rs). */
+export type ExchangeFiles = {
+  lock: string | null;
+  ack: string | null;
+  decisions: string | null;
+  proposals: { name: string; text: string }[];
+};
+export const readExchange = () => invoke<ExchangeFiles>("read_exchange");
+export const writeExchange = (name: string, text: string) => invoke<void>("write_exchange", { name, text });
+export const deleteExchange = (name: string) => invoke<void>("delete_exchange", { name });
+/** A batch whose changes are all decided leaves `proposals/` for `archive/`. */
+export const archiveBatch = (name: string) => invoke<void>("archive_batch", { name });
+
 /** Asks before something is deleted; a plain browser confirm outside the app. */
 export async function confirmDelete(message: string, okLabel = "Supprimer"): Promise<boolean> {
   if (!inTauri()) return window.confirm(message);
@@ -76,6 +89,13 @@ export const askKeepMine = (filename: string) =>
     okLabel: "Garder mes modifications",
     cancelLabel: "Recharger le fichier"
   });
+
+/** Closing the window or leaving the project while Claude works on the text: what is not finished is lost. */
+export const askLeaveWhileClaudeWorks = (okLabel: string) =>
+  ask(
+    "Si vous fermez maintenant, Claude ne pourra pas finir : ce qu’il a déjà proposé est conservé, mais le reste est perdu. Vous retrouverez le projet avec le texte inchangé.",
+    { title: "Claude travaille encore sur votre texte", kind: "warning", okLabel, cancelLabel: "Rester" }
+  );
 
 export const askQuitAnyway = () =>
   ask("Des modifications n’ont pas pu être enregistrées. Quitter quand même ?", {

@@ -7,6 +7,7 @@
   import { doc } from "$lib/stores/document.svelte";
   import { openProjectFromDialog } from "$lib/project/session";
   import { save } from "$lib/stores/save.svelte";
+  import { exchange } from "$lib/stores/exchange.svelte";
 
   // Save state (GUIDE.md, C1): saved / unsaved changes / error, with the time of
   // the last save, shown as jj/mm/aaaa hh:mm (a compact on-screen convention).
@@ -59,8 +60,8 @@
     {#if doc.project || doc.demo}
       <span class="save-info">
         {#key save.pulse}
-          <span class="dot" class:dirty={save.state === "dirty"} class:error={save.state === "error"} class:blink={save.pulse > 0} title={saveTitle}></span>
-        {/key}<span>{saveText}</span>
+          <span class="dot" class:dirty={save.state === "dirty"} class:error={save.state === "error"} class:claude={exchange.locked} class:blink={save.pulse > 0} title={saveTitle}></span>
+        {/key}<span>{exchange.locked ? "Lecture seule" : saveText}</span>
       </span>
     {/if}
   </div>
@@ -176,6 +177,9 @@
       opacity: 0.1;
       transform: scale(1.4);
     }
+  }
+  .dot.claude {
+    background: var(--chg);
   }
   .dot.dirty {
     background: var(--muted);

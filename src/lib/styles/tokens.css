@@ -19,8 +19,12 @@
   --hit: #f6df8a; /* search hits */
   --hit-current: #efb35a;
   --hit-text: #3a2f00;
-  --ai-tint: #f6e6dd; /* AI modifications */
   --ok: #2e8b57;
+  /* proposed modifications (Claude): removed text, added text, and the blue that marks them */
+  --del-text: #8f2a1c;
+  --ins-text: #1d5e3a;
+  --chg: #4a6bc2;
+  --chg-soft: #e1e8f8;
   --warn: #a86a12;
   --shadow: 0 1px 2px rgba(60, 50, 30, 0.08), 0 10px 30px rgba(60, 50, 30, 0.14);
   --radius: 6px;
@@ -56,8 +60,11 @@
   --hit: #6a5717;
   --hit-current: #94701a;
   --hit-text: #fff3c4;
-  --ai-tint: #43322b;
   --ok: #59c08a;
+  --del-text: #ffb4a8;
+  --ins-text: #a8e6c0;
+  --chg: #8aa4ee;
+  --chg-soft: #2b3552;
   --warn: #e0b45c;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.5);
 }
