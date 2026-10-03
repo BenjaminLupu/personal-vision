@@ -176,3 +176,39 @@ describe("the asterism button, depending on where the cursor is", () => {
     expect(p.chapters[0].scenes).toHaveLength(4);
   });
 });
+
+describe("an asterism before the first scene of a chapter", () => {
+  const two = (): Chapter[] => [
+    { ...chapter(), id: "c1", filename: "01-a.md", scenes: [{ id: "a1", title: "A1", collapsed: false, paragraphs: ["x"] }] },
+    { ...chapter(), id: "c2", filename: "02-b.md", name: "B", scenes: [{ id: "b1", title: "B1", collapsed: false, paragraphs: ["y"] }] }
+  ];
+  const ids = (p: Plan, i: number) => p.chapters[i].scenes.map((s) => s.kind ?? s.id);
+
+  it("(the button, cursor at the very start) goes at the end of the chapter before", () => {
+    const p = plan(two(), { kind: "insert-asterism", id: "b1", before: [], after: ["y"] });
+    expect(ids(p, 0)).toEqual(["a1", "asterism"]);
+    expect(ids(p, 1)).toEqual(["b1"]); // nothing between the title of the chapter and its first scene
+    expect(p.focusId).toBe("b1");
+    expect(p.write.map((w) => w.filename)).toEqual(["01-a.md"]);
+  });
+
+  it("(the navigation menu, before the first scene) too", () => {
+    const p = plan(two(), { kind: "add-asterism", target: "b1", where: "before" });
+    expect(ids(p, 0)).toEqual(["a1", "asterism"]);
+    expect(ids(p, 1)).toEqual(["b1"]);
+  });
+
+  it("in the first chapter there is nothing before: it stays at the start", () => {
+    const p = plan(two(), { kind: "insert-asterism", id: "a1", before: [], after: ["x"] });
+    expect(ids(p, 0)).toEqual(["asterism", "a1"]);
+  });
+
+  it("is refused where the chapter before already ends with one, or cannot be rewritten", () => {
+    const withStar = two();
+    withStar[0].scenes.push({ id: "star", kind: "asterism", title: "*", collapsed: false, paragraphs: [] });
+    expect(planStructure(withStar, { kind: "insert-asterism", id: "b1", before: [], after: ["y"] }, ctx)).toEqual({ error: "Il y a déjà un astérisme ici." });
+    const unavailable = two();
+    unavailable[0].note = "illisible";
+    expect(planStructure(unavailable, { kind: "add-asterism", target: "b1", where: "before" }, ctx)).toHaveProperty("error");
+  });
+});

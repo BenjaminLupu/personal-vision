@@ -104,6 +104,21 @@ function firstScene(chapters: Chapter[], chapterId: string): number {
 /** What the operation would change nothing about (a drop where the item already is). */
 export type Nothing = { noop: true };
 
+/** An asterism that belongs before the first scene of a chapter goes at the end of the chapter before it
+ * (between its last scene and this chapter), not between this chapter's title and its first scene. In the
+ * first chapter, there is nothing before: it goes at the start. Returns why it cannot be done, if it cannot. */
+function placeBeforeFirst(drafts: PlannedChapter[], draft: PlannedChapter, asterism: Scene): string | null {
+  const before = drafts[drafts.indexOf(draft) - 1];
+  if (!before) {
+    draft.scenes = [asterism, ...draft.scenes];
+    return null;
+  }
+  if (before.chapter.unloaded || before.chapter.note) return unavailable(before.chapter);
+  if (before.scenes.length && isAsterism(before.scenes[before.scenes.length - 1])) return "Il y a déjà un astérisme ici.";
+  before.scenes = [...before.scenes, asterism];
+  return null;
+}
+
 export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Plan | { error: string } | Nothing {
   const drafts: PlannedChapter[] = chapters.map((chapter) => ({ chapter, scenes: chapter.scenes, filename: chapter.filename }));
   const archive: Plan["archive"] = [];
@@ -145,8 +160,14 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     const at = scenes.findIndex((s) => s.id === op.target) + (op.where === "after" ? 1 : 0);
     // two asterisms side by side would mean nothing
     if ((scenes[at - 1] && isAsterism(scenes[at - 1])) || (scenes[at] && isAsterism(scenes[at]))) return { error: "Il y a déjà un astérisme ici." };
-    scenes.splice(at, 0, asterism);
-    draft.scenes = scenes;
+    if (at === 0 && drafts.indexOf(draft) > 0) {
+      // before the first scene of a chapter: at the end of the chapter before, not between this chapter's title and its first scene
+      const why = placeBeforeFirst(drafts, draft, asterism);
+      if (why) return { error: why };
+    } else {
+      scenes.splice(at, 0, asterism);
+      draft.scenes = scenes;
+    }
     focusId = asterism.id;
   } else if (op.kind === "insert-asterism") {
     const draft = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
@@ -163,7 +184,11 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     if (atStart) {
       // at the very start of a scene: the asterism goes just before it, no empty scene is left behind
       if (previous && isAsterism(previous)) return { error: "Il y a déjà un astérisme ici." };
-      draft.scenes = [...draft.scenes.slice(0, k), star(), ...draft.scenes.slice(k)];
+      if (k === 0) {
+        const why = placeBeforeFirst(drafts, draft, star());
+        if (why) return { error: why };
+      }
+      if (k > 0) draft.scenes = [...draft.scenes.slice(0, k), star(), ...draft.scenes.slice(k)];
       focusId = scene.id;
     } else if (atEnd) {
       if (following && isAsterism(following)) return { error: "Il y a déjà un astérisme ici." };
