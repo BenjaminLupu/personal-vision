@@ -67,7 +67,8 @@
       onkeydown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          move(e.shiftKey ? -1 : 1);
+          if (total > 1) move(e.shiftKey ? -1 : 1);
+          else if (total === 1) void reveal(search.current); // the only occurrence: show it again
         }
       }}
     />
@@ -88,7 +89,7 @@
 <div class="panel-section">
   <div class="panel-section-label">Résultats</div>
   <div class="nav-count">
-    <button class="round-btn sm" title="Occurrence précédente" aria-label="Occurrence précédente" disabled={!total} onclick={() => move(-1)}>
+    <button class="round-btn sm" title="Occurrence précédente" aria-label="Occurrence précédente" disabled={total < 2} onclick={() => move(-1)}>
       <Icon name="left" size={16} />
     </button>
     <div class="count" aria-live="polite">
@@ -100,7 +101,7 @@
         <b>{search.index + 1}</b> sur <b>{total}</b> <mark class="hit">occurrence{total > 1 ? "s" : ""}</mark> · {chapterCount} chapitre{chapterCount > 1 ? "s" : ""}
       {/if}
     </div>
-    <button class="round-btn sm" title="Occurrence suivante" aria-label="Occurrence suivante" disabled={!total} onclick={() => move(1)}>
+    <button class="round-btn sm" title="Occurrence suivante" aria-label="Occurrence suivante" disabled={total < 2} onclick={() => move(1)}>
       <Icon name="right" size={16} />
     </button>
   </div>
