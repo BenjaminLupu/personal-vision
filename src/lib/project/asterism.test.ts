@@ -128,3 +128,51 @@ describe("adding an asterism from the navigation", () => {
     expect(planStructure(chapters, { kind: "add-asterism", target: "s1", where: "after" }, ctx)).toHaveProperty("error");
   });
 });
+
+describe("the asterism button, depending on where the cursor is", () => {
+  const kinds = (p: Plan) => p.chapters[0].scenes.map((s) => s.kind ?? s.id);
+  const only = (scenes: Chapter["scenes"]): Chapter[] => [{ ...chapter(), scenes }];
+  const scene = (id: string, paragraphs = ["texte"]) => ({ id, title: id, collapsed: false, paragraphs });
+  const star = { id: "star", kind: "asterism" as const, title: "*", collapsed: false, paragraphs: [] };
+
+  it("at the end of a scene that another scene follows: just the asterism, no new scene", () => {
+    const p = plan([chapter()].map((c) => ({ ...c, scenes: [scene("s1"), scene("s2")] })), { kind: "insert-asterism", id: "s1", before: ["texte"], after: [] });
+    expect(kinds(p)).toEqual(["s1", "asterism", "s2"]);
+    expect(p.focusId).toBe("s2"); // the cursor goes to the start of the scene that follows
+    expect(p.chapters[0].scenes[0].rev).toBeUndefined(); // the text is untouched: its editor is not rebuilt
+  });
+
+  it("at the end of the last scene: the asterism and an empty scene to carry on in", () => {
+    const p = plan(only([scene("s1")]), { kind: "insert-asterism", id: "s1", before: ["texte"], after: [] });
+    expect(kinds(p)).toEqual(["s1", "asterism", p.chapters[0].scenes[2].id]);
+    expect(p.chapters[0].scenes[2]).toMatchObject({ title: "…", paragraphs: [] });
+    expect(p.focusId).toBe(p.chapters[0].scenes[2].id);
+  });
+
+  it("at the very start of a scene: the asterism goes before it, nothing is cut and no scene is left empty", () => {
+    const p = plan(only([scene("s1"), scene("s2")]), { kind: "insert-asterism", id: "s2", before: [], after: ["texte"] });
+    expect(kinds(p)).toEqual(["s1", "asterism", "s2"]);
+    expect(p.focusId).toBe("s2");
+  });
+
+  it("in an empty scene it counts as the end", () => {
+    const p = plan(only([scene("s1", []), scene("s2")]), { kind: "insert-asterism", id: "s1", before: [], after: [] });
+    expect(kinds(p)).toEqual(["s1", "asterism", "s2"]);
+  });
+
+  it("does nothing, with a message, where an asterism already is next to the place", () => {
+    const atEnd = planStructure(only([scene("s1"), star, scene("s2")]), { kind: "insert-asterism", id: "s1", before: ["texte"], after: [] }, ctx);
+    expect(atEnd).toEqual({ error: "Il y a déjà un astérisme ici." });
+    const atStart = planStructure(only([scene("s1"), star, scene("s2")]), { kind: "insert-asterism", id: "s2", before: [], after: ["texte"] }, ctx);
+    expect(atStart).toEqual({ error: "Il y a déjà un astérisme ici." });
+    // from the navigation too
+    expect(planStructure(only([scene("s1"), star, scene("s2")]), { kind: "add-asterism", target: "s1", where: "after" }, ctx)).toEqual({ error: "Il y a déjà un astérisme ici." });
+  });
+
+  it("in the middle of the text still cuts the scene in two", () => {
+    const p = plan(only([scene("s1", ["a", "b"]), scene("s2")]), { kind: "insert-asterism", id: "s1", before: ["a"], after: ["b"] });
+    expect(kinds(p).slice(0, 2)).toEqual(["s1", "asterism"]);
+    expect(p.chapters[0].scenes[2].paragraphs).toEqual(["b"]);
+    expect(p.chapters[0].scenes).toHaveLength(4);
+  });
+});

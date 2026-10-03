@@ -14,8 +14,10 @@ export type Op =
   | { kind: "insert-scene"; target: string; where: "before" | "after" | "end" } // "end": target is a chapter
   | { kind: "delete"; id: string }
   | { kind: "move-chapter"; id: string; target: string; where: "before" | "after" }
-  // Astérisme (Mise en forme): the scene at the cursor is cut in two there, with an asterism
-  // between. `id` is the scene; `before` and `after` are its text on each side of the cursor.
+  // Astérisme (Mise en forme): an asterism at the cursor. In the middle of a scene's text the scene is
+  // cut in two there; at its start the asterism goes before it, at its end after it (with an empty scene
+  // to carry on in only when nothing follows). `id` is the scene; `before` and `after` are its text on
+  // each side of the cursor.
   | { kind: "insert-asterism"; id: string; before: string[]; after: string[] }
   // An asterism put before or after a scene, without touching any text (menu of the navigation).
   | { kind: "add-asterism"; target: string; where: "before" | "after" }
@@ -140,7 +142,10 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
     const asterism: Scene = { id: newId("s"), kind: "asterism", title: "*", collapsed: false, paragraphs: [] };
     const scenes = draft.scenes.slice();
-    scenes.splice(scenes.findIndex((s) => s.id === op.target) + (op.where === "after" ? 1 : 0), 0, asterism);
+    const at = scenes.findIndex((s) => s.id === op.target) + (op.where === "after" ? 1 : 0);
+    // two asterisms side by side would mean nothing
+    if ((scenes[at - 1] && isAsterism(scenes[at - 1])) || (scenes[at] && isAsterism(scenes[at]))) return { error: "Il y a déjà un astérisme ici." };
+    scenes.splice(at, 0, asterism);
     draft.scenes = scenes;
     focusId = asterism.id;
   } else if (op.kind === "insert-asterism") {
@@ -150,12 +155,36 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     const k = draft.scenes.findIndex((s) => s.id === op.id);
     const scene = draft.scenes[k];
     if (isAsterism(scene)) return { error: "Placez le curseur dans le texte d’une scène." };
-    // the first part keeps the scene (its title, its identity); its editor starts again from the new text
-    const head: Scene = { ...scene, paragraphs: op.before, rev: (scene.rev ?? 0) + 1 };
-    const asterism: Scene = { id: newId("s"), kind: "asterism", title: "*", collapsed: false, paragraphs: [] };
-    const next: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: op.after };
-    draft.scenes = [...draft.scenes.slice(0, k), head, asterism, next, ...draft.scenes.slice(k + 1)];
-    focusId = next.id;
+    const previous = draft.scenes[k - 1];
+    const following = draft.scenes[k + 1];
+    const star = (): Scene => ({ id: newId("s"), kind: "asterism", title: "*", collapsed: false, paragraphs: [] });
+    const atStart = op.before.length === 0 && op.after.length > 0;
+    const atEnd = op.after.length === 0; // (an empty scene counts as its end)
+    if (atStart) {
+      // at the very start of a scene: the asterism goes just before it, no empty scene is left behind
+      if (previous && isAsterism(previous)) return { error: "Il y a déjà un astérisme ici." };
+      draft.scenes = [...draft.scenes.slice(0, k), star(), ...draft.scenes.slice(k)];
+      focusId = scene.id;
+    } else if (atEnd) {
+      if (following && isAsterism(following)) return { error: "Il y a déjà un astérisme ici." };
+      if (following) {
+        // at the end of a scene that another scene follows: just the asterism, no new scene
+        draft.scenes = [...draft.scenes.slice(0, k + 1), star(), ...draft.scenes.slice(k + 1)];
+        focusId = following.id;
+      } else {
+        // at the end of the last scene: nothing follows, so an empty scene is made to carry on writing in
+        const next: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: [] };
+        draft.scenes = [...draft.scenes, star(), next];
+        focusId = next.id;
+      }
+    } else {
+      // in the middle of the text: the scene is cut in two with the asterism between. The first
+      // part keeps the scene (title, identity); its editor starts again from the new text
+      const head: Scene = { ...scene, paragraphs: op.before, rev: (scene.rev ?? 0) + 1 };
+      const next: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: op.after };
+      draft.scenes = [...draft.scenes.slice(0, k), head, star(), next, ...draft.scenes.slice(k + 1)];
+      focusId = next.id;
+    }
   } else if (op.kind === "copy-chapter") {
     const src = drafts.find((d) => d.chapter.id === op.id);
     const at = drafts.findIndex((d) => d.chapter.id === op.target);
