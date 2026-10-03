@@ -4,6 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
+import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 
 export type FileState = "local" | "online-only";
 export type ChapterFile = { filename: string; state: FileState };
@@ -60,6 +61,15 @@ export async function pickSkillFile(): Promise<string | null> {
 export const exportDocx = (path: string, model: unknown) => invoke<void>("export_docx", { path, export: model });
 export async function pickExportFile(defaultName: string): Promise<string | null> {
   return save({ title: "Exporter le roman", defaultPath: defaultName, filters: [{ name: "Document Word", extensions: ["docx"] }] });
+}
+
+/** The system clipboard, as text (the browser's own in a plain browser, where there is no backend). */
+export async function clipboardRead(): Promise<string> {
+  return inTauri() ? ((await readText()) ?? "") : navigator.clipboard.readText();
+}
+export async function clipboardWrite(text: string): Promise<void> {
+  if (inTauri()) await writeText(text);
+  else await navigator.clipboard.writeText(text);
 }
 
 /** Asks before something is deleted; a plain browser confirm outside the app. */

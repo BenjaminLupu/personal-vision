@@ -6,6 +6,7 @@ import type { EditorView } from "prosemirror-view";
 import { toggleMark } from "prosemirror-commands";
 import { schema } from "$lib/editor/schema";
 import { docToBlocks } from "$lib/editor/convert";
+import { cutTransaction, pasteTransaction, selectedPlainText } from "$lib/editor/clipboard";
 
 function markActive(state: EditorState, type: MarkType): boolean {
   // (not destructured: `$from` as a variable name is reserved by Svelte in this file type)
@@ -60,6 +61,31 @@ class ActiveEditor {
     const pos = selection.$head.pos;
     const blocks = (from: number, to: number) => docToBlocks(schema.topNodeType.create(null, doc.slice(from, to).content));
     return { sceneId, before: blocks(0, pos), after: blocks(pos, doc.content.size) };
+  }
+
+  /** Something is selected in the editor last used (what Couper and Copier of the menu act on). */
+  get hasSelection(): boolean {
+    return !!this.view && !this.view.state.selection.empty;
+  }
+  /** The text of the selection, as Copier puts it in the clipboard. */
+  selectionText(): string {
+    return this.view ? selectedPlainText(this.view.state) : "";
+  }
+  /** Couper: the selection is removed (the caller has copied it). */
+  cut(): boolean {
+    const tr = this.view && cutTransaction(this.view.state);
+    if (!this.view || !tr) return false;
+    this.view.dispatch(tr);
+    this.view.focus();
+    return true;
+  }
+  /** Coller: the text replaces the selection, as plain text. */
+  paste(text: string): boolean {
+    const tr = this.view && pasteTransaction(this.view.state, text);
+    if (!this.view || !tr) return false;
+    this.view.dispatch(tr);
+    this.view.focus();
+    return true;
   }
 
   attach(view: EditorView) {

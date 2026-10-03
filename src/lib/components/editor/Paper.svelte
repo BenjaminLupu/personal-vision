@@ -11,23 +11,52 @@
   import { runStructure } from "$lib/project/structure";
   import { isAsterism } from "$lib/project/scenes";
   import { exchange } from "$lib/stores/exchange.svelte";
+  import * as api from "$lib/project/api";
   import SceneEditor from "./SceneEditor.svelte";
   import ClaudeBanner from "./ClaudeBanner.svelte";
   import ChangeGutter from "./ChangeGutter.svelte";
   import ChangePopover from "./ChangePopover.svelte";
   import EditableTitle from "./EditableTitle.svelte";
 
-  // Cut/copy/paste work from the keyboard inside an editor; these menu entries
-  // are still placeholders (the clipboard needs a permission flow, see PLAN-DEV).
-  const notYet = () => toast.show("Pas encore disponible : utilisez le clavier (Ctrl+X, Ctrl+C, Ctrl+V).");
+  // Right click on the text: Couper, Copier and Coller act on the selection of the editor under the pointer,
+  // through the system clipboard (the keyboard shortcuts keep working as before). Elsewhere in the page (a
+  // title, the margin) only Rechercher is offered. While Claude works on the text nothing can be cut or pasted.
+  async function copyOut(cut: boolean) {
+    const text = activeEditor.selectionText();
+    if (!text) return;
+    try {
+      await api.clipboardWrite(text);
+      if (cut) activeEditor.cut();
+    } catch (e) {
+      toast.show("Presse-papiers inaccessible — " + api.describeError(e));
+    }
+  }
+  async function pasteIn() {
+    try {
+      const text = await api.clipboardRead();
+      if (!text) toast.show("Le presse-papiers est vide.");
+      else activeEditor.paste(text);
+    } catch (e) {
+      toast.show("Presse-papiers inaccessible — " + api.describeError(e));
+    }
+  }
   function textMenu(e: MouseEvent) {
     e.preventDefault();
+    const find: MenuEntry = { label: "Rechercher", shortcut: "Ctrl+F", action: () => search.open() };
+    const inText = e.target instanceof Element && e.target.closest(".ProseMirror");
+    if (!inText) {
+      contextMenu.showAt(e.clientX, e.clientY, [find]);
+      return;
+    }
+    // the selection of the editor that was clicked (its focus has just made it the active one)
+    const mine = !!activeEditor.view && activeEditor.view.dom.contains(e.target as Node);
+    const selected = mine && activeEditor.hasSelection;
     const items: MenuEntry[] = [
-      { label: "Couper", shortcut: "Ctrl+X", action: notYet },
-      { label: "Copier", shortcut: "Ctrl+C", action: notYet },
-      { label: "Coller", shortcut: "Ctrl+V", action: notYet },
+      { label: "Couper", shortcut: "Ctrl+X", disabled: !selected || exchange.locked, action: () => void copyOut(true) },
+      { label: "Copier", shortcut: "Ctrl+C", disabled: !selected, action: () => void copyOut(false) },
+      { label: "Coller", shortcut: "Ctrl+V", disabled: !mine || exchange.locked, action: () => void pasteIn() },
       { sep: true },
-      { label: "Rechercher", shortcut: "Ctrl+F", action: () => search.open() }
+      find
     ];
     contextMenu.showAt(e.clientX, e.clientY, items);
   }
