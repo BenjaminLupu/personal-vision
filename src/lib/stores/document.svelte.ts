@@ -15,7 +15,6 @@ import { plainText } from "$lib/project/inline";
 export type Scene = {
   id: string;
   title: string;
-  occurrences?: number;
   collapsed: boolean;
   paragraphs: string[];
 };
@@ -31,7 +30,6 @@ export type Chapter = {
   rev?: number; // bumped when the chapter is replaced from disk, so its editors are rebuilt
   unloaded: boolean; // OneDrive "fichier en ligne uniquement" (see GUIDE.md, D1)
   mounted: boolean; // currently loaded into the paper (see GUIDE.md, B2)
-  occurrences?: number;
   scenes: Scene[];
 };
 
@@ -69,13 +67,11 @@ function initialChapters(): Chapter[] {
       name: "La traversée",
       unloaded: false,
       mounted: true,
-      occurrences: 5,
       scenes: [
-        { id: "s3", title: "Départ à l’aube", occurrences: 2, collapsed: true, paragraphs: ["…"] },
+        { id: "s3", title: "Départ à l’aube", collapsed: true, paragraphs: ["…"] },
         {
           id: "s4",
           title: "La tempête",
-          occurrences: 3,
           collapsed: false,
           paragraphs: [
             "Le vent tourna avant midi. Aldric sentit la mer changer sous la coque, comme une bête qui se réveille, et il serra la barre à s’en blanchir les doigts.",

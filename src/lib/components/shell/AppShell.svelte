@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "$lib/components/Icon.svelte";
   import { panels } from "$lib/stores/panels.svelte";
+  import { search } from "$lib/stores/search.svelte";
   import TitleBar from "./TitleBar.svelte";
   import StatusBar from "./StatusBar.svelte";
   import NavigationPanel from "$lib/components/nav/NavigationPanel.svelte";
@@ -60,6 +61,12 @@
 
 <svelte:window
   onkeydown={(e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {
+      // Ctrl+F: the search tab opens, with the selected text as the query
+      e.preventDefault();
+      search.open();
+      return;
+    }
     // Tab is dedicated to the side panels, everywhere — in the text and in the
     // fields too: it never moves the focus from one element to the next.
     if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;

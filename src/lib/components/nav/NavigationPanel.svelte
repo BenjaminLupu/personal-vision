@@ -5,6 +5,7 @@
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
+  import { search } from "$lib/stores/search.svelte";
   import { runStructure } from "$lib/project/structure";
   import type { Op } from "$lib/project/plan";
   import { prefixFor } from "$lib/project/styles";
@@ -301,8 +302,8 @@
           <Icon name="cloud-off" size={16} />
         {:else if c.scenes.length === 0}
           <span class="note">{c.note ?? "vide"}</span>
-        {:else if c.occurrences}
-          <span class="badge" title="{c.occurrences} occurrences">{c.occurrences}</span>
+        {:else if search.perChapter.get(c.id)}
+          <span class="badge" title="{search.perChapter.get(c.id)} occurrences">{search.perChapter.get(c.id)}</span>
         {/if}
       </div>
       {#if c.unloaded}
@@ -344,7 +345,7 @@
               {:else}
                 <span class="name">{s.title}</span>
               {/if}
-              {#if s.occurrences}<span class="badge">{s.occurrences}</span>{/if}
+              {#if search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
             </div>
           {/each}
         </div>

@@ -1,73 +1,112 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
+  import { search } from "$lib/stores/search.svelte";
+  import { toast } from "$lib/stores/toast.svelte";
+  import { reveal } from "$lib/search/reveal";
 
-  // Phase 1: static placeholders (no real search index yet — see PLAN-DEV.md,
-  // phase 5). Previous/next/validate/reject all move the same counter.
-  const TOTAL_MATCHES = 12;
-  let matchIndex = $state(2);
-  let query = $state("mer");
-  let replacement = $state("");
-  let toggles = $state({ case: false, word: false, regex: false, accents: true });
-  let showReplaceWarn = $state(false);
+  let queryEl: HTMLInputElement | undefined = $state();
 
-  function moveMatch(delta: number) {
-    matchIndex = ((matchIndex - 1 + delta + TOTAL_MATCHES) % TOTAL_MATCHES) + 1;
+  const chapterCount = $derived(search.perChapter.size);
+  const total = $derived(search.hits.length);
+
+  // The search runs as the query or an option changes; the page then goes to the
+  // first occurrence from where the cursor is (after a short pause, so typing is not
+  // interrupted by the page moving).
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    void search.query;
+    void JSON.stringify(search.options);
+    clearTimeout(pause);
+    if (!search.query) return;
+    pause = setTimeout(() => {
+      search.select(search.nearest());
+      void reveal(search.current);
+    }, 250);
+    return () => clearTimeout(pause);
+  });
+
+  // Ctrl+F: the field takes the focus, with its text selected.
+  $effect(() => {
+    if (!search.focusRequest) return;
+    void tick().then(() => {
+      queryEl?.focus();
+      queryEl?.select();
+    });
+  });
+
+  function move(delta: 1 | -1) {
+    search.step(delta);
+    void reveal(search.current);
   }
+
+  // Replacing comes with the next step; the controls are in place.
+  const notYet = () => toast.show("Le remplacement arrive à l’étape suivante de la phase 5.");
 </script>
 
 <div class="panel-section">
   <div class="panel-section-label">Paramètres</div>
   <div class="field">
     <label for="q">Rechercher</label>
-    <input id="q" type="text" bind:value={query} />
+    <input
+      id="q"
+      type="text"
+      spellcheck="false"
+      bind:this={queryEl}
+      bind:value={search.query}
+      onkeydown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          move(e.shiftKey ? -1 : 1);
+        }
+      }}
+    />
   </div>
   <div class="field">
     <label for="r">Remplacer par</label>
-    <input id="r" type="text" placeholder="Texte de remplacement" bind:value={replacement} />
+    <input id="r" type="text" spellcheck="false" placeholder="Texte de remplacement" bind:value={search.replacement} />
   </div>
   <div class="toggles" role="group" aria-label="Options de recherche">
-    <button class="toggle" aria-pressed={toggles.case} title="Respecter la casse" onclick={() => (toggles.case = !toggles.case)}>Aa</button>
-    <button class="toggle" aria-pressed={toggles.word} title="Mot entier" onclick={() => (toggles.word = !toggles.word)}>ab</button>
-    <button class="toggle" aria-pressed={toggles.regex} title="Expression régulière" onclick={() => (toggles.regex = !toggles.regex)}>.*</button>
-    <button class="toggle" aria-pressed={toggles.accents} title="Ignorer les accents" onclick={() => (toggles.accents = !toggles.accents)}>é</button>
+    <button class="toggle" aria-pressed={search.options.caseSensitive} title="Respecter la casse" onclick={() => (search.options.caseSensitive = !search.options.caseSensitive)}>Aa</button>
+    <button class="toggle" aria-pressed={search.options.wholeWord} title="Mot entier" onclick={() => (search.options.wholeWord = !search.options.wholeWord)}>ab</button>
+    <button class="toggle" aria-pressed={search.options.regex} title="Expression régulière" onclick={() => (search.options.regex = !search.options.regex)}>.*</button>
+    <button class="toggle" aria-pressed={search.options.ignoreAccents} title="Ignorer les accents" onclick={() => (search.options.ignoreAccents = !search.options.ignoreAccents)}>é</button>
   </div>
 </div>
 
 <div class="panel-section">
   <div class="panel-section-label">Résultats</div>
   <div class="nav-count">
-    <button class="round-btn sm" title="Occurrence précédente" aria-label="Occurrence précédente" onclick={() => moveMatch(-1)}>
+    <button class="round-btn sm" title="Occurrence précédente" aria-label="Occurrence précédente" disabled={!total} onclick={() => move(-1)}>
       <Icon name="left" size={16} />
     </button>
-    <div class="count"><b>{matchIndex}</b> sur <b>{TOTAL_MATCHES}</b> <mark class="hit">occurrences</mark> · 4 chapitres</div>
-    <button class="round-btn sm" title="Occurrence suivante" aria-label="Occurrence suivante" onclick={() => moveMatch(1)}>
+    <div class="count" aria-live="polite">
+      {#if search.error}
+        {search.error}
+      {:else if !search.query}
+        Saisissez un texte à chercher
+      {:else if !total}
+        Aucune <mark class="hit">occurrence</mark>
+      {:else}
+        <b>{search.index + 1}</b> sur <b>{total}</b> <mark class="hit">occurrences</mark> · {chapterCount} chapitre{chapterCount > 1 ? "s" : ""}
+      {/if}
+    </div>
+    <button class="round-btn sm" title="Occurrence suivante" aria-label="Occurrence suivante" disabled={!total} onclick={() => move(1)}>
       <Icon name="right" size={16} />
     </button>
   </div>
   <div class="round-actions">
-    <button class="round-btn accept" title="Valider (remplace et passe à la suivante)" aria-label="Valider" onclick={() => moveMatch(1)}>
+    <button class="round-btn accept" title="Valider (remplace et passe à la suivante)" aria-label="Valider" onclick={notYet}>
       <Icon name="check" size={16} />
     </button>
-    <button class="round-btn reject" title="Refuser (passe à la suivante sans remplacer)" aria-label="Refuser" onclick={() => moveMatch(1)}>
+    <button class="round-btn reject" title="Refuser (passe à la suivante sans remplacer)" aria-label="Refuser" onclick={() => move(1)}>
       <Icon name="x" size={16} />
     </button>
   </div>
 </div>
 
 <div class="panel-section">
-  <div class="center-actions"><button class="btn" onclick={() => (showReplaceWarn = true)}>Tout remplacer</button></div>
-  {#if showReplaceWarn}
-    <div class="warn">
-      <Icon name="warn" size={16} />
-      <div>
-        <b>12 remplacements dans 4 chapitres.</b><br />Vous pourrez annuler le dernier remplacement global.
-        <div class="row-actions" style="margin-top:8px">
-          <button class="btn primary">Confirmer</button>
-          <button class="btn" onclick={() => (showReplaceWarn = false)}>Annuler</button>
-        </div>
-      </div>
-    </div>
-  {/if}
+  <div class="center-actions"><button class="btn" onclick={notYet}>Tout remplacer</button></div>
 </div>
 
 <style>

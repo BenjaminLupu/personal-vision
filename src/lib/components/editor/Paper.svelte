@@ -7,6 +7,7 @@
   import { prefixFor } from "$lib/project/styles";
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
+  import { search } from "$lib/stores/search.svelte";
   import SceneEditor from "./SceneEditor.svelte";
   import EditableTitle from "./EditableTitle.svelte";
 
@@ -20,7 +21,7 @@
       { label: "Copier", shortcut: "Ctrl+C", action: notYet },
       { label: "Coller", shortcut: "Ctrl+V", action: notYet },
       { sep: true },
-      { label: "Rechercher", shortcut: "Ctrl+F", action: notYet }
+      { label: "Rechercher", shortcut: "Ctrl+F", action: () => search.open() }
     ];
     contextMenu.showAt(e.clientX, e.clientY, items);
   }

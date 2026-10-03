@@ -14,11 +14,22 @@
   import { blocksToDoc, docToBlocks, textToSlice } from "$lib/editor/convert";
   import { doc } from "$lib/stores/document.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
+  import { search } from "$lib/stores/search.svelte";
+  import { searchPlugin } from "$lib/editor/searchPlugin";
 
   let { sceneId, blocks }: { sceneId: string; blocks: string[] } = $props();
 
   const SYNC_MS = 250;
   let host: HTMLDivElement | undefined = $state();
+  let editor: EditorView | undefined;
+
+  // The highlights follow the search: a transaction with a meta makes the editor
+  // ask the plugin for its decorations again.
+  $effect(() => {
+    void search.matcher;
+    void search.current;
+    editor?.dispatch(editor.state.tr.setMeta("search", true));
+  });
 
   onMount(() => {
     let pending: ReturnType<typeof setTimeout> | undefined;
@@ -27,6 +38,7 @@
         doc: blocksToDoc(blocks),
         plugins: [
           history(),
+          searchPlugin(sceneId),
           keymap({
             "Mod-z": undo,
             "Mod-y": redo,
@@ -71,6 +83,8 @@
       }
     });
 
+    editor = view;
+
     function sync() {
       clearTimeout(pending);
       pending = undefined;
@@ -86,6 +100,7 @@
       activeEditor.unregister(sceneId, view);
       activeEditor.detach(view);
       view.destroy();
+      editor = undefined;
     };
   });
 </script>
@@ -95,6 +110,14 @@
 <style>
   .scene-editor :global(.ProseMirror) {
     outline: none;
+  }
+  .scene-editor :global(.search-hit) {
+    background: var(--hit);
+    color: var(--hit-text);
+    border-radius: 2px;
+  }
+  .scene-editor :global(.search-hit.current) {
+    background: var(--hit-current);
   }
   .scene-editor :global(.ProseMirror p) {
     margin: 0 0 12px;
