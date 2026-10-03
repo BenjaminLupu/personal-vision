@@ -69,6 +69,14 @@ textarea:focus-visible {
   border-radius: var(--radius);
   color: var(--muted);
 }
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.icon-btn:disabled:hover {
+  background: none;
+  color: var(--muted);
+}
 .icon-btn:hover {
   background: var(--hover);
   color: var(--accent);

@@ -8,6 +8,7 @@
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import { search } from "$lib/stores/search.svelte";
+  import { newProject, openProjectFromDialog } from "$lib/project/session";
   import SceneEditor from "./SceneEditor.svelte";
   import EditableTitle from "./EditableTitle.svelte";
 
@@ -153,6 +154,16 @@
   onmousedown={(e) => e.target === editorEl && unpin()}
   onkeydown={(e) => SCROLL_KEYS.includes(e.key) && unpin()}
 >
+  {#if !doc.project && !doc.demo}
+    <div class="empty-state">
+      <p class="empty-title">Aucun projet ouvert</p>
+      <p class="empty-hint">Ouvrez un projet existant, ou créez-en un nouveau.</p>
+      <div class="empty-actions">
+        <button class="btn" onclick={() => void openProjectFromDialog()}>Ouvrir un projet</button>
+        <button class="btn primary" onclick={() => void newProject()}>Nouveau projet</button>
+      </div>
+    </div>
+  {:else}
   <article class="paper" style:--zoom={formatState.screenZoom / 100}>
     <div class="top-sentinel" bind:this={topSentinel}></div>
     {#each mountedChapters as c, ci (c.id)}
@@ -194,9 +205,33 @@
       {#if doc.hasUnmountedAfter}↓ les chapitres suivants se chargent en défilant{/if}
     </div>
   </article>
+  {/if}
 </main>
 
 <style>
+  .empty-state {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--muted);
+    font-family: var(--ui-font);
+    text-align: center;
+  }
+  .empty-title {
+    margin: 0;
+    font-size: 17px;
+    color: var(--text);
+  }
+  .empty-hint {
+    margin: 0 0 14px;
+  }
+  .empty-actions {
+    display: flex;
+    gap: 10px;
+  }
   .editor {
     flex: 1;
     min-width: 0;

@@ -100,6 +100,12 @@ fn write_chapter(filename: String, text: String, state: State<AppState>) -> Resu
     project::write_chapter(&open.root, &filename, &text)
 }
 
+/// Creates the first chapter of a new project in an empty folder (the interface then opens it).
+#[tauri::command]
+fn create_project(path: String, filename: String, text: String) -> Result<(), AppError> {
+    project::create_project(std::path::Path::new(&path), &filename, &text)
+}
+
 #[tauri::command]
 fn apply_changes(changes: project::Changes, state: State<AppState>) -> Result<(), AppError> {
     let guard = state.project.lock().unwrap();
@@ -118,7 +124,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, apply_changes, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, apply_changes, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

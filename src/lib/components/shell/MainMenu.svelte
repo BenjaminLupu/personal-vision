@@ -3,7 +3,8 @@
   import { mainMenu } from "$lib/stores/mainMenu.svelte";
   import { panels } from "$lib/stores/panels.svelte";
   import { rightTabs, TAB_TITLES, type TabName } from "$lib/stores/rightTabs.svelte";
-  import { closeWindow, openProjectFromDialog } from "$lib/project/session";
+  import { closeProject, newProject, openProjectFromDialog } from "$lib/project/session";
+  import { doc } from "$lib/stores/document.svelte";
   import { save } from "$lib/stores/save.svelte";
 
   let menuEl: HTMLDivElement | undefined = $state();
@@ -62,10 +63,19 @@
     <div class="group-label">Projet</div>
     <button
       class="item"
+      class:disabled={!doc.project}
+      disabled={!doc.project}
       onclick={() => {
         mainMenu.close();
         void save.saveNow();
       }}>Enregistrer<span class="kbd">Ctrl+S</span></button
+    >
+    <button
+      class="item"
+      onclick={() => {
+        mainMenu.close();
+        void newProject();
+      }}>Nouveau</button
     >
     <button
       class="item"
@@ -78,9 +88,11 @@
     <button class="item">Exporter</button>
     <button
       class="item"
+      class:disabled={!doc.project}
+      disabled={!doc.project}
       onclick={() => {
         mainMenu.close();
-        void closeWindow();
+        void closeProject();
       }}>Fermer</button
     >
     <hr />

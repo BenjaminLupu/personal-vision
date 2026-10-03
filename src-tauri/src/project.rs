@@ -191,6 +191,22 @@ pub fn apply_changes(root: &Path, changes: &Changes) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Creates a project in an empty folder: its first chapter file, written the same
+/// careful way as any other. A folder that already holds anything is refused, so a
+/// new project can never be mixed with other files.
+pub fn create_project(root: &Path, filename: &str, text: &str) -> Result<(), AppError> {
+    if !root.is_dir() {
+        return Err(AppError::new("not-a-folder", format!("« {} » n'est pas un dossier.", root.display())));
+    }
+    if fs::read_dir(root)?.next().is_some() {
+        return Err(AppError::new(
+            "not-empty",
+            "Ce dossier n'est pas vide : choisissez un dossier vide (la boîte permet d'en créer un), ou utilisez « Ouvrir » pour un projet existant.",
+        ));
+    }
+    write_chapter(root, filename, text)
+}
+
 pub fn read_styles(root: &Path) -> Option<String> {
     fs::read_to_string(root.join("resources").join("styles.yaml")).ok()
 }
@@ -358,6 +374,26 @@ mod tests {
     fn removing_a_file_that_is_already_gone_is_not_an_error() {
         let dir = tempdir().unwrap();
         apply_changes(dir.path(), &Changes { remove: vec!["09-gone.md".into()], ..Default::default() }).unwrap();
+    }
+
+    #[test]
+    fn a_project_is_created_only_in_an_empty_folder() {
+        let dir = tempdir().unwrap();
+        create_project(dir.path(), "01-sans-titre.md", "# Chapitre 1 – …
+").unwrap();
+        assert_eq!(fs::read_to_string(dir.path().join("01-sans-titre.md")).unwrap(), "# Chapitre 1 – …
+");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1, "no temporary file is left");
+        // now it holds a file: a second project is refused and the file is untouched
+        assert_eq!(create_project(dir.path(), "02-x.md", "autre").unwrap_err().code, "not-empty");
+        assert_eq!(fs::read_to_string(dir.path().join("01-sans-titre.md")).unwrap(), "# Chapitre 1 – …
+");
+        // any file counts, even one that is not a chapter
+        let other = tempdir().unwrap();
+        fs::write(other.path().join("notes.txt"), "x").unwrap();
+        assert_eq!(create_project(other.path(), "01-a.md", "x").unwrap_err().code, "not-empty");
+        assert_eq!(create_project(&dir.path().join("missing"), "01-a.md", "x").unwrap_err().code, "not-a-folder");
+        assert_eq!(create_project(tempdir().unwrap().path(), "../evil.md", "x").unwrap_err().code, "invalid-name");
     }
 
     #[test]

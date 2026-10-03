@@ -47,8 +47,12 @@ export async function confirmReplaceAll(message: string): Promise<boolean> {
   return ask(message, { title: "Tout remplacer", kind: "warning", okLabel: "Remplacer", cancelLabel: "Annuler" });
 }
 
-export async function pickProjectFolder(): Promise<string | null> {
-  const picked = await open({ directory: true, multiple: false, title: "Ouvrir un projet" });
+/** Writes the first chapter of a new project into an empty folder (the folder is then opened). */
+export const createProject = (path: string, filename: string, text: string) => invoke<void>("create_project", { path, filename, text });
+
+/** The native folder box (it lets the user create a folder, which is how a new project gets its place). */
+export async function pickProjectFolder(title = "Ouvrir un projet"): Promise<string | null> {
+  const picked = await open({ directory: true, multiple: false, title });
   return typeof picked === "string" ? picked : null;
 }
 

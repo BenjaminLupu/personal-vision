@@ -16,6 +16,12 @@ type SceneChange = { sceneId: string; before: string[]; after: string[] };
 /** The last global replacement, kept so it can be undone (until the project is closed). */
 let lastGlobal: SceneChange[] = [];
 
+/** The project was closed: the last global replacement can no longer be undone. */
+export function clearGlobalUndo() {
+  lastGlobal = [];
+  search.hasGlobalUndo = false;
+}
+
 function setParagraphs(sceneId: string, paragraphs: string[]) {
   const scene = doc.findScene(sceneId);
   if (!scene) return;

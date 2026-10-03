@@ -35,6 +35,14 @@ class SaveStore {
     this.maxWait = undefined;
   }
 
+  /** The project was closed: nothing is pending and nothing has been saved. */
+  reset() {
+    this.clearTimers();
+    this.state = "saved";
+    this.error = "";
+    this.lastSaved = null;
+  }
+
   schedule() {
     if (this.state !== "error") this.state = "dirty";
     clearTimeout(this.idle);

@@ -110,9 +110,13 @@ export type PlannedEntry = { chapter: Chapter; scenes: Scene[]; filename?: strin
 export type ClipboardEntry = { cut: boolean; kind: "chapter" | "scene"; id: string };
 
 class DocumentStore {
-  chapters = $state<Chapter[]>(initialChapters());
-  currentChapterId = $state("c2");
-  currentSceneId = $state("s4");
+  // Nothing is open at the start: the editor opens empty (GUIDE.md, Projet vide).
+  chapters = $state<Chapter[]>([]);
+  currentChapterId = $state("");
+  currentSceneId = $state("");
+
+  /** The sample chapters of the mockups are showing (development preview in a plain browser only). */
+  demo = $state(false);
 
   /** A click in the navigation is scrolling the page to its target: nothing else
    * may move the scroll position meanwhile (loading the previous chapter would). */
@@ -140,7 +144,7 @@ class DocumentStore {
    * scrolling — falling back to the cursor's chapter before anything is read. */
   currentFilename = $derived(
     (this.chapters.find((c) => c.id === this.readingChapterId) ?? this.chapters.find((c) => c.id === this.currentChapterId))?.filename ??
-      (this.project ? this.project.name : "02-la-traversee.md")
+      (this.project ? this.project.name : this.demo ? "02-la-traversee.md" : "")
   );
 
   /** Signs (spaces included) of every chapter that is loaded. */
@@ -241,7 +245,31 @@ class DocumentStore {
   }
 
   // ---- real project ----
-  /** Replaces the demo data with a project read from disk. Selection and the
+  /** The sample chapters of the mockups, for developing the interface in a plain browser. */
+  loadDemo() {
+    this.reset();
+    this.demo = true;
+    this.chapters = initialChapters();
+    this.currentChapterId = "c2";
+    this.currentSceneId = "s4";
+  }
+
+  /** Back to the empty editor: no project, nothing in the navigation or the paper. */
+  reset() {
+    this.project = null;
+    this.demo = false;
+    this.chapters = [];
+    this.currentChapterId = "";
+    this.currentSceneId = "";
+    this.selectedId = null;
+    this.clipboard = null;
+    this.readingId = null;
+    this.readingPinned = false;
+    this.navigating = false;
+    this.endDrag();
+  }
+
+  /** Replaces what is open (nothing, or the demo data) with a project read from disk. Selection and the
    * current position survive a reload (external change) when they still exist. */
   loadProject(meta: ProjectMeta, chapters: Chapter[], numbering: Numbering) {
     const sameProject = this.project?.path === meta.path;
@@ -263,6 +291,7 @@ class DocumentStore {
     const keepScene = was && find(was.scene);
     const keepSelection = was && find(was.selected);
     this.project = meta;
+    this.demo = false;
     this.numbering = numbering;
     this.chapters = chapters;
     const first = chapters.find((c) => !c.unloaded) ?? chapters[0];

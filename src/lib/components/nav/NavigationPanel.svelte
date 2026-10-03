@@ -354,7 +354,7 @@
   {/each}
 </div>
 <div class="tree-foot">
-  <button class="icon-btn" title="Ajouter un chapitre ou une scène" aria-haspopup="true" onclick={addMenu}>
+  <button class="icon-btn" title="Ajouter un chapitre ou une scène" aria-haspopup="true" disabled={!doc.project && !doc.demo} onclick={addMenu}>
     <Icon name="plus" size={16} />
   </button>
 </div>

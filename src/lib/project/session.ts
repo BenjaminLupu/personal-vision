@@ -8,8 +8,11 @@ import { doc, newId, type Chapter, type Scene } from "$lib/stores/document.svelt
 import { save } from "$lib/stores/save.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
-import { parseChapter, type ParsedChapter } from "./markdown";
-import { parseNumbering, type Numbering } from "./styles";
+import { DEFAULT_TITLE, parseChapter, type ParsedChapter } from "./markdown";
+import { DEFAULT_NUMBERING, parseNumbering, type Numbering } from "./styles";
+import { serializeChapter } from "./serialize";
+import { filenameFor } from "./plan";
+import { clearGlobalUndo } from "$lib/search/apply";
 import * as api from "./api";
 
 /** "03-les-hauts-plateaux.md" → "les hauts plateaux" (all we know of a chapter we cannot read). */
@@ -69,14 +72,41 @@ export async function openProjectFromDialog() {
   if (path) await openProject(path);
 }
 
-/** Closes the window — and with it the project, since one window holds one project.
- * Unsaved typing is written first by the close handler set up in `startProjectSession`. */
-export async function closeWindow() {
+/** Nouveau: a new project — one chapter with one scene — in an empty folder chosen in the native box
+ * (which can create it). Replaces what is open, after saving it. */
+export async function newProject() {
   if (!api.inTauri()) {
-    toast.show("Fermer n’a d’effet que dans l’application (pas dans le navigateur).");
+    toast.show("La création d’un projet nécessite l’application (pas le navigateur).");
     return;
   }
-  await getCurrentWindow().close();
+  const path = await api.pickProjectFolder("Nouveau projet : choisissez un dossier vide");
+  if (!path) return;
+  if (doc.dirtyChapters.length && !(await save.saveAll())) {
+    toast.show("Création annulée : des modifications n’ont pas pu être enregistrées.");
+    return;
+  }
+  try {
+    const text = serializeChapter({ name: DEFAULT_TITLE, scenes: [{ title: DEFAULT_TITLE, paragraphs: [] }] }, DEFAULT_NUMBERING, 1, 1);
+    await api.createProject(path, filenameFor(1, 2), text);
+  } catch (e) {
+    toast.show(api.describeError(e));
+    return;
+  }
+  await openProject(path);
+}
+
+/** Fermer: the project is closed, the editor stays and goes back to its empty state. What was typed
+ * is saved first; if that fails the project stays open. */
+export async function closeProject() {
+  if (!doc.project) return;
+  if (!(await save.saveAll())) {
+    toast.show("Fermeture annulée : des modifications n’ont pas pu être enregistrées.");
+    return;
+  }
+  await api.closeProject(); // releases the lock on the folder and stops watching it
+  doc.reset();
+  clearGlobalUndo();
+  save.reset();
 }
 
 /** Folds a change made outside the app into the open project. */
@@ -139,7 +169,11 @@ async function syncExternal(paths: string[]) {
  * outside the app, and saves what is pending when the window closes. Returns
  * a function that stops all of it. */
 export async function startProjectSession(): Promise<() => void> {
-  if (!api.inTauri()) return () => {};
+  if (!api.inTauri()) {
+    // developing the interface in a plain browser: "?demo" shows the sample chapters of the mockups
+    if (new URLSearchParams(location.search).has("demo")) doc.loadDemo();
+    return () => {};
+  }
 
   const startup = await api.startupProject();
   if (startup) await openProject(startup);

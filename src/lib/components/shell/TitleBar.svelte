@@ -56,11 +56,13 @@
   </button>
   <div class="title-group">
     <span class="filename">{doc.currentFilename}</span>
-    <span class="save-info">
-      {#key save.pulse}
-        <span class="dot" class:dirty={save.state === "dirty"} class:error={save.state === "error"} class:blink={save.pulse > 0} title={saveTitle}></span>
-      {/key}<span>{saveText}</span>
-    </span>
+    {#if doc.project || doc.demo}
+      <span class="save-info">
+        {#key save.pulse}
+          <span class="dot" class:dirty={save.state === "dirty"} class:error={save.state === "error"} class:blink={save.pulse > 0} title={saveTitle}></span>
+        {/key}<span>{saveText}</span>
+      </span>
+    {/if}
   </div>
   <div class="right">
     <button class="icon-btn" title="Basculer le thème clair/sombre" onclick={() => theme.toggle()}>
