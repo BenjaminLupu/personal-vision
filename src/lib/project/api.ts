@@ -3,7 +3,7 @@
 // stay on the Rust side (GUIDE.md, D1).
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { ask, open } from "@tauri-apps/plugin-dialog";
+import { ask, open, save } from "@tauri-apps/plugin-dialog";
 
 export type FileState = "local" | "online-only";
 export type ChapterFile = { filename: string; state: FileState };
@@ -49,6 +49,12 @@ export const writeExchange = (name: string, text: string) => invoke<void>("write
 export const deleteExchange = (name: string) => invoke<void>("delete_exchange", { name });
 /** A batch whose changes are all decided leaves `proposals/` for `archive/`. */
 export const archiveBatch = (name: string) => invoke<void>("archive_batch", { name });
+
+/** The skill for Claude Desktop, as a zip written where the author chooses (the native box asks where). */
+export const exportSkill = (path: string) => invoke<void>("export_skill", { path });
+export async function pickSkillFile(): Promise<string | null> {
+  return save({ title: "Enregistrer le skill pour Claude Desktop", defaultPath: "personalvision-skill.zip", filters: [{ name: "Archive ZIP", extensions: ["zip"] }] });
+}
 
 /** Asks before something is deleted; a plain browser confirm outside the app. */
 export async function confirmDelete(message: string, okLabel = "Supprimer"): Promise<boolean> {

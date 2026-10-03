@@ -5,6 +5,7 @@
   import FormatTab from "./FormatTab.svelte";
   import SearchTab from "./SearchTab.svelte";
   import ChangesTab from "./ChangesTab.svelte";
+  import ClaudeTab from "./ClaudeTab.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
 
   const names = Object.keys(TAB_TITLES) as TabName[];
@@ -16,6 +17,7 @@
       <button class="vtab" class:active={rightTabs.active === n} title={TAB_TITLES[n]} onclick={() => rightTabs.show(n)}>
         <Icon name={TAB_ICONS[n]} size={18} />
         {#if n === "changes" && exchange.placed.length}<span class="pip">{exchange.placed.length}</span>{/if}
+        {#if n === "claude" && exchange.locked}<span class="working"></span>{/if}
       </button>
     {/if}
   {/each}
@@ -35,8 +37,10 @@
       <FormatTab />
     {:else if rightTabs.active === "search"}
       <SearchTab />
-    {:else}
+    {:else if rightTabs.active === "changes"}
       <ChangesTab />
+    {:else}
+      <ClaudeTab />
     {/if}
   </section>
 </div>
@@ -78,6 +82,25 @@
     font-weight: 700;
     display: grid;
     place-items: center;
+  }
+  .working {
+    position: absolute;
+    top: 4px;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--chg);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--chg) 55%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 0 6px color-mix(in srgb, var(--chg) 0%, transparent);
+    }
   }
   .vtab:hover {
     background: var(--hover);

@@ -2,6 +2,7 @@ mod error;
 mod exchange;
 mod instance_lock;
 mod project;
+mod skill;
 mod sync_provider;
 mod watcher;
 
@@ -153,6 +154,12 @@ fn archive_batch(name: String, state: State<AppState>) -> Result<(), AppError> {
     exchange::archive(&open.root, &name)
 }
 
+/// Writes the skill for Claude Desktop (a zip to import in Claude's settings) at `path`.
+#[tauri::command]
+fn export_skill(path: String) -> Result<(), AppError> {
+    skill::write_zip(std::path::Path::new(&path))
+}
+
 #[tauri::command]
 fn close_project(state: State<AppState>) {
     *state.project.lock().unwrap() = None;
@@ -164,7 +171,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, export_skill, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

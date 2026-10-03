@@ -1,0 +1,71 @@
+//! The skill that teaches Claude to work on a PersonalVision project (see PROTOCOLE-IA.md). Its files
+//! live in `src-tauri/skill/personalvision/` and are built into the application, which hands them over
+//! as a zip to import in Claude Desktop (Paramètres › Fonctionnalités › Skills).
+
+use crate::error::AppError;
+use std::fs;
+use std::io::{Cursor, Write};
+use std::path::Path;
+use zip::write::SimpleFileOptions;
+
+/// Folder name inside the zip; it is also the skill's name.
+const FOLDER: &str = "personalvision";
+
+const FILES: [(&str, &str); 2] = [
+    ("SKILL.md", include_str!("../skill/personalvision/SKILL.md")),
+    ("FORMATS.md", include_str!("../skill/personalvision/FORMATS.md")),
+];
+
+fn zip_bytes() -> Result<Vec<u8>, zip::result::ZipError> {
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    for (name, text) in FILES {
+        // forward slashes, as the zip format wants (Claude unzips it on another system)
+        zip.start_file(format!("{FOLDER}/{name}"), options)?;
+        zip.write_all(text.as_bytes())?;
+    }
+    Ok(zip.finish()?.into_inner())
+}
+
+/// Writes the zip at `path`, replacing a file that is already there.
+pub fn write_zip(path: &Path) -> Result<(), AppError> {
+    let bytes = zip_bytes().map_err(|e| AppError::new("io", e.to_string()))?;
+    fs::write(path, bytes)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+    use tempfile::tempdir;
+
+    #[test]
+    fn the_zip_holds_the_skill_in_a_folder_named_after_it() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("personalvision-skill.zip");
+        write_zip(&path).unwrap();
+
+        let mut zip = zip::ZipArchive::new(fs::File::open(&path).unwrap()).unwrap();
+        let mut names: Vec<_> = zip.file_names().map(str::to_owned).collect();
+        names.sort();
+        assert_eq!(names, ["personalvision/FORMATS.md", "personalvision/SKILL.md"]);
+
+        let mut skill = String::new();
+        zip.by_name("personalvision/SKILL.md").unwrap().read_to_string(&mut skill).unwrap();
+        assert!(skill.starts_with("---\nname: personalvision\n"), "Claude reads the name from the first lines");
+    }
+
+    #[test]
+    fn the_skill_name_is_valid_for_claude() {
+        // lowercase letters, digits and hyphens only, and not the reserved words
+        assert!(FOLDER.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'));
+        assert!(!FOLDER.contains("claude") && !FOLDER.contains("anthropic"));
+    }
+
+    #[test]
+    fn the_description_fits_the_limit() {
+        let description = FILES[0].1.lines().find(|l| l.starts_with("description:")).unwrap();
+        assert!(description.len() - "description: ".len() <= 1024);
+    }
+}
