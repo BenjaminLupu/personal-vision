@@ -303,8 +303,6 @@
           <Icon name="cloud-off" size={16} />
         {:else if c.scenes.length === 0}
           <span class="note">{c.note ?? "vide"}</span>
-        {:else if search.perChapter.get(c.id)}
-          <span class="badge" title="{search.perChapter.get(c.id)} occurrences">{search.perChapter.get(c.id)}</span>
         {/if}
       </div>
       {#if c.unloaded}
