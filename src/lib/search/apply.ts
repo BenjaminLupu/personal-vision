@@ -24,7 +24,7 @@ function setParagraphs(sceneId: string, paragraphs: string[]) {
 }
 
 function replacer() {
-  return makeReplacer(search.query, search.options, search.replacement).replacer;
+  return makeReplacer(search.query, search.options, search.replacement);
 }
 
 /** Valider: replaces the current occurrence, then moves on to the next one. */

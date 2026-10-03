@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { blockText, makeMatcher, searchChapters, type SearchOptions } from "./engine";
 
-const base: SearchOptions = { caseSensitive: false, wholeWord: false, regex: false, ignoreAccents: false };
+const base: SearchOptions = { caseSensitive: false, wholeWord: false, ignoreAccents: false };
 const find = (query: string, text: string, o: Partial<SearchOptions> = {}) => {
-  const { matcher } = makeMatcher(query, { ...base, ...o });
+  const matcher = makeMatcher(query, { ...base, ...o });
   return matcher ? matcher(text) : null;
 };
 
@@ -13,16 +13,16 @@ describe("matching", () => {
     expect(find("mer", "La mer, la Mer, la MER.", { caseSensitive: true })).toEqual([[3, 6]]);
   });
 
-  it("takes the query literally unless it is a regular expression", () => {
+  it("takes the query literally: no character has a special meaning", () => {
     expect(find("a.c", "a.c abc")).toEqual([[0, 3]]);
-    expect(find("a.c", "a.c abc", { regex: true })).toEqual([[0, 3], [4, 7]]);
     expect(find("(", "(")).toEqual([[0, 1]]);
+    expect(find("a*", "baab a*")).toEqual([[5, 7]]);
+    expect(find("[x]", "un [x] et x")).toEqual([[3, 6]]);
+    expect(find("\\d", "1 \\d")).toEqual([[2, 4]]);
   });
 
-  it("reports a regular expression that cannot be read, and an empty query as no search", () => {
-    expect(makeMatcher("(", { ...base, regex: true }).error).toBeTruthy();
-    expect(makeMatcher("", base).matcher).toBeNull();
-    expect(makeMatcher("", base).error).toBeUndefined();
+  it("an empty query is no search", () => {
+    expect(makeMatcher("", base)).toBeNull();
   });
 
   it("whole word: not inside another word, accents and apostrophes count as boundaries as they should", () => {
@@ -42,10 +42,6 @@ describe("matching", () => {
     expect(find("ete", text, { ignoreAccents: true })).toEqual([[0, 5]]);
   });
 
-  it("never loops on a pattern that matches nothing", () => {
-    expect(find("a*", "bbb", { regex: true })).toEqual([]);
-    expect(find("a*", "baab", { regex: true })).toEqual([[1, 3]]);
-  });
 });
 
 describe("what is searched", () => {
@@ -61,8 +57,7 @@ describe("what is searched", () => {
       { id: "c2", unloaded: true, scenes: [] },
       { id: "c3", unloaded: false, scenes: [{ id: "s3", paragraphs: ["le *chat*"] }] }
     ];
-    const { matcher } = makeMatcher("chat", base);
-    const hits = searchChapters(chapters, matcher);
+    const hits = searchChapters(chapters, makeMatcher("chat", base));
     expect(hits.map((h) => [h.sceneId, h.ordinal, h.block, h.start])).toEqual([
       ["s1", 0, 0, 3],
       ["s1", 1, 2, 0],
@@ -76,25 +71,16 @@ describe("what is searched", () => {
 import { makeReplacer } from "./engine";
 import { replaceInBlock, replaceInScene } from "./replace";
 
-const replacing = (query: string, template: string, text: string, o: Partial<SearchOptions> = {}) => {
-  const { replacer } = makeReplacer(query, { ...base, ...o }, template);
-  return replacer ? replacer(text).map((r) => r.text) : null;
-};
-
 describe("what replaces an occurrence", () => {
-  it("is the text as typed, unless the search is a regular expression", () => {
-    expect(replacing("a", "$&$&", "a")).toEqual(["$&$&"]);
-    expect(replacing("(a)(b)?", "[$1|$2|$&|$$|$3]", "a", { regex: true })).toEqual(["[a||a|$|$3]"]);
-    expect(replacing("(?<x>\\w+)", "<$<x>>", "mot", { regex: true })).toEqual(["<mot>"]);
-  });
-
-  it("gives the groups and the match with their accents even when accents are ignored", () => {
-    expect(replacing("(e)te", "$1-$&", "été", { regex: true, ignoreAccents: true })).toEqual(["é-été"]);
+  it("is the text as typed: nothing in it has a special meaning", () => {
+    const replacer = makeReplacer("a", base, "$&$1$$")!;
+    expect(replacer("a").map((r) => r.text)).toEqual(["$&$1$$"]);
+    expect(makeReplacer("", base, "x")).toBeNull();
   });
 });
 
 describe("replacing in a scene", () => {
-  const replacer = (q: string, t: string, o: Partial<SearchOptions> = {}) => makeReplacer(q, { ...base, ...o }, t).replacer!;
+  const replacer = (q: string, t: string, o: Partial<SearchOptions> = {}) => makeReplacer(q, { ...base, ...o }, t)!;
 
   it("keeps the emphasis of the text it replaces, and the Markdown around it", () => {
     expect(replaceInBlock("Un *chat* noir, un chat.", replacer("chat", "chien")("Un chat noir, un chat."))).toEqual(["Un *chien* noir, un chien."]);

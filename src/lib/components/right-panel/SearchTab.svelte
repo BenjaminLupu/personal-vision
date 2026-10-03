@@ -67,7 +67,6 @@
   <div class="toggles" role="group" aria-label="Options de recherche">
     <button class="toggle" aria-pressed={search.options.caseSensitive} title="Respecter la casse" onclick={() => (search.options.caseSensitive = !search.options.caseSensitive)}>Aa</button>
     <button class="toggle" aria-pressed={search.options.wholeWord} title="Mot entier" onclick={() => (search.options.wholeWord = !search.options.wholeWord)}>ab</button>
-    <button class="toggle" aria-pressed={search.options.regex} title="Expression régulière" onclick={() => (search.options.regex = !search.options.regex)}>.*</button>
     <button class="toggle" aria-pressed={search.options.ignoreAccents} title="Ignorer les accents" onclick={() => (search.options.ignoreAccents = !search.options.ignoreAccents)}>é</button>
   </div>
 </div>
@@ -79,9 +78,7 @@
       <Icon name="left" size={16} />
     </button>
     <div class="count" aria-live="polite">
-      {#if search.error}
-        {search.error}
-      {:else if !search.query}
+      {#if !search.query}
         Saisissez un texte à chercher
       {:else if !total}
         Aucune <mark class="hit">occurrence</mark>

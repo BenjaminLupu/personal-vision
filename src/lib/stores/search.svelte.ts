@@ -9,12 +9,9 @@ import { makeMatcher, searchChapters, type Hit, type SearchOptions } from "$lib/
 class SearchStore {
   query = $state("");
   replacement = $state("");
-  options = $state<SearchOptions>({ caseSensitive: false, wholeWord: false, regex: false, ignoreAccents: true });
+  options = $state<SearchOptions>({ caseSensitive: false, wholeWord: false, ignoreAccents: true });
 
-  private built = $derived(makeMatcher(this.query, this.options));
-  matcher = $derived(this.built.matcher);
-  /** Why the search cannot run (an unreadable regular expression), or "". */
-  error = $derived(this.built.error ?? "");
+  matcher = $derived(makeMatcher(this.query, this.options));
   /** Every occurrence in the loaded chapters, in reading order. */
   hits = $derived(searchChapters(doc.chapters, this.matcher));
 
