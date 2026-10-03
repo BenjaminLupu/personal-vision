@@ -93,7 +93,6 @@
         openProjectFromDialog();
       }}>{t("Ouvrir")}<span class="kbd">Ctrl+O</span></button
     >
-    <button class="item">{t("Ouvrir dans une nouvelle fenêtre")}</button>
     <button
       class="item"
       class:disabled={!doc.project}

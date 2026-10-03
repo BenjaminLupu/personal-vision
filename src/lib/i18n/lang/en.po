@@ -536,9 +536,6 @@ msgstr "Open a project to set its options"
 msgid "Ouvrir"
 msgstr "Open"
 
-msgid "Ouvrir dans une nouvelle fenêtre"
-msgstr "Open in a new window"
-
 msgid "Ouvrir un projet"
 msgstr "Open a project"
 
