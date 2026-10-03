@@ -109,3 +109,22 @@ describe("an asterism is handled like a scene", () => {
     expect(p.createdId).toBe(copy.id);
   });
 });
+
+describe("adding an asterism from the navigation", () => {
+  it("goes before or after a scene without touching any text", () => {
+    const chapters = [chapter()];
+    const after = plan(chapters, { kind: "add-asterism", target: "s2", where: "after" });
+    expect(after.chapters[0].scenes.map((s) => s.kind ?? s.id)).toEqual(["s1", "asterism", "s2", "asterism"]);
+    expect(after.focusId).toBe(after.chapters[0].scenes[3].id);
+    const before = plan(chapters, { kind: "add-asterism", target: "s1", where: "before" });
+    expect(before.chapters[0].scenes.map((s) => s.kind ?? s.id)).toEqual(["asterism", "s1", "asterism", "s2"]);
+    expect(before.write[0].text.startsWith("# Chapitre 1 – A\n\n* * *\n\n## -1- Une")).toBe(true);
+    expect(chapters[0].scenes).toHaveLength(3);
+  });
+
+  it("is refused in a chapter that cannot be rewritten", () => {
+    const chapters = [chapter()];
+    chapters[0].note = "illisible";
+    expect(planStructure(chapters, { kind: "add-asterism", target: "s1", where: "after" }, ctx)).toHaveProperty("error");
+  });
+});

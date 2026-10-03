@@ -17,6 +17,8 @@ export type Op =
   // Astérisme (Mise en forme): the scene at the cursor is cut in two there, with an asterism
   // between. `id` is the scene; `before` and `after` are its text on each side of the cursor.
   | { kind: "insert-asterism"; id: string; before: string[]; after: string[] }
+  // An asterism put before or after a scene, without touching any text (menu of the navigation).
+  | { kind: "add-asterism"; target: string; where: "before" | "after" }
   | { kind: "copy-chapter"; id: string; target: string; where: "after" }
   | { kind: "copy-scene"; id: string; target: string; where: "after" | "into" }
   | { kind: "move-scene"; id: string; target: string; where: "before" | "after" | "into" }; // "into": target is a chapter, the scene goes last
@@ -132,6 +134,15 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     scenes.splice(at, 0, scene);
     draft.scenes = scenes;
     focusId = scene.id;
+  } else if (op.kind === "add-asterism") {
+    const draft = drafts.find((d) => d.scenes.some((s) => s.id === op.target));
+    if (!draft) return { error: "Emplacement introuvable." };
+    if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
+    const asterism: Scene = { id: newId("s"), kind: "asterism", title: "*", collapsed: false, paragraphs: [] };
+    const scenes = draft.scenes.slice();
+    scenes.splice(scenes.findIndex((s) => s.id === op.target) + (op.where === "after" ? 1 : 0), 0, asterism);
+    draft.scenes = scenes;
+    focusId = asterism.id;
   } else if (op.kind === "insert-asterism") {
     const draft = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
     if (!draft) return { error: "Scène introuvable." };

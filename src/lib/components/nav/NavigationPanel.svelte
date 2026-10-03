@@ -176,9 +176,17 @@
   function sceneMenu(sceneId: string, e: MouseEvent) {
     e.preventDefault();
     doc.select(sceneId);
+    const onAsterism = isAsterism(doc.findScene(sceneId) ?? {});
     const items: MenuEntry[] = [
       { label: "Insérer une scène avant", action: () => structure({ kind: "insert-scene", target: sceneId, where: "before" }) },
       { label: "Insérer une scène après", action: () => structure({ kind: "insert-scene", target: sceneId, where: "after" }) },
+      // an asterism next to an asterism would mean nothing
+      ...(onAsterism
+        ? []
+        : [
+            { label: "Insérer un astérisme avant", action: () => structure({ kind: "add-asterism", target: sceneId, where: "before" }) },
+            { label: "Insérer un astérisme après", action: () => structure({ kind: "add-asterism", target: sceneId, where: "after" }) }
+          ]),
       { sep: true },
       { label: "Couper", action: () => onCopy(true, "scene", sceneId) },
       { label: "Copier", action: () => onCopy(false, "scene", sceneId) },
