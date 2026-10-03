@@ -39,6 +39,9 @@ pub struct Export {
     /// The title of the document, for the file's properties (empty: none).
     #[serde(default)]
     pub title: String,
+    /// Who wrote it, for the file's properties (empty: none).
+    #[serde(default)]
+    pub author: String,
     /// The language the text is in, for Word's proofing (`fr-FR`).
     #[serde(default = "default_language")]
     pub language: String,
@@ -168,12 +171,13 @@ const DOCUMENT_RELS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone
 <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>\
 </Relationships>";
 
-fn core_xml(title: &str) -> String {
+fn core_xml(title: &str, author: &str) -> String {
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
 <cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\
-<dc:title>{}</dc:title></cp:coreProperties>",
-        escape(title)
+<dc:title>{}</dc:title><dc:creator>{}</dc:creator></cp:coreProperties>",
+        escape(title),
+        escape(author)
     )
 }
 
@@ -185,7 +189,7 @@ pub fn build(export: &Export) -> Result<Vec<u8>, AppError> {
         ("word/document.xml", document_xml(export)?),
         ("word/_rels/document.xml.rels", DOCUMENT_RELS.to_string()),
         ("word/styles.xml", styles_xml(&export.language)),
-        ("docProps/core.xml", core_xml(&export.title)),
+        ("docProps/core.xml", core_xml(&export.title, &export.author)),
     ];
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -231,12 +235,12 @@ mod tests {
 
     #[test]
     fn the_file_has_every_part_a_word_document_needs() {
-        let bytes = build(&Export { title: "Le Grand Jeu".into(), language: "fr-FR".into(), blocks: vec![block("Normal", vec![run("Bonjour")])] }).unwrap();
+        let bytes = build(&Export { title: "Le Grand Jeu".into(), author: "Benjamin".into(), language: "fr-FR".into(), blocks: vec![block("Normal", vec![run("Bonjour")])] }).unwrap();
         let zip = zip::ZipArchive::new(Cursor::new(&bytes[..])).unwrap();
         let mut names: Vec<_> = zip.file_names().map(str::to_owned).collect();
         names.sort();
         assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/styles.xml"]);
-        assert!(part(&bytes, "docProps/core.xml").contains("<dc:title>Le Grand Jeu</dc:title>"));
+        assert!(part(&bytes, "docProps/core.xml").contains("<dc:title>Le Grand Jeu</dc:title><dc:creator>Benjamin</dc:creator>"));
         assert!(part(&bytes, "word/styles.xml").contains("w:lang w:val=\"fr-FR\""));
     }
 
@@ -249,7 +253,7 @@ mod tests {
             Block { style: "Normal".into(), center: true, page_break_before: false, runs: vec![run("*")] },
             block("Normal", vec![run("ligne"), Run { br: true, ..Default::default() }, run("suite")]),
         ];
-        let xml = part(&build(&Export { title: String::new(), language: "fr-FR".into(), blocks }).unwrap(), "word/document.xml");
+        let xml = part(&build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), blocks }).unwrap(), "word/document.xml");
         assert!(xml.contains("<w:pStyle w:val=\"Heading1\"/><w:pageBreakBefore/>"));
         assert!(xml.contains("<w:pStyle w:val=\"Heading2\"/>"));
         assert!(xml.contains("<w:r><w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">non</w:t></w:r>"));
@@ -261,13 +265,13 @@ mod tests {
 
     #[test]
     fn text_is_escaped_and_spaces_are_kept() {
-        let xml = part(&build(&Export { title: "A & B".into(), language: "fr-FR".into(), blocks: vec![block("Normal", vec![run("« a < b & c » \u{1} ")])] }).unwrap(), "word/document.xml");
+        let xml = part(&build(&Export { title: "A & B".into(), author: String::new(), language: "fr-FR".into(), blocks: vec![block("Normal", vec![run("« a < b & c » \u{1} ")])] }).unwrap(), "word/document.xml");
         assert!(xml.contains("« a &lt; b &amp; c »  </w:t>"), "{xml}");
     }
 
     #[test]
     fn an_unknown_style_is_refused() {
-        assert!(build(&Export { title: String::new(), language: "fr-FR".into(), blocks: vec![block("Heading9", vec![run("x")])] }).is_err());
+        assert!(build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), blocks: vec![block("Heading9", vec![run("x")])] }).is_err());
     }
 
     #[test]
@@ -275,7 +279,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("roman.docx");
         fs::write(&path, "ancien").unwrap();
-        write(&path, &Export { title: String::new(), language: "fr-FR".into(), blocks: vec![] }).unwrap();
+        write(&path, &Export { title: String::new(), author: String::new(), language: "fr-FR".into(), blocks: vec![] }).unwrap();
         assert!(zip::ZipArchive::new(fs::File::open(&path).unwrap()).is_ok());
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
     }

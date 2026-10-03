@@ -7,6 +7,7 @@
   import { doc } from "$lib/stores/document.svelte";
   import { save } from "$lib/stores/save.svelte";
   import { exportDocx } from "$lib/export/run";
+  import { settings } from "$lib/stores/settings.svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { inTauri } from "$lib/project/api";
 
@@ -136,6 +137,13 @@
       Onglets<span class="kbd"><Icon name="right" size={14} /></span>
     </button>
     <hr />
+    <button
+      class="item"
+      onclick={() => {
+        mainMenu.close();
+        settings.open = true;
+      }}>Réglages</button
+    >
     <button class="item">Aide</button>
     {#if version}<div class="menu-footer">Version {version}</div>{/if}
   </div>

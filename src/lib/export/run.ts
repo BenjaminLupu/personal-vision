@@ -4,6 +4,7 @@
 import { doc } from "$lib/stores/document.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
+import { settings } from "$lib/stores/settings.svelte";
 import { parseChapter } from "$lib/project/markdown";
 import * as api from "$lib/project/api";
 import { buildExport, type ExportChapter } from "./docx";
@@ -46,7 +47,7 @@ export async function exportDocx() {
         chapters.push({ name: parsed.name, scenes: parsed.scenes });
       } else chapters.push({ name: c.name, scenes: c.scenes });
     }
-    const model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters });
+    const model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters }, settings.author);
     const path = await api.pickExportFile(defaultExportName(doc.projectTitle, project.name));
     if (!path) return;
     await api.exportDocx(path, model);

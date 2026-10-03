@@ -19,7 +19,7 @@ export type ExportInput = {
 
 export type Run = { text: string; em?: boolean; strong?: boolean; br?: boolean };
 export type Block = { style: string; center?: boolean; pageBreakBefore?: boolean; runs: Run[] };
-export type ExportDoc = { title: string; language: string; blocks: Block[] };
+export type ExportDoc = { title: string; author: string; language: string; blocks: Block[] };
 
 const FREE_HEADING = /^(#{3,6})[ \t]+(.*)$/;
 
@@ -35,7 +35,7 @@ export function runsOf(markdown: string): Run[] {
 
 const plain = (text: string): Run[] => [{ text }];
 
-export function buildExport(input: ExportInput, language = "fr-FR"): ExportDoc {
+export function buildExport(input: ExportInput, author = "", language = "fr-FR"): ExportDoc {
   const blocks: Block[] = [];
   const title = input.projectTitle.trim();
   // after a title page, the first thing starts a new page
@@ -76,5 +76,5 @@ export function buildExport(input: ExportInput, language = "fr-FR"): ExportDoc {
       }
     }
   });
-  return { title, language, blocks };
+  return { title, author: author.trim(), language, blocks };
 }

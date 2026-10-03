@@ -1,0 +1,48 @@
+// The settings of this device (menu ☰ › Réglages): who the author is, for the files that are exported, and the
+// language of the interface. Remembered on this device only, like the zoom and the width of the panels; not in
+// the project, which can be opened elsewhere by someone else.
+
+const AUTHOR = "pv-author";
+const LANGUAGE = "pv-language";
+
+export type Language = "fr" | "en";
+/** The languages the interface can be shown in. English is offered once its translation exists. */
+export const LANGUAGES: { code: Language; label: string; available: boolean }[] = [
+  { code: "fr", label: "Français", available: true },
+  { code: "en", label: "English", available: false }
+];
+
+function read(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return ""; // unavailable (private window, cleared data…): the default applies
+  }
+}
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* the setting still applies for this session */
+  }
+}
+
+class SettingsStore {
+  /** The dialog is showing. */
+  open = $state(false);
+  /** Written as the author in the Word files that are exported (empty: none). */
+  author = $state(read(AUTHOR));
+  language = $state<Language>(LANGUAGES.some((l) => l.code === read(LANGUAGE) && l.available) ? (read(LANGUAGE) as Language) : "fr");
+
+  setAuthor(value: string) {
+    this.author = value;
+    write(AUTHOR, value);
+  }
+  setLanguage(code: Language) {
+    if (!LANGUAGES.find((l) => l.code === code)?.available) return;
+    this.language = code;
+    write(LANGUAGE, code);
+  }
+}
+
+export const settings = new SettingsStore();

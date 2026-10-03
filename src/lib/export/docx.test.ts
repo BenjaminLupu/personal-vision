@@ -88,6 +88,11 @@ describe("the exported document", () => {
     expect(out.filter((l) => l.startsWith("Heading2")).map((l) => l.split(":")[1].split(" ")[0])).toEqual(["-1-", "-2-", "-3-"]);
   });
 
+  it("carries the author, without the blanks around it", () => {
+    expect(buildExport(novel(), "  Benjamin  ").author).toBe("Benjamin");
+    expect(buildExport(novel()).author).toBe("");
+  });
+
   it("skips paragraphs with nothing in them", () => {
     const out = summary(novel({ chapters: [{ name: "A", scenes: [{ title: "B", paragraphs: ["", "Texte"] }] }] }));
     expect(out).toEqual(["Heading1:Chapitre 1 – A", "Heading2:-1- B", "Normal:Texte"]);
