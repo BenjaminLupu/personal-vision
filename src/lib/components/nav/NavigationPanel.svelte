@@ -288,6 +288,7 @@
           <input
             class="rename"
             spellcheck="false"
+            autocomplete="off"
             aria-label="Titre du chapitre"
             value={c.name}
             use:startEdit
@@ -335,6 +336,7 @@
                 <input
                   class="rename"
             spellcheck="false"
+            autocomplete="off"
                   aria-label="Titre de la scène"
                   value={s.title}
                   use:startEdit

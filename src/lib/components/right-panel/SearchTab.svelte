@@ -50,6 +50,7 @@
       id="q"
       type="text"
       spellcheck="false"
+      autocomplete="off"
       bind:this={queryEl}
       bind:value={search.query}
       onkeydown={(e) => {
@@ -62,7 +63,8 @@
   </div>
   <div class="field">
     <label for="r">Remplacer par</label>
-    <input id="r" type="text" spellcheck="false" placeholder="Texte de remplacement" bind:value={search.replacement} />
+    <input id="r" type="text" spellcheck="false"
+      autocomplete="off" placeholder="Texte de remplacement" bind:value={search.replacement} />
   </div>
   <div class="toggles" role="group" aria-label="Options de recherche">
     <button class="toggle" aria-pressed={search.options.caseSensitive} title="Respecter la casse" onclick={() => (search.options.caseSensitive = !search.options.caseSensitive)}>Aa</button>
