@@ -1,57 +1,57 @@
-# PersonalVision — notes de version
+# PersonalVision — release notes
 
-## 0.1.1 — version de test (4 octobre 2026)
+## 0.1.1 — test build (4 October 2026)
 
-Deuxième version de test du programme portable (`personal-vision-0.1.1.exe`, Windows, environ 5,7 Mo). Ce n'est pas encore la version 1.0 : elle sert à essayer le logiciel sur de vrais textes, **sur des copies de projet**.
+Second test build of the portable program (`personal-vision-0.1.1.exe`, Windows, about 5.7 MB). This is not version 1.0 yet: it is meant for trying the software on real texts, **on copies of a project**.
 
-### Ce que fait PersonalVision
+### What PersonalVision does
 
-**Écrire**
-- Un projet est un dossier : un fichier Markdown par chapitre, les scènes à l'intérieur, tout en texte lisible. Rien n'est enfermé dans un format propre au logiciel.
-- Un éditeur de type traitement de texte (gras, italique), une scène après l'autre dans un défilement continu, avec scènes pliables et alinéa à chaque paragraphe. Le collage se fait toujours en texte brut.
-- Enregistrement automatique. Compatible avec un dossier OneDrive : un fichier « en ligne uniquement » n'est ouvert qu'à la demande, et une modification faite ailleurs est reprise ou signalée.
-- Nouveau, Ouvrir et Fermer un projet ; titre du projet ; option « Titre de chapitre », option « Pas de chapitre » pour une nouvelle.
-- Astérisme (séparateur « * » entre deux scènes).
+**Write**
+- A project is a folder: one Markdown file per chapter, scenes inside it, everything in readable text. Nothing is locked in a format of its own.
+- A word-processor-like editor (bold, italic), one scene after another in a continuous scroll, with collapsible scenes and a first-line indent on every paragraph. Pasting is always plain text.
+- Automatic saving. Works with a OneDrive folder: an "online only" file is opened only on demand, and a change made elsewhere is picked up or reported.
+- New, Open and Close project; project title; "Chapter title" option; "No chapter" option for a short story.
+- Asterism (a "*" separator between two scenes).
 
-**S'y retrouver**
-- Panneau de navigation : insérer, renommer, supprimer, copier, couper, coller et déplacer chapitres et scènes par glisser-déposer. Ce qui est supprimé est conservé dans `resources/little-darlings/`.
-- Chercher et remplacer dans tout le roman (sans expressions régulières), avec « Tout remplacer » confirmé et annulable.
-- Total de signes du roman dans la barre d'état ; zoom de lecture.
-- Menu clic droit du texte (couper, copier, coller, rechercher) branché sur le presse-papiers.
+**Find your way around**
+- Navigation panel: insert, rename, delete, copy, cut, paste and move chapters and scenes by drag and drop. Whatever is deleted is kept in `resources/little-darlings/`.
+- Find and replace across the whole novel (no regular expressions), with a confirmed and undoable "Replace all".
+- Novel sign count in the status bar; reading zoom.
+- Right-click menu in the text (cut, copy, paste, search) connected to the clipboard.
 
-**Se faire aider par Claude**
-- PersonalVision fournit un **skill** pour Claude Desktop (onglet Claude : « Enregistrer le skill pour Claude Desktop… », puis import dans Claude Desktop).
-- Claude relit le texte et **propose** des modifications : il n'écrit jamais lui-même dans les chapitres. Pendant son travail, le texte est en lecture seule (bandeau, « Reprendre la main » à tout moment).
-- Les propositions apparaissent dans le texte (retrait en rouge barré, ajout en vert) et dans l'onglet Modifications, où tu les valides ou les refuses une à une, ou toutes d'un coup.
+**Get help from Claude**
+- PersonalVision provides a **skill** for Claude Desktop (Claude tab: "Save the skill for Claude Desktop…", then import it in Claude Desktop).
+- Claude reads the text and **proposes** changes: it never writes into the chapters itself. While it works, the text is read-only (banner, "Take back control" at any time).
+- Proposals appear in the text (removals in struck-through red, additions in green) and in the Changes tab, where you accept or refuse them one by one, or all at once.
 
-**Livrer**
-- Export Word (`.docx`) du roman entier, avec les styles par défaut de Word, un saut de page par chapitre, l'italique et le gras conservés.
-- Réglages : auteur (inscrit dans le fichier Word) et langue de l'interface (français ou anglais).
+**Deliver**
+- Word (`.docx`) export of the whole novel, with Word's default styles, a page break per chapter, italic and bold kept.
+- Settings: author (written into the Word file) and interface language (French or English).
 
-### Nouveautés depuis la 0.1.0
+### What's new since 0.1.0
 
-- **Icône** : l'œil de PersonalVision dans un carré aux bords arrondis, plus grand dans son cadre.
-- **Fenêtre** : elle s'ouvre agrandie et remplit la zone libre de l'écran (la barre d'état était coupée sur un écran de 1280 × 800).
-- **Compteur de signes par chapitre** : nouvelle option de l'onglet Projet, désactivée par défaut ; elle affiche discrètement, à côté du titre de chaque chapitre, son nombre de signes espaces comprises.
-- **Alinéa** : le premier paragraphe d'une scène a désormais son retrait, comme les autres.
-- **Suggestions de Claude** :
-  - la page se positionne sur la première suggestion quand elles arrivent, si elle n'est pas déjà à l'écran ;
-  - le verrou se pose dès que Claude a trouvé le projet, avant qu'il ne lise (le bandeau apparaît donc pendant qu'il lit et analyse) ;
-  - l'onglet Claude affiche le dossier du projet avec un bouton « Copier le dossier » : donne ce dossier à Claude dans ta demande, il ne sait pas quel projet est ouvert ;
-  - plus de message de Claude dans la barre d'état (le bandeau, la barre de titre et l'onglet suffisent).
-- **Menu** : « Ouvrir dans une nouvelle fenêtre » est retiré (il ne faisait rien).
-- **Correction** : la croix de suppression d'un astérisme est centrée dans son cercle, et le cercle est aligné sur l'astérisme.
-- **Nom du fichier** : l'exécutable porte sa version dans son nom, et la version est affichée en pied du menu ☰.
+- **Icon**: the PersonalVision eye in a rounded square, larger in its frame.
+- **Window**: it opens maximized and fills the free area of the screen (the status bar was cut off on a 1280 × 800 screen).
+- **Per-chapter sign counter**: new option in the Project tab, off by default; it discreetly shows, next to each chapter's title, its number of signs, spaces included.
+- **First-line indent**: the first paragraph of a scene now has its indent, like the others.
+- **Claude's suggestions**:
+  - the page jumps to the first suggestion when they arrive, if it is not already on screen;
+  - the lock is set as soon as Claude has found the project, before it reads (so the banner appears while it reads and analyses);
+  - the Claude tab shows the project folder with a "Copy the folder" button: give this folder to Claude in your request, as it cannot know which project is open;
+  - no more Claude message in the status bar (the banner, the title bar and the tab are enough).
+- **Menu**: "Open in a new window" is removed (it did nothing).
+- **Fix**: the delete cross of an asterism is centred in its circle, and the circle is aligned with the asterism.
+- **File name**: the executable carries its version in its name, and the version is shown at the bottom of the ☰ menu.
 
-### À savoir
+### Good to know
 
-- **À réimporter** : après chaque mise à jour, réenregistre le skill depuis l'onglet Claude et réimporte-le dans Claude Desktop, pour que Claude suive les consignes à jour.
-- **Windows** : le programme n'est pas signé, un avertissement SmartScreen peut apparaître au premier lancement (« Informations complémentaires », puis « Exécuter quand même »). Il utilise WebView2, présent sur Windows 11.
-- **Réglages de l'appareil** (auteur, langue, zoom, largeur des panneaux, thème) : ils sont gardés dans le profil de l'application sous `%LOCALAPPDATA%\com.personalvision.app\`, pas à côté du programme. Copier le `.exe` ailleurs n'emporte donc pas ces réglages. Ce point est prévu pour plus tard.
+- **To re-import**: after each update, save the skill again from the Claude tab and re-import it in Claude Desktop, so that Claude follows the up-to-date instructions.
+- **Windows**: the program is not signed, so a SmartScreen warning may appear on first launch ("More info", then "Run anyway"). It uses WebView2, which is present on Windows 11.
+- **Device settings** (author, language, zoom, panel widths, theme): they are kept in the application profile under `%LOCALAPPDATA%\com.personalvision.app\`, not next to the program. Copying the `.exe` elsewhere therefore does not carry these settings. This is planned for later.
 
-### Limites connues
+### Known limits
 
-- **Pas encore vérifié à la main** : déplacement de la fenêtre à la souris, redimensionnement par les bords, double-clic sur le titre pour agrandir ; le rendu du `.docx` dans Word ; le comportement avec des fichiers réellement « en ligne uniquement » sur OneDrive ; l'ensemble avec Cowork ou en exécution dans le cloud ; macOS.
-- **Export Word** : pas d'alinéa dans le texte, apparence des titres selon les réglages classiques de Word, pas de modèle Word.
-- **Anglais** : traduction non relue par un anglophone. Les titres « Chapitre n » viennent du format de numérotation du projet et restent en français.
-- **Pas encore là** : aide intégrée, écran « À propos », réglage des styles du texte, import des corrections d'un document Word relu, mémoire de projet pour Claude, instantanés.
+- **Not yet checked by hand**: moving the window with the mouse, resizing by its edges, double-clicking the title to maximize; how the `.docx` renders in Word; behaviour with genuinely "online only" files on OneDrive; the whole flow with Cowork or cloud execution; macOS.
+- **Word export**: no first-line indent in the text, headings look as Word's default settings make them, no Word template.
+- **English**: the translation has not been reviewed by a native speaker. "Chapitre n" headings come from the project's numbering format and stay in French.
+- **Not there yet**: built-in help, "About" screen, text style settings, import of the corrections from a reviewed Word document, project memory for Claude, snapshots.
