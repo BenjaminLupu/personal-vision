@@ -155,12 +155,10 @@
     outline-offset: 2px;
     border-radius: 2px;
   }
+  /* every paragraph has its first-line indent, the first of a scene included */
   .scene-editor :global(.ProseMirror p) {
     margin: 0 0 12px;
     text-indent: 1.4em;
-  }
-  .scene-editor :global(.ProseMirror p:first-child) {
-    text-indent: 0;
   }
   .scene-editor :global(.ProseMirror h3),
   .scene-editor :global(.ProseMirror h4),
