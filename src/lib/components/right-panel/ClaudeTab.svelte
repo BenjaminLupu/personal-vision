@@ -6,6 +6,7 @@
   import { rightTabs } from "$lib/stores/rightTabs.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import * as api from "$lib/project/api";
+  import { doc } from "$lib/stores/document.svelte";
 
   let confirming = $state(false);
   $effect(() => {
@@ -40,6 +41,17 @@
     if (how === "expired") return t("Le verrou a expiré sans que Claude le lève : le texte est de nouveau modifiable.") + " " + waiting;
     return t("Le texte est de nouveau modifiable.") + " " + waiting;
   });
+
+  /** The folder of the open project, copied to put in the request to Claude: it is the surest way to tell it which project. */
+  async function copyFolder() {
+    if (!doc.project) return;
+    try {
+      await api.clipboardWrite(doc.project.path);
+      toast.show(t("Dossier du projet copié."));
+    } catch (e) {
+      toast.show(t("Presse-papiers inaccessible — {error}", { error: api.describeError(e) }));
+    }
+  }
 
   /** The zip of the skill, saved where the author chooses, to import in Claude Desktop. */
   async function saveSkill() {
@@ -98,6 +110,15 @@
     </div>
   {/if}
 </div>
+
+{#if doc.project}
+  <div class="panel-section">
+    <div class="panel-section-label">{t("Dossier du projet")}</div>
+    <div class="folder" title={doc.project.path}>{doc.project.path}</div>
+    <p class="note">{t("Indiquez ce dossier dans votre demande à Claude Desktop : il saura quel projet relire.")}</p>
+    <div class="actions"><button class="btn" onclick={() => void copyFolder()}>{t("Copier le dossier")}</button></div>
+  </div>
+{/if}
 
 <div class="panel-section">
   <div class="panel-section-label">{t("Skill PersonalVision")}</div>
@@ -166,6 +187,16 @@
   }
   .actions .btn {
     justify-content: center;
+  }
+  .folder {
+    font-family: var(--text-font);
+    font-size: 12px;
+    word-break: break-all;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    user-select: all;
   }
   .steps {
     margin: 0;

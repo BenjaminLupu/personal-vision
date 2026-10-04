@@ -15,7 +15,9 @@ PersonalVision est l'éditeur de romans de l'auteur. Tu l'aides à relire et à 
 
 ## Reconnaître le projet
 
-Le projet est le dossier qui contient des fichiers `NN-titre.md` (le numéro est le rang du chapitre) et un dossier `resources/`. Si l'auteur ne t'a pas dit lequel, demande-lui ou prends le dossier de travail s'il correspond. Si tu ne trouves pas de projet, dis-le et arrête-toi.
+Le projet est le dossier qui contient des fichiers `NN-titre.md` (le numéro est le rang du chapitre) et un dossier `resources/`.
+
+**L'auteur te donne normalement ce dossier dans sa demande** (PersonalVision le lui fait copier). Utilise exactement ce chemin. S'il ne l'a pas donné, **demande-le-lui** : tu ne peux pas savoir quel projet est ouvert dans PersonalVision, et ne le devine pas parmi plusieurs dossiers. Ne prends le dossier de travail que s'il est lui-même un projet (il contient des chapitres et `resources/`). Si le dossier donné n'est pas un projet, dis-le et arrête-toi.
 
 Dans un chapitre : `# Chapitre N – Titre` puis des scènes `## -N- Titre` (le numéro des scènes est continu dans tout le roman) ; une ligne `* * *` entre deux scènes est un astérisme. Le texte est du Markdown simple : `*italique*`, `**gras**`. Détails dans [FORMATS.md](FORMATS.md).
 

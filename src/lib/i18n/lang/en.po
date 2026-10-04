@@ -897,3 +897,15 @@ msgstr "just now"
 
 msgid "Élément introuvable."
 msgstr "Item not found."
+
+msgid "Dossier du projet copié."
+msgstr "Project folder copied."
+
+msgid "Dossier du projet"
+msgstr "Project folder"
+
+msgid "Indiquez ce dossier dans votre demande à Claude Desktop : il saura quel projet relire."
+msgstr "Give this folder in your request to Claude Desktop: it will know which project to read."
+
+msgid "Copier le dossier"
+msgstr "Copy the folder"
