@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { t } from "$lib/i18n";
+  import { t, tn } from "$lib/i18n";
   import { tick } from "svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import Icon from "$lib/components/Icon.svelte";
-  import { doc } from "$lib/stores/document.svelte";
+  import { doc, signsOf } from "$lib/stores/document.svelte";
+  import { settings } from "$lib/stores/settings.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
@@ -238,6 +239,10 @@
           <!-- the titles are hidden (option of the project): only the number; the titles stay in the files -->
           <span class="prefix">{doc.chapterLabel(c.id)}</span>
         {/if}
+        {#if doc.chapterCounter && !c.unloaded}
+          <!-- the signs of the chapter (option of the project): small and grey, not part of the title -->
+          <span class="chapter-signs" contenteditable="false" title={t("Signes, espaces comprises, dans ce chapitre")}>{tn(signsOf(c), "{n} signe", "{n} signes", { n: signsOf(c).toLocaleString(settings.language === "en" ? "en-US" : "fr-FR") })}</span>
+        {/if}
       </h1>
       {/if}
       {#each c.scenes as s (s.id)}
@@ -369,6 +374,16 @@
   .asterism-x:hover {
     background: #c42b1c;
     color: #fff;
+  }
+  .chapter-signs {
+    margin-left: 14px;
+    font-family: var(--ui-font);
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--faint);
+    white-space: nowrap;
+    user-select: none;
+    vertical-align: middle;
   }
   .chapter-break {
     border: 0;

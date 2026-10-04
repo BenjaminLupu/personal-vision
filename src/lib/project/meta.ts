@@ -10,9 +10,11 @@ export type ProjectSettings = {
   chapterTitles: boolean;
   /** No chapters (a short story): the text is a run of scenes in one file, the chapter level is not shown. */
   noChapters: boolean;
+  /** Each chapter shows, beside its title, how many signs (spaces included) it holds. Off by default. */
+  chapterCounter?: boolean;
 };
 
-export const DEFAULT_SETTINGS: ProjectSettings = { title: "", chapterTitles: true, noChapters: false };
+export const DEFAULT_SETTINGS: ProjectSettings = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false };
 
 function read(text: string | null | undefined): Record<string, unknown> {
   if (!text) return {};
@@ -27,7 +29,7 @@ function read(text: string | null | undefined): Record<string, unknown> {
 /** The settings in a `project.yaml`; defaults for a missing, unreadable or incomplete file. */
 export function parseProjectMeta(text: string | null | undefined): ProjectSettings {
   const o = read(text);
-  return { title: typeof o.title === "string" ? o.title : "", chapterTitles: o.chapterTitles !== false, noChapters: o.noChapters === true };
+  return { title: typeof o.title === "string" ? o.title : "", chapterTitles: o.chapterTitles !== false, noChapters: o.noChapters === true, chapterCounter: o.chapterCounter === true };
 }
 
 /** The file for these settings, over what the previous file held (its other keys stay). */
@@ -38,8 +40,10 @@ export function serializeProjectMeta(settings: ProjectSettings, previous?: strin
   else o.chapterTitles = false;
   if (settings.noChapters) o.noChapters = true;
   else delete o.noChapters;
+  if (settings.chapterCounter) o.chapterCounter = true;
+  else delete o.chapterCounter;
   return stringify(o);
 }
 
 /** Whether these settings would need a file at all. */
-export const needsFile = (settings: ProjectSettings) => settings.title !== "" || !settings.chapterTitles || settings.noChapters;
+export const needsFile = (settings: ProjectSettings) => settings.title !== "" || !settings.chapterTitles || settings.noChapters || settings.chapterCounter === true;

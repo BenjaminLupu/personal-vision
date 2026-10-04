@@ -906,3 +906,24 @@ msgstr "Give this folder in your request to Claude Desktop: it will know which p
 
 msgid "Copier le dossier"
 msgstr "Copy the folder"
+
+msgid "Compteur de signes par chapitre"
+msgstr "Character count per chapter"
+
+msgid "Affiche, discrètement à côté du titre de chaque chapitre, son nombre de signes (espaces comprises)."
+msgstr "Shows, discreetly beside the title of each chapter, its number of characters (spaces included)."
+
+msgid "Cacher le compteur de signes des chapitres"
+msgstr "Hide the chapters' character counts"
+
+msgid "Afficher le compteur de signes des chapitres"
+msgstr "Show the chapters' character counts"
+
+msgid "Signes, espaces comprises, dans ce chapitre"
+msgstr "Characters, spaces included, in this chapter"
+
+msgid "{n} signe"
+msgid_plural "{n} signes"
+msgstr[0] "{n} character"
+msgstr[1] "{n} characters"
+

@@ -95,6 +95,11 @@ function initialChapters(): Chapter[] {
   ];
 }
 
+/** The signs (spaces included) of the text of a chapter: its paragraphs, without the marks of Markdown. The titles and the
+ * numbers are not counted, so that renumbering changes nothing — the total of the novel is the sum of these. */
+export const signsOf = (chapter: Pick<Chapter, "scenes">): number =>
+  chapter.scenes.reduce((n, s) => n + s.paragraphs.reduce((m, p) => m + plainText(p).length, 0), 0);
+
 export type ProjectMeta = { path: string; name: string; provider: string };
 
 /** Chapters kept mounted on each side of the one being read (GUIDE.md, B2:
@@ -143,6 +148,8 @@ class DocumentStore {
   chapterTitles = $state(true);
   /** The project has no chapters (option): one chapter file holds all the scenes, and the chapter level is not shown. */
   noChapters = $state(false);
+  /** Each chapter shows its number of signs beside its title (option of the project, off by default). */
+  chapterCounter = $state(false);
   /** The chapter level is hidden: the option is on and the project really has one chapter (a project that
    * has several — edited from outside — keeps showing them). */
   hideChapters = $derived(this.noChapters && this.chapters.length <= 1);
@@ -177,11 +184,19 @@ class DocumentStore {
     this.metaVersion++;
     this.onChange?.();
   }
+  setChapterCounter(on: boolean) {
+    if ((!this.project && !this.demo) || on === this.chapterCounter) return;
+    this.chapterCounter = on;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
   /** The settings file was read (or changed outside the app): take what it says. */
-  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean }, text: string | null) {
+  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean }, text: string | null) {
     this.projectTitle = settings.title;
     this.chapterTitles = settings.chapterTitles;
     this.noChapters = settings.noChapters === true;
+    this.chapterCounter = settings.chapterCounter === true;
     this.metaSavedText = text;
     this.metaDirty = false;
   }
@@ -203,12 +218,7 @@ class DocumentStore {
   );
 
   /** Signs (spaces included) of every chapter that is loaded. */
-  signCount = $derived(
-    this.chapters.reduce(
-      (total, c) => total + c.scenes.reduce((n, s) => n + s.paragraphs.reduce((m, p) => m + plainText(p).length, 0), 0),
-      0
-    )
-  );
+  signCount = $derived(this.chapters.reduce((total, c) => total + signsOf(c), 0));
 
   selectedId = $state<string | null>(null);
   clipboard = $state<ClipboardEntry | null>(null);
@@ -332,6 +342,7 @@ class DocumentStore {
     this.projectTitle = "";
     this.chapterTitles = true;
     this.noChapters = false;
+    this.chapterCounter = false;
     this.metaSavedText = null;
     this.metaDirty = false;
     this.chapters = [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doc, type Chapter } from "./document.svelte";
+import { doc, signsOf, type Chapter } from "./document.svelte";
 import { DEFAULT_NUMBERING } from "$lib/project/styles";
 
 const chapter = (n: number, scenes: number): Chapter => ({
@@ -100,5 +100,32 @@ describe("which chapters are mounted", () => {
     expect(mounted()).toEqual([true, false, true, true, true]);
     expect(doc.hasUnmountedBefore).toBe(false);
     expect(doc.goTo("02.md")).toBeNull();
+  });
+});
+
+describe("the signs of a chapter", () => {
+  it("are those of its paragraphs, spaces included, without the marks of Markdown, titles and numbers", () => {
+    const scenes = [
+      { id: "a", title: "Un titre", collapsed: false, paragraphs: ["Il dit *non*.", "Deux."] },
+      { id: "b", kind: "asterism" as const, title: "*", collapsed: false, paragraphs: [] },
+      { id: "c", title: "Autre", collapsed: false, paragraphs: ["**Gras** et fin."] }
+    ];
+    expect(signsOf({ scenes })).toBe("Il dit non.".length + "Deux.".length + "Gras et fin.".length);
+    expect(signsOf({ scenes: [] })).toBe(0);
+  });
+
+  it("add up to the total of the novel", () => {
+    open();
+    expect(doc.signCount).toBe(doc.chapters.reduce((n, c) => n + signsOf(c), 0));
+  });
+
+  it("the counter option is off by default, and is kept apart from the others", () => {
+    open();
+    expect(doc.chapterCounter).toBe(false);
+    doc.setChapterCounter(true);
+    expect(doc.chapterCounter).toBe(true);
+    expect(doc.metaDirty).toBe(true);
+    doc.reset();
+    expect(doc.chapterCounter).toBe(false);
   });
 });

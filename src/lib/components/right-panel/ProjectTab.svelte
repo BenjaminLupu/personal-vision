@@ -64,6 +64,30 @@
     </button>
   </div>
 
+  <div class="option">
+    <div class="option-text">
+      <span id="opt-chapter-counter" class="option-label">{t("Compteur de signes par chapitre")}</span>
+      <span class="option-hint">
+        {#if doc.noChapters}
+          {t("Sans objet : le projet n’a pas de chapitre.")}
+        {:else}
+          {t("Affiche, discrètement à côté du titre de chaque chapitre, son nombre de signes (espaces comprises).")}
+        {/if}
+      </span>
+    </div>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={doc.chapterCounter}
+      aria-labelledby="opt-chapter-counter"
+      title={usable ? (doc.chapterCounter ? t("Cacher le compteur de signes des chapitres") : t("Afficher le compteur de signes des chapitres")) : t("Ouvrez un projet pour régler ses options")}
+      disabled={!usable || doc.noChapters}
+      onclick={() => doc.setChapterCounter(!doc.chapterCounter)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+
   {#if !usable}
     <p class="no-project">{t("Aucun projet ouvert : ses options apparaîtront ici.")}</p>
   {/if}
