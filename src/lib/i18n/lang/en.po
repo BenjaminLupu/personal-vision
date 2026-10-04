@@ -179,9 +179,6 @@ msgstr "Claude is still working on the text: accept or refuse afterwards."
 msgid "Claude travaille encore sur votre texte"
 msgstr "Claude is still working on your text"
 
-msgid "Claude travaille sur le texte"
-msgstr "Claude is working on the text"
-
 msgid "Claude travaille sur le texte : il est en lecture seule. Vous pouvez « Reprendre la main » à tout moment."
 msgstr "Claude is working on the text: it is read-only. You can “Take over” at any time."
 
