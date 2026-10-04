@@ -6,6 +6,19 @@ import { exchange } from "$lib/stores/exchange.svelte";
 
 let seq = 0;
 
+/** Goes to a modification unless it is already in sight in the page (then nothing moves). */
+export async function revealChangeIfHidden(key: string | null) {
+  if (!key) return;
+  await tick(); // the panels have been laid out
+  const el = document.querySelector(`[data-chg="${CSS.escape(key)}"]`);
+  const page = document.querySelector(".editor")?.getBoundingClientRect();
+  if (el && page) {
+    const r = el.getBoundingClientRect();
+    if (r.top >= page.top && r.bottom <= page.bottom) return;
+  }
+  await revealChange(key);
+}
+
 export async function revealChange(key: string | null) {
   const item = exchange.placed.find((c) => c.key === key);
   if (!item?.place || !item.chapterId) return;

@@ -4,6 +4,7 @@
   import { panels } from "$lib/stores/panels.svelte";
   import { search } from "$lib/stores/search.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
+  import { revealChangeIfHidden } from "$lib/exchange/reveal";
   import { rightTabs } from "$lib/stores/rightTabs.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import TitleBar from "./TitleBar.svelte";
@@ -25,6 +26,15 @@
     const n = exchange.placed.length;
     if (n) rightTabs.openTab("changes");
     toast.show(n ? tn(n, "Claude a terminé : {n} modification à examiner.", "Claude a terminé : {n} modifications à examiner.") : t("Claude a terminé : aucune modification proposée."));
+  });
+
+  // New proposals have appeared: the page goes to the first one, if it is not already in sight.
+  let seenArrival: unknown = null;
+  $effect(() => {
+    const arrival = exchange.arrival;
+    if (!arrival || arrival === seenArrival) return;
+    seenArrival = arrival;
+    void revealChangeIfHidden(arrival.key);
   });
 
   let dualSize: "" | "wide" | "narrow" = $state("");

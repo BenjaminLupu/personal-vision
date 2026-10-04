@@ -53,11 +53,16 @@ class ExchangeStore {
   ending = $state<Ending | null>(null);
   /** The proposal the panel shows, by key; the first one when none (or one that was treated). */
   currentKey = $state<string | null>(null);
+  /** New proposals appeared (and Claude is not working on the text): the page goes to the first one. A new object each time. */
+  arrival = $state<{ key: string } | null>(null);
   /** The proposal under the pointer, framed in the text (set by the small buttons that appear there). */
   hotKey = $state<string | null>(null);
 
   private ticker: ReturnType<typeof setInterval> | undefined;
   private wasLocked = false;
+  /** The proposals already seen, so that only a new one counts as an arrival; the first reading of a project only takes stock. */
+  private known = new Set<string>();
+  private primed = false;
   private wasLock: Lock | null = null;
   private acknowledged = "";
   private warned = new Set<string>();
@@ -150,8 +155,27 @@ class ExchangeStore {
     await this.acknowledge();
     this.watchTime();
     this.settle();
+    this.noteArrivals();
     // a batch whose changes were all decided but not moved yet (the application stopped in between)
     if (this.batches.some((b) => b.changes.every((c) => this.decisions[decisionKey(b.name, c.id)]))) await this.persist();
+  }
+
+  /** New proposals that appeared since the last reading: while Claude works they wait (the text is not to be moved
+   * under the author's eyes), and count once the lock is lifted. The first one, in reading order, becomes the current one. */
+  private noteArrivals() {
+    const keys = this.placed.map((c) => c.key);
+    if (!this.primed) {
+      this.known = new Set(keys);
+      this.primed = true;
+      return;
+    }
+    if (this.locked) return;
+    const fresh = keys.filter((k) => !this.known.has(k));
+    for (const k of keys) this.known.add(k);
+    if (fresh.length) {
+      this.currentKey = keys[0];
+      this.arrival = { key: keys[0] };
+    }
   }
 
   /** The application is open and sees the lock: it says so (once per session), which tells Claude it can start. */
@@ -278,6 +302,9 @@ class ExchangeStore {
     this.decisions = {};
     this.ending = null;
     this.currentKey = null;
+    this.arrival = null;
+    this.known = new Set();
+    this.primed = false;
     this.wasLocked = false;
     this.wasLock = null;
     this.acknowledged = "";

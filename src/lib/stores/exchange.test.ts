@@ -153,6 +153,35 @@ describe("proposals", () => {
     expect(exchange.step(-1)?.change.id).toBe("c2");
   });
 
+  it("only a new proposal counts as an arrival: not the ones found when the project is opened, and not while Claude works", async () => {
+    expect(exchange.arrival).toBeNull(); // found at the opening of the project: nothing to go to
+    const second = `changes:
+  - id: d1
+    file: 01-la-traversee.md
+    scene: "-1- La tempête"
+    around_before: "Aldric sentit "
+    before: "la mer"
+    after: "l’eau"
+    around_after: ", comme"
+`;
+    // a batch arrives while Claude holds the lock: it waits
+    files.lock = lockText();
+    files.proposals = [...files.proposals, { name: "2026-10-03-1500-b2.yaml", text: second }];
+    await exchange.refresh();
+    expect(exchange.locked).toBe(true);
+    expect(exchange.arrival).toBeNull();
+    // the lock is lifted: the page goes to the first proposal in reading order
+    files.lock = null;
+    await exchange.refresh();
+    expect(exchange.arrival).not.toBeNull();
+    expect(exchange.arrival!.key).toBe(exchange.placed[0].key);
+    expect(exchange.current?.key).toBe(exchange.placed[0].key);
+    // reading again with nothing new is not an arrival
+    const seen = exchange.arrival;
+    await exchange.refresh();
+    expect(exchange.arrival).toBe(seen);
+  });
+
   it("a batch that cannot be read is set aside with its reason", async () => {
     files.proposals = [...files.proposals, { name: "zzz.yaml", text: "changes: [oups" }];
     await exchange.refresh();
