@@ -18,10 +18,12 @@
   import { exchange } from "$lib/stores/exchange.svelte";
   import { searchPlugin } from "$lib/editor/searchPlugin";
   import { changesPlugin } from "$lib/editor/changesPlugin";
+  import { crossScene, type Way } from "$lib/editor/crossScene";
 
   let { sceneId, blocks }: { sceneId: string; blocks: string[] } = $props();
 
   const SYNC_MS = 250;
+  const ARROWS: Record<string, Way | undefined> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
   let host: HTMLDivElement | undefined = $state();
   let editor: EditorView | undefined;
 
@@ -83,6 +85,12 @@
           activeEditor.refresh(next);
           doc.setCurrentScene(sceneId);
         }
+      },
+      // at the edge of the scene the arrow keys go on into the next or the previous scene (BACKLOG.md, B1)
+      handleKeyDown(v, event) {
+        const way = ARROWS[event.key];
+        if (!way || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return false;
+        return crossScene(sceneId, v, way);
       },
       // whatever is pasted becomes plain text (GUIDE.md, A3)
       handlePaste(v, event) {

@@ -41,6 +41,10 @@ class ActiveEditor {
   flushAll() {
     for (const flush of this.flushers.values()) flush();
   }
+  /** The editor of a scene, if it is on the page (not folded, its chapter mounted). */
+  viewOf(sceneId: string): EditorView | undefined {
+    return this.views.get(sceneId);
+  }
   /** Puts the cursor at the very start of a scene and gives it the focus, without scrolling. */
   focusStart(sceneId: string): boolean {
     const view = this.views.get(sceneId);
