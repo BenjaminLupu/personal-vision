@@ -4,7 +4,9 @@
   import { mainMenu } from "$lib/stores/mainMenu.svelte";
   import { panels } from "$lib/stores/panels.svelte";
   import { rightTabs, TAB_ICONS, TAB_NAMES, tabTitle, type TabName } from "$lib/stores/rightTabs.svelte";
-  import { closeProject, newProject, openProjectFromDialog } from "$lib/project/session";
+  import { closeProject, newProject, openProject, openProjectFromDialog } from "$lib/project/session";
+  import { recent } from "$lib/stores/recent.svelte";
+  import { splitPath } from "$lib/project/recent";
   import { doc } from "$lib/stores/document.svelte";
   import { save } from "$lib/stores/save.svelte";
   import { exportDocx } from "$lib/export/run";
@@ -32,7 +34,18 @@
     if (!submenuBtnEl) return;
     const b = submenuBtnEl.getBoundingClientRect();
     submenuPos = { x: b.right + 4, y: b.top };
+    mainMenu.recentOpen = false;
     mainMenu.submenuOpen = true;
+  }
+  // the recent projects: a flyout next to "Projets récents"
+  let recentBtnEl: HTMLButtonElement | undefined = $state();
+  let recentPos = $state({ x: 0, y: 0 });
+  function openRecent() {
+    if (!recentBtnEl || !recent.paths.length) return;
+    const b = recentBtnEl.getBoundingClientRect();
+    recentPos = { x: b.right + 4, y: b.top };
+    mainMenu.submenuOpen = false;
+    mainMenu.recentOpen = true;
   }
 
   let submenuCloseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -41,7 +54,10 @@
   }
   function scheduleSubmenuClose() {
     cancelSubmenuClose();
-    submenuCloseTimer = setTimeout(() => (mainMenu.submenuOpen = false), 250);
+    submenuCloseTimer = setTimeout(() => {
+      mainMenu.submenuOpen = false;
+      mainMenu.recentOpen = false;
+    }, 250);
   }
 
   function toggleTab(name: TabName) {
@@ -95,6 +111,25 @@
     >
     <button
       class="item"
+      class:disabled={!recent.paths.length}
+      disabled={!recent.paths.length}
+      aria-haspopup="true"
+      bind:this={recentBtnEl}
+      onmouseenter={() => {
+        cancelSubmenuClose();
+        openRecent();
+      }}
+      onmouseleave={scheduleSubmenuClose}
+      onclick={(e) => {
+        e.stopPropagation();
+        cancelSubmenuClose();
+        openRecent();
+      }}
+    >
+      {t("Projets récents")}<span class="kbd"><Icon name="right" size={14} /></span>
+    </button>
+    <button
+      class="item"
       class:disabled={!doc.project}
       disabled={!doc.project}
       onclick={() => {
@@ -146,6 +181,37 @@
     >
     {#if version}<div class="menu-footer">{t("Version {version}", { version })}</div>{/if}
   </div>
+
+  {#if mainMenu.recentOpen}
+    <div
+      class="menu show recent-flyout"
+      role="menu"
+      tabindex="-1"
+      style="left:{recentPos.x}px; top:{recentPos.y}px"
+      onmouseenter={() => {
+        cancelSubmenuClose();
+        mainMenu.cancelClose();
+      }}
+      onmouseleave={scheduleSubmenuClose}
+    >
+      {#each recent.paths as p (p)}
+        {@const s = splitPath(p)}
+        <button
+          class="item"
+          title={p}
+          onclick={() => {
+            mainMenu.close();
+            void openProject(p);
+          }}
+        >
+          <span class="recent-text">
+            <span class="recent-name">{s.name}</span>
+            {#if s.where}<span class="recent-where">{s.where}</span>{/if}
+          </span>
+        </button>
+      {/each}
+    </div>
+  {/if}
 
   {#if mainMenu.submenuOpen}
     <div

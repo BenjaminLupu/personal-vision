@@ -566,6 +566,12 @@ msgstr "Project"
 msgid "Projet rechargé : modification externe."
 msgstr "Project reloaded: changed outside the application."
 
+msgid "Projets récents"
+msgstr "Recent projects"
+
+msgid "Le dossier « {name} » est introuvable : il est retiré des projets récents."
+msgstr "The folder “{name}” cannot be found: it is removed from the recent projects."
+
 msgid "Prêt"
 msgstr "Ready"
 

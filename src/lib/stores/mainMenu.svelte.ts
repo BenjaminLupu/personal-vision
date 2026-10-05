@@ -7,6 +7,8 @@ class MainMenuStore {
   x = $state(0);
   y = $state(0);
   submenuOpen = $state(false);
+  /** The "Projets récents" flyout (one flyout is open at a time). */
+  recentOpen = $state(false);
 
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -18,6 +20,7 @@ class MainMenuStore {
   close() {
     this.open = false;
     this.submenuOpen = false;
+    this.recentOpen = false;
   }
   toggleAt(x: number, y: number) {
     if (this.open) this.close();

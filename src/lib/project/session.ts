@@ -16,6 +16,8 @@ import { parseProjectMeta } from "./meta";
 import { filenameFor } from "./plan";
 import { clearGlobalUndo } from "$lib/search/apply";
 import { exchange } from "$lib/stores/exchange.svelte";
+import { recent } from "$lib/stores/recent.svelte";
+import { splitPath } from "./recent";
 import * as api from "./api";
 
 /** "03-les-hauts-plateaux.md" → "les hauts plateaux" (all we know of a chapter we cannot read). */
@@ -62,10 +64,19 @@ export async function openProject(path: string): Promise<boolean> {
     return false;
   }
   try {
-    await load(await api.openProjectAt(path));
+    const info = await api.openProjectAt(path);
+    await load(info);
+    recent.add(info.path);
     return true;
   } catch (e) {
-    toast.show(api.describeError(e));
+    const code = e && typeof e === "object" && "code" in e ? (e as api.ApiError).code : "";
+    if ((code === "not-found" || code === "not-a-folder") && recent.has(path)) {
+      // a recent project whose folder is gone (moved, deleted, a drive or OneDrive that is not there): told, and forgotten
+      recent.remove(path);
+      toast.show(t("Le dossier « {name} » est introuvable : il est retiré des projets récents.", { name: splitPath(path).name }));
+    } else {
+      toast.show(api.describeError(e));
+    }
     return false;
   }
 }

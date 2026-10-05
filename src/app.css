@@ -182,6 +182,22 @@ textarea:focus-visible {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
+/* the recent projects: the name of the folder, and under it where it is */
+.menu.recent-flyout {
+  max-width: 380px;
+}
+.menu .recent-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.menu .recent-where {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .menu-footer {
   text-align: center;
   color: var(--muted);
