@@ -45,6 +45,14 @@ class ActiveEditor {
   viewOf(sceneId: string): EditorView | undefined {
     return this.views.get(sceneId);
   }
+  /** The editor whose text is at this height of the window, if any. */
+  viewAtHeight(y: number): EditorView | undefined {
+    for (const view of this.views.values()) {
+      const r = view.dom.getBoundingClientRect();
+      if (y >= r.top && y <= r.bottom) return view;
+    }
+    return undefined;
+  }
   /** Puts the cursor at the very start of a scene and gives it the focus, without scrolling. */
   focusStart(sceneId: string): boolean {
     const view = this.views.get(sceneId);

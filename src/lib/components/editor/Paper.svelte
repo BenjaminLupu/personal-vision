@@ -12,6 +12,7 @@
   import { newProject, openProjectFromDialog } from "$lib/project/session";
   import { runStructure } from "$lib/project/structure";
   import { isAsterism } from "$lib/project/scenes";
+  import { marginClick } from "$lib/editor/marginClick";
   import { exchange } from "$lib/stores/exchange.svelte";
   import * as api from "$lib/project/api";
   import SceneEditor from "./SceneEditor.svelte";
@@ -200,7 +201,12 @@
   onscroll={updateReading}
   onwheel={unpin}
   ontouchmove={unpin}
-  onmousedown={(e) => e.target === editorEl && unpin()}
+  onmousedown={(e) => {
+    if (e.target === editorEl) unpin();
+    // in the margin of the page the cursor goes to the start or the end of the line at the height of the click
+    const paper = editorEl?.querySelector<HTMLElement>(".paper");
+    if (editorEl && paper && marginClick(e, editorEl, paper)) e.preventDefault();
+  }}
   onkeydown={(e) => SCROLL_KEYS.includes(e.key) && unpin()}
 >
   {#if !doc.project && !doc.demo}
