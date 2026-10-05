@@ -148,9 +148,9 @@
     border-radius: var(--radius);
     color: var(--text);
   }
+  /* the outline of the eye keeps its colour while hovered (only the background and the chevron react) */
   .logo-btn:hover {
     background: var(--hover);
-    color: var(--accent);
   }
   .logo-btn :global(.chev) {
     color: var(--muted);
@@ -161,6 +161,44 @@
   }
   .logo-btn.menu-open :global(.chev) {
     transform: rotate(180deg);
+  }
+  /* The eye blinks and glances down to the right, then comes back: once per hover, 0.5 s, so it never gets in the way. */
+  .logo-btn :global(.eye-all),
+  .logo-btn :global(.eye-pupil) {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .logo-btn:hover :global(.eye-all) {
+    animation: eye-blink 0.5s ease-in-out 1;
+  }
+  .logo-btn:hover :global(.eye-pupil) {
+    animation: eye-glance 0.5s ease-in-out 1;
+  }
+  @keyframes eye-blink {
+    0%,
+    30%,
+    100% {
+      transform: scaleY(1);
+    }
+    15% {
+      transform: scaleY(0.08);
+    }
+  }
+  @keyframes eye-glance {
+    0%,
+    100% {
+      transform: translate(0, 0);
+    }
+    35%,
+    65% {
+      transform: translate(1.8px, 1.8px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .logo-btn:hover :global(.eye-all),
+    .logo-btn:hover :global(.eye-pupil) {
+      animation: none;
+    }
   }
   .win-btn {
     width: 46px;
