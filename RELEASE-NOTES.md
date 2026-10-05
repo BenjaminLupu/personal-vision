@@ -1,5 +1,35 @@
 # PersonalVision — release notes
 
+## 0.1.2 — test build (5 October 2026)
+
+Third test build of the portable program (`personal-vision-0.1.2.exe`, Windows). It moves around the text more easily and cleans up some wording. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.1.1
+
+- **Arrow keys between scenes**: at the edge of a scene, the arrow keys go on into the next or the previous scene, so the novel reads as one continuous text.
+  - → at the very end of a scene goes to the start of the next one; ← at the very start goes to the end of the previous one.
+  - ↓ on the last line and ↑ on the first line cross over too, keeping the horizontal position of the cursor.
+  - Asterisms, folded scenes and "online only" chapters are stepped over, and the cursor passes from one chapter to the next without stopping on the titles.
+  - Nothing happens at the very start or end of the novel, or with Shift, Ctrl or Alt held down (a selection stays in its scene).
+- **Click in the margins**: a click on the left of the text puts the cursor at the start of the line at the height of the click; on the right, at the end of the line. It works for the lines of a scene and for chapter, scene and project titles, on the paper and on the grey area beside it.
+- **Menu eye**: it blinks and glances down to the right once when the pointer reaches it (0.5 second, off if Windows is set to reduce animations). Its outline keeps its colour while hovered.
+- **Character counts**: the chapter counter reads "12 345 signes (espaces comprises)" in French and "12,345 characters (incl. spaces)" in English, with no tooltip. The total in the status bar follows the language for its thousands separator, and "characters (incl. spaces)" replaces "characters (with spaces)".
+- **Status bar**: the "Connecté" indicator is gone: it was a leftover of the first mock-ups and checked nothing.
+- **Wording**:
+  - the empty screen no longer shows "Ouvrez un projet existant, ou créez-en un nouveau.", and the Project tab no longer shows "Aucun projet ouvert : ses options apparaîtront ici.";
+  - tooltips: "Astérisme" (Formatting tab), "Augmenter le zoom", "Masquer le panneau des onglets" and "Afficher le panneau des onglets".
+
+### Good to know
+
+- **To re-import**: nothing changed in the skill since 0.1.1, so there is no need to import it again in Claude Desktop.
+- **End of a wrapped line**: a click in the right margin goes to the end of the line as the End key does. On a line that wraps, that is after the space that ends it, so a letter typed right away can appear at the start of the next line.
+
+### Known limits
+
+- **Not yet checked by hand**: the arrow keys between scenes and the clicks in the margins were tried by script on the real 0.1.2 program, on a small test project (a step over an asterism, a change of chapter, left and right margins and the grey area beside the paper), not with a real keyboard and mouse. A chapter that is not on the page yet, when the arrow keys lead into it, was not seen.
+- Everything listed as not yet checked under 0.1.1 still applies: moving the window with the mouse, resizing it by its edges, double-clicking the title; how the `.docx` renders in Word; genuinely "online only" files on OneDrive; Cowork or cloud execution; macOS.
+- Selecting text across several scenes (or all of it) is not possible yet: a selection stays inside the scene where it starts.
+
 ## 0.1.1 — test build (4 October 2026)
 
 Second test build of the portable program (`personal-vision-0.1.1.exe`, Windows, about 5.7 MB). This is not version 1.0 yet: it is meant for trying the software on real texts, **on copies of a project**.
