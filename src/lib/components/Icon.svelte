@@ -15,7 +15,6 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Sparkles from "@lucide/svelte/icons/sparkles";
-  import Wifi from "@lucide/svelte/icons/wifi";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import Lock from "@lucide/svelte/icons/lock";
   import FilePenLine from "@lucide/svelte/icons/file-pen-line";
@@ -40,7 +39,6 @@
     plus: Plus,
     search: Search,
     spark: Sparkles,
-    wifi: Wifi,
     warn: TriangleAlert,
     lock: Lock,
     diff: FilePenLine,

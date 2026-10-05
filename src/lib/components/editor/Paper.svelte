@@ -206,7 +206,6 @@
   {#if !doc.project && !doc.demo}
     <div class="empty-state">
       <p class="empty-title">{t("Aucun projet ouvert")}</p>
-      <p class="empty-hint">{t("Ouvrez un projet existant, ou créez-en un nouveau.")}</p>
       <div class="empty-actions">
         <button class="btn" onclick={() => void openProjectFromDialog()}>{t("Ouvrir un projet")}</button>
         <button class="btn primary" onclick={() => void newProject()}>{t("Nouveau projet")}</button>
@@ -241,7 +240,7 @@
         {/if}
         {#if doc.chapterCounter && !c.unloaded}
           <!-- the signs of the chapter (option of the project): small and grey, not part of the title -->
-          <span class="chapter-signs" contenteditable="false" title={t("Signes, espaces comprises, dans ce chapitre")}>{tn(signsOf(c), "{n} signe", "{n} signes", { n: signsOf(c).toLocaleString(settings.language === "en" ? "en-US" : "fr-FR") })}</span>
+          <span class="chapter-signs" contenteditable="false">{tn(signsOf(c), "{n} signe (espaces comprises)", "{n} signes (espaces comprises)", { n: signsOf(c).toLocaleString(settings.language === "en" ? "en-US" : "fr-FR") })}</span>
         {/if}
       </h1>
       {/if}
@@ -306,12 +305,10 @@
     font-size: 17px;
     color: var(--text);
   }
-  .empty-hint {
-    margin: 0 0 14px;
-  }
   .empty-actions {
     display: flex;
     gap: 10px;
+    margin-top: 14px;
   }
   .editor {
     flex: 1;

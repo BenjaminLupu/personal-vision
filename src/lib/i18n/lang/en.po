@@ -191,9 +191,6 @@ msgstr "Paste"
 msgid "Collé : {label} — numérotation mise à jour."
 msgstr "Pasted: {label} — numbering updated."
 
-msgid "Connecté"
-msgstr "Online"
-
 msgid "Continuer à attendre"
 msgstr "Keep waiting"
 
@@ -524,9 +521,6 @@ msgstr "Open this project in Claude Desktop and ask what you like."
 msgid "Ouvrez d’abord un projet à exporter."
 msgstr "Open a project to export first."
 
-msgid "Ouvrez un projet existant, ou créez-en un nouveau."
-msgstr "Open an existing project, or create a new one."
-
 msgid "Ouvrez un projet pour régler ses options"
 msgstr "Open a project to set its options"
 
@@ -674,7 +668,7 @@ msgid "Si vous fermez maintenant, Claude ne pourra pas finir : ce qu’il a déj
 msgstr "If you close now, Claude will not be able to finish: what it has already proposed is kept, but the rest is lost. You will find the project again with the text unchanged."
 
 msgid "signes (espaces comprises)"
-msgstr "characters (with spaces)"
+msgstr "characters (incl. spaces)"
 
 msgid "Skill enregistré : importez-le maintenant dans Claude Desktop."
 msgstr "Skill saved: now import it into Claude Desktop."
@@ -911,7 +905,7 @@ msgid "Compteur de signes par chapitre"
 msgstr "Character count per chapter"
 
 msgid "Affiche, discrètement à côté du titre de chaque chapitre, son nombre de signes (espaces comprises)."
-msgstr "Shows, discreetly beside the title of each chapter, its number of characters (spaces included)."
+msgstr "Shows, discreetly beside the title of each chapter, its number of characters (incl. spaces)."
 
 msgid "Cacher le compteur de signes des chapitres"
 msgstr "Hide the chapters' character counts"
@@ -919,11 +913,8 @@ msgstr "Hide the chapters' character counts"
 msgid "Afficher le compteur de signes des chapitres"
 msgstr "Show the chapters' character counts"
 
-msgid "Signes, espaces comprises, dans ce chapitre"
-msgstr "Characters, spaces included, in this chapter"
-
-msgid "{n} signe"
-msgid_plural "{n} signes"
-msgstr[0] "{n} character"
-msgstr[1] "{n} characters"
+msgid "{n} signe (espaces comprises)"
+msgid_plural "{n} signes (espaces comprises)"
+msgstr[0] "{n} character (incl. spaces)"
+msgstr[1] "{n} characters (incl. spaces)"
 

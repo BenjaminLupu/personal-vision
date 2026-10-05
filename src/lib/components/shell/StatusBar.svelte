@@ -1,10 +1,10 @@
 <script lang="ts">
   import { t } from "$lib/i18n";
-  import Icon from "$lib/components/Icon.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
   import { doc } from "$lib/stores/document.svelte";
+  import { settings } from "$lib/stores/settings.svelte";
 
-  const charCount = $derived(doc.signCount.toLocaleString("fr-FR"));
+  const charCount = $derived(doc.signCount.toLocaleString(settings.language === "en" ? "en-US" : "fr-FR"));
 </script>
 
 <footer class="statusbar">
@@ -15,7 +15,6 @@
       <span class="zoom-value">{formatState.screenZoom} %</span>
       <button class="zoom-btn" title={t("Agrandir le zoom")} aria-label={t("Agrandir le zoom")} disabled={formatState.screenZoom >= 150} onclick={() => formatState.zoomUp()}>+</button>
     </span>
-    <span class="status-item"><Icon name="wifi" size={14} style="margin-right:6px" />{t("Connecté")}</span>
   </div>
 </footer>
 
