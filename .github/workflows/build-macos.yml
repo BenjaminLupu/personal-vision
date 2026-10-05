@@ -1,0 +1,46 @@
+# Builds PersonalVision on a Mac (Apple Silicon) to see whether the code compiles and runs there.
+# Started by hand only (Actions tab > "Build macOS (test)" > Run workflow, or `gh workflow run build-macos.yml`):
+# a macOS minute counts ten times against the quota of a private repository, so it must not run on every push.
+# The result is an unsigned application: macOS warns on the first launch (right click > Open).
+name: Build macOS (test)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - run: npm ci
+
+      # the tests of the interface also tell whether something is specific to Windows; they do not stop the build
+      - name: Tests
+        run: npm test
+        continue-on-error: true
+
+      - name: Build the application
+        run: npm run tauri build -- --bundles app,dmg
+
+      - name: Pack the application
+        run: ditto -c -k --keepParent src-tauri/target/release/bundle/macos/personal-vision.app PersonalVision-macos.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PersonalVision-macos
+          path: |
+            PersonalVision-macos.zip
+            src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
