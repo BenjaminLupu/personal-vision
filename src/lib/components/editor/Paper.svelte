@@ -494,9 +494,9 @@
     font-family: var(--ui-font);
     vertical-align: middle;
     /* "middle" is the middle of the lowercase letters, and the title reads from its capitals and ascenders: the box rode
-       too low. In em, so that it holds at every zoom (0.09em was not enough: it still looked low). */
+       too low. In em, so that it holds at every zoom (0.09em was not enough, 0.2em was a little too much). */
     position: relative;
-    top: -0.2em;
+    top: -0.15em;
   }
   .top-sentinel {
     height: 1px;
