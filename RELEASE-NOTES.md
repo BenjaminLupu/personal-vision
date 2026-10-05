@@ -1,5 +1,27 @@
 # PersonalVision — release notes
 
+## 0.1.3 — test build (5 October 2026)
+
+Fourth test build of the portable program (`personal-vision-0.1.3.exe`, Windows). It remembers the projects you opened lately and straightens the scene numbers. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.1.2
+
+- **Recent projects**: the last 5 projects opened are remembered, the latest first.
+  - On the "Aucun projet ouvert" screen they are listed under the two buttons; in the eye menu, "Projets récents" opens a flyout with the same list (greyed while the list is empty).
+  - Each entry shows the name of the folder and, small and grey under it, where the folder is (the full path shows on hover). A click opens the project.
+  - If the folder is gone (moved, deleted, a drive or OneDrive that is not there), a message says so and the entry is removed from the list.
+- **Scene numbers**: the small frame that holds the number of a scene rode too low next to the scene title; it now sits at the height of the title, at every reading zoom.
+
+### Good to know
+
+- **To re-import**: nothing changed in the skill, so there is no need to import it again in Claude Desktop.
+- **The list is kept on this device** (with the zoom and the settings, in the application profile under `%LOCALAPPDATA%\com.personalvision.app\`), not next to the program: copying the `.exe` to another machine starts with an empty list. A OneDrive folder that is only temporarily offline counts as missing and is removed.
+
+### Known limits
+
+- **Not yet checked by hand in this build**: the recent projects were tried by script on a development build of the program (opening, the eye menu flyout, the empty screen, a folder that disappears), and the alignment of the scene numbers was judged in a development window, not in the compiled 0.1.3.
+- Everything listed as not yet checked under 0.1.1 and 0.1.2 still applies.
+
 ## 0.1.2 — test build (5 October 2026)
 
 Third test build of the portable program (`personal-vision-0.1.2.exe`, Windows). It moves around the text more easily and cleans up some wording. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
