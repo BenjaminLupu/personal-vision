@@ -88,9 +88,6 @@
     </button>
   </div>
 
-  {#if !usable}
-    <p class="no-project">{t("Aucun projet ouvert : ses options apparaîtront ici.")}</p>
-  {/if}
 </div>
 
 <style>
@@ -117,11 +114,6 @@
     color: var(--muted);
     font-size: 12px;
     line-height: 1.35;
-  }
-  .no-project {
-    margin: 12px 0 0;
-    color: var(--muted);
-    font-size: 12px;
   }
   .switch {
     flex: none;

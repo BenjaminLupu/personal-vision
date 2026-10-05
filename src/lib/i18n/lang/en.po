@@ -19,8 +19,8 @@ msgstr ", then import this file."
 msgid "Affichage"
 msgstr "View"
 
-msgid "Afficher le panneau de droite"
-msgstr "Show the right panel"
+msgid "Afficher le panneau des onglets"
+msgstr "Show the tabs panel"
 
 msgid "Afficher le panneau de navigation"
 msgstr "Show the navigation panel"
@@ -37,7 +37,7 @@ msgstr "Show chapter titles"
 msgid "Agrandir"
 msgstr "Maximize"
 
-msgid "Agrandir le zoom"
+msgid "Augmenter le zoom"
 msgstr "Zoom in"
 
 msgid "Ajouter un chapitre ou une scène"
@@ -69,17 +69,11 @@ msgstr "ZIP archive"
 msgid "Astérisme"
 msgstr "Asterism"
 
-msgid "Astérisme : coupe la scène au curseur et place un « * » entre les deux parties"
-msgstr "Asterism: cuts the scene at the cursor and puts a “*” between the two parts"
-
 msgid "Aucun projet n'est ouvert."
 msgstr "No project is open."
 
 msgid "Aucun projet ouvert"
 msgstr "No project open"
-
-msgid "Aucun projet ouvert : ses options apparaîtront ici."
-msgstr "No project open: its options will appear here."
 
 msgid "Aucune"
 msgstr "No"
@@ -412,8 +406,8 @@ msgstr "Refused batches"
 msgid "L’ouverture d’un projet nécessite l’application (pas le navigateur)."
 msgstr "Opening a project needs the application (not the browser)."
 
-msgid "Masquer le panneau de droite"
-msgstr "Hide the right panel"
+msgid "Masquer le panneau des onglets"
+msgstr "Hide the tabs panel"
 
 msgid "Masquer le panneau de navigation"
 msgstr "Hide the navigation panel"

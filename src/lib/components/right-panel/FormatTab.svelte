@@ -59,7 +59,7 @@
   <div class="format-buttons">
     <button
       class="format-btn"
-      title={t("Astérisme : coupe la scène au curseur et place un « * » entre les deux parties")}
+      title={t("Astérisme")}
       aria-label={t("Astérisme")}
       disabled={exchange.locked}
       onmousedown={keepFocus}

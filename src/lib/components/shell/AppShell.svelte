@@ -115,7 +115,7 @@
       </button>
     {/if}
     {#if !panels.rightOpen}
-      <button class="edge right" title={t("Afficher le panneau de droite")} onclick={() => panels.set("right", true)}>
+      <button class="edge right" title={t("Afficher le panneau des onglets")} onclick={() => panels.set("right", true)}>
         <Icon name="left" size={11} />
       </button>
     {/if}
@@ -160,7 +160,7 @@
         ondblclick={() => panels.resetWidth("right")}
       ></div>
       <aside class="side right" style="width:{panels.rightWidth}px">
-        <button class="panel-toggle right" title={t("Masquer le panneau de droite")} onclick={() => panels.set("right", false)}>
+        <button class="panel-toggle right" title={t("Masquer le panneau des onglets")} onclick={() => panels.set("right", false)}>
           <Icon name="right" size={11} />
         </button>
         <RightPanel />

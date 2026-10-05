@@ -13,7 +13,7 @@
     <span class="status-item zoom" title={t("Zoom de lecture")}>
       <button class="zoom-btn" title={t("Réduire le zoom")} aria-label={t("Réduire le zoom")} disabled={formatState.screenZoom <= 80} onclick={() => formatState.zoomDown()}>–</button>
       <span class="zoom-value">{formatState.screenZoom} %</span>
-      <button class="zoom-btn" title={t("Agrandir le zoom")} aria-label={t("Agrandir le zoom")} disabled={formatState.screenZoom >= 150} onclick={() => formatState.zoomUp()}>+</button>
+      <button class="zoom-btn" title={t("Augmenter le zoom")} aria-label={t("Augmenter le zoom")} disabled={formatState.screenZoom >= 150} onclick={() => formatState.zoomUp()}>+</button>
     </span>
   </div>
 </footer>
