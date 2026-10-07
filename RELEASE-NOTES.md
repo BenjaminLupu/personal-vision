@@ -1,5 +1,36 @@
 # PersonalVision — release notes
 
+## 0.1.4 — test build (7 October 2026)
+
+Fifth test build of the portable program, now delivered as **`PersonalVision - 0.1.4.exe`** (Windows). This one is about **languages**: the interface follows the language of the system, a project has a language of its own, Claude works in the language of the author, and there is a spell checker. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.1.3
+
+- **The file is named `PersonalVision - <version>.exe`** (it was `personal-vision-<version>.exe`). The name has spaces in it; the program inside is the same kind of portable file.
+- **Interface language at first launch**: if you have not chosen a language in Settings, the interface is in French when the first language of the system is French, and in English otherwise. A choice made in Settings always wins.
+- **Language of the text of a project** (Project tab › **General** › "Text language", French or English): it is the language of the novel, not of the interface.
+  - It tells Word which language to proofread the exported file in (`fr-FR` or `en-US`), and the editor which language the text is in.
+  - A project that says nothing is French, so your existing projects do not change; changing the language of a project never rewrites what is in its files.
+  - A **new project** takes the language of the interface when it is created. An English project starts with "Chapter 1 – …" headings and a file named `01-untitled.md`; you can change its language afterwards.
+- **Spell checking** (Project tab › General › "Spell checking"): on by default; it underlines misspelled words in the text of the scenes, with the spell checker of the system. It is a setting of the project and can be turned off. Titles are not checked.
+- **Claude works in the language of the author**: the skill is now written in English and tells Claude to talk to you in the language you write to it in, to write in that language what you read in PersonalVision (the task, the request and the reason of each change), and to follow the language and typography **of the manuscript** — read from the "Text language" of the project. Claude never translates the text without being asked.
+- **Messages in English**: the command line used by Claude and the errors written by the program are in English; PersonalVision tells you the ones you can meet in the language of the interface.
+- **Small things**: the time shown in the Claude tab follows the language of the interface; the files kept in `resources/little-darlings/` are named with "scene" and "chapter" for an English project; the empty-screen and Project-tab help texts are tidier; the Project tab has a **General** section above **Chapters**.
+- **Inside**: the texts of the interface are now written in English in the code, with French as a translation (nothing changes on screen for a French reader).
+
+### Good to know
+
+- **To re-import**: **the skill has changed** (language rules, reading the language of the project, quoting the path of the program): save it again from the Claude tab and import it again in Claude Desktop.
+- **The name with spaces**: the skill now quotes the path of the program that it reads in `cli.txt`. If you ever run the command line by hand, put the path between quotes.
+- **Spell checking depends on the machine**: it uses the spell-checking languages of Windows. If the language of the text is not among them, nothing is underlined (or the checker of another language is used). I could not check that the language of the project picks the dictionary.
+- **Settings of the device** (language of the interface, author, zoom, the list of recent projects…) are still kept in the application profile; this has not changed.
+
+### Known limits
+
+- **Not yet checked by hand in this build**: the language of the system at first launch (it is covered by automatic tests, not tried on an English system), the skill in both languages in Claude Desktop, and the spell checker in English.
+- The limits listed under 0.1.1, 0.1.2 and 0.1.3 still apply, except those about Word and the mouse on the title bar, which have since been checked.
+- The English texts of the interface have not been reviewed by a native speaker.
+
 ## 0.1.3 — test build (5 October 2026)
 
 Fourth test build of the portable program (`personal-vision-0.1.3.exe`, Windows). It remembers the projects you opened lately and straightens the scene numbers. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.

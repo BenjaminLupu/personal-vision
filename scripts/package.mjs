@@ -1,6 +1,7 @@
-// Builds the portable program and names it after its version: dist/personal-vision-1.0.0.exe
+// Builds the portable program and names the copy for the author after its version: dist/PersonalVision - 1.0.0.exe
 // (`npm run package`). The version is the one of src-tauri/tauri.conf.json; the tests check that package.json and
-// Cargo.toml say the same. Nothing is installed: the program is the single executable file.
+// Cargo.toml say the same. Nothing is installed: the program is the single executable file. (The built program itself
+// keeps the name of the product, `personal-vision.exe`; only the file that is handed over is named "PersonalVision - <version>".)
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -20,6 +21,6 @@ if (!existsSync(built)) {
   process.exit(1);
 }
 mkdirSync("dist", { recursive: true });
-const target = join("dist", `${name}-${version}${ext}`);
+const target = join("dist", `PersonalVision - ${version}${ext}`);
 copyFileSync(built, target);
 console.log(`\n${target}`);
