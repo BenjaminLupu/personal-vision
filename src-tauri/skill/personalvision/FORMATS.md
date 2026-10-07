@@ -1,43 +1,45 @@
-# Formats des fichiers d'échange
+# Formats of the exchange files
 
-Tout se passe dans `resources/ai/` du projet. Chaque fichier a **un seul auteur**.
+Everything happens in the `resources/ai/` folder of the project. Each file has **one author only**.
 
 ```
 resources/ai/
-  lock.yaml          écrit par toi (Claude) : « je travaille sur le texte »
-  lock-ack.yaml      écrit par PersonalVision : « bien reçu » ou « l'auteur reprend la main »
+  lock.yaml          written by you (Claude): "I am working on the text"
+  lock-ack.yaml      written by PersonalVision: "received" or "the author takes back control"
   proposals/
-    2026-10-03-1402-a1f3.yaml    un lot de propositions (écrit une fois par toi)
-  decisions.yaml     écrit par PersonalVision : ce que l'auteur a validé ou refusé (ne le touche pas)
-  archive/           lots entièrement traités (ne le touche pas)
+    2026-10-03-1402-a1f3.yaml    a batch of proposals (written once, by you)
+  decisions.yaml     written by PersonalVision: what the author accepted or refused (do not touch it)
+  archive/           batches that are fully dealt with (do not touch it)
 ```
 
-Crée les dossiers qui manquent. Toute écriture se fait en deux temps : fichier caché `.NOM.tmp` dans le même dossier, puis renommage.
+Create the folders that are missing. Every write is done in two steps: a hidden file `.NAME.tmp` in the same folder, then a rename.
+
+The **keys** are always the ones shown here, in English. The **free texts** (`task`, `request`, `why`) are written in the author's language. The sample manuscript below is a French novel: the `after` and `why` of your own changes follow the language of **your** manuscript and of **your** author.
 
 ## lock.yaml
 
 ```yaml
 version: 1
-session: a1f3                        # 4 caractères, choisis par toi
+session: a1f3                        # 4 characters, chosen by you
 by: Claude
-task: Relecture du chapitre 2        # affiché à l'auteur dans un bandeau
+task: Relecture du chapitre 2        # shown to the author in a banner (in the author's language)
 started: 2026-10-03T14:02:11+02:00
-expires: 2026-10-03T14:12:11+02:00   # dans 10 minutes ; à repousser si tu en as encore pour longtemps
+expires: 2026-10-03T14:12:11+02:00   # in 10 minutes; push it back if you will be long
 ```
 
-Les dates sont au format ISO 8601 avec le fuseau (`date -Iseconds`, `Get-Date -Format o`). Un verrou dont `expires` est passé est ignoré par PersonalVision.
+Dates are in ISO 8601 format with the time zone (`date -Iseconds`, `Get-Date -Format o`). A lock whose `expires` has passed is ignored by PersonalVision.
 
-## lock-ack.yaml (à lire seulement)
+## lock-ack.yaml (read only)
 
 ```yaml
 session: a1f3
-state: locked      # ou « revoked » : l'auteur a repris la main, arrête-toi
+state: locked      # or "revoked": the author has taken back control, stop
 at: 2026-10-03T14:02:12+02:00
 ```
 
-Regarde-le pour ta session. Un `lock-ack.yaml` d'une autre session n'est pas pour toi.
+Look at it for your session. A `lock-ack.yaml` of another session is not for you.
 
-## proposals/AAAA-MM-JJ-HHMM-<session>.yaml
+## proposals/YYYY-MM-DD-HHMM-<session>.yaml
 
 ```yaml
 version: 1
@@ -54,7 +56,7 @@ changes:
     after: "une bête qu’on tire du sommeil"
     around_after: ", et il serra"
     why: "Évite « se réveille », déjà utilisé plus haut."
-  - id: c2                              # suppression : after vide
+  - id: c2                              # deletion: empty after
     file: 02-la-traversee.md
     scene: "-4- La tempête"
     around_before: "Les vagues montaient "
@@ -62,7 +64,7 @@ changes:
     after: ""
     around_after: "plus haut"
     why: "« déjà » alourdit la phrase."
-  - id: c3                              # ajout : before vide
+  - id: c3                              # addition: empty before
     file: 02-la-traversee.md
     scene: "-4- La tempête"
     around_before: "dans la pénombre"
@@ -72,19 +74,19 @@ changes:
     why: "Rappelle la fatigue physique."
 ```
 
-Règles de validation (un lot qui en viole une est refusé en entier par PersonalVision) :
+Validation rules (a batch that breaks one is refused as a whole by PersonalVision):
 
-- `id` : lettres, chiffres, `-` et `_`, unique dans le lot.
-- `file` : un nom de chapitre `.md`, sans dossier. PersonalVision le retrouve même si son numéro a changé.
-- `scene` : non vide. La scène est reconnue par son titre, et par son numéro quand deux scènes ont le même titre.
-- `before` et `after` différents. Un ajout (`before` vide) a besoin d'`around_before` ou d'`around_after`.
-- Aucun champ ne contient de ligne vide (une proposition reste dans un seul paragraphe). Chaque champ fait au plus 2000 caractères.
-- `around_before`, `before` et `around_after` sont le texte tel qu'on le lit (les `*` éventuels sont ignorés pour retrouver l'endroit) ; pour que la proposition soit prise en compte, leur enchaînement doit se trouver **exactement une fois** dans la scène, sinon elle est marquée obsolète.
-- Au plus 500 modifications par lot.
+- `id`: letters, digits, `-` and `_`, unique within the batch.
+- `file`: the name of a `.md` chapter, with no folder. PersonalVision finds it even if its number has changed.
+- `scene`: not empty. The scene is recognised by its title, and by its number when two scenes have the same title.
+- `before` and `after` different. An addition (`before` empty) needs `around_before` or `around_after`.
+- No field contains an empty line (a proposal stays within one paragraph). Each field is at most 2000 characters long.
+- `around_before`, `before` and `around_after` are the text as it reads (any `*` is ignored when looking for the place); for the proposal to be taken into account, their sequence must be found **exactly once** in the scene, otherwise it is marked obsolete.
+- At most 500 changes per batch.
 
-## Le brouillon (pour la commande `propose`)
+## The draft (for the `propose` command)
 
-Le même format que le lot, mais seulement `request` et `changes` ; la commande ajoute la version, la session, la date et le nom du fichier.
+The same format as the batch, but only `request` and `changes`; the command adds the version, the session, the date and the file name.
 
 ```yaml
 request: "Relis le chapitre 2 et allège le style"
@@ -99,7 +101,7 @@ changes:
     why: "Évite « se réveille », déjà utilisé plus haut."
 ```
 
-## Le texte du projet
+## The text of the project
 
 ```markdown
 # Chapitre 2 – La traversée
@@ -115,4 +117,6 @@ Le vent tourna avant midi. Aldric sentit la mer changer sous la coque…
 À l'aube, on repêcha un homme…
 ```
 
-Un chapitre par fichier, `NN-titre-du-chapitre.md` ; une ligne `* * *` est un astérisme (pas une scène). `resources/` contient les réglages du projet (`project.yaml`, `styles.yaml`), `little-darlings/` (textes coupés) et `ai/`. Ne les modifie pas.
+One chapter per file, `NN-title-of-the-chapter.md`; a line `* * *` is an asterism (not a scene). `resources/` holds the settings of the project (`project.yaml`, `styles.yaml`), `little-darlings/` (cut texts) and `ai/`. Do not modify them.
+
+The headings `# Chapitre N – …` are written with the word "Chapitre" whatever the language of the interface, because it comes from the numbering format of the project: use the heading exactly as it is in the file.

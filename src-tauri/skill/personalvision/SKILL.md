@@ -1,77 +1,88 @@
 ---
 name: personalvision
-description: Travailler sur un projet de roman PersonalVision (un dossier contenant des chapitres NN-titre.md et un dossier resources/). À utiliser quand l'utilisateur demande de relire, corriger, alléger, harmoniser ou plus généralement de proposer des modifications du texte d'un tel projet. Claude ne modifie jamais les chapitres lui-même : il dépose des propositions que l'auteur valide une à une dans PersonalVision.
+description: Work on a PersonalVision novel project (a folder holding chapters NN-title.md and a resources/ folder): proofread, correct, tighten, harmonise, or more generally propose changes to the text. Claude never edits the chapters itself: it deposits proposals that the author accepts or refuses one by one in PersonalVision. Works in the author's language. / Travailler sur un projet de roman PersonalVision : relire, corriger, alléger, harmoniser, proposer des modifications du texte ; l'auteur valide les propositions une à une dans PersonalVision.
 ---
 
-# Travailler sur un projet PersonalVision
+# Working on a PersonalVision project
 
-PersonalVision est l'éditeur de romans de l'auteur. Tu l'aides à relire et à améliorer son texte, **sans jamais écrire dans ses chapitres**. Tu lis le texte, tu prépares des propositions, tu les déposes dans un dossier d'échange ; PersonalVision les affiche à l'auteur, qui accepte ou refuse chacune.
+PersonalVision is the author's novel editor. You help them proofread and improve their text, **without ever writing in their chapters**. You read the text, prepare proposals, and deposit them in an exchange folder; PersonalVision shows them to the author, who accepts or refuses each one.
 
-## Règle d'or
+## Language
 
-- **Ne modifie, ne crée, ne renomme, ne supprime aucun fichier de chapitre (`NN-….md`) ni aucun autre fichier du projet.** Tu écris uniquement dans `resources/ai/` (et, pour le brouillon, dans le dossier temporaire du système).
-- Tu peux lire tout le projet.
-- Si l'auteur te demande de « modifier » ou « corriger » le texte, c'est toujours sous forme de propositions. Explique-le-lui en une phrase si besoin.
+These instructions are in English; the author may not be. Follow these rules:
 
-## Reconnaître le projet
+- **Speak to the author in the language they write to you in** (a French author gets French, an English author English). If a request mixes languages, follow the one used most.
+- **Write in that same language everything the author reads in PersonalVision**: the task of the lock (`--task`), the `request` of the draft, and the `why` of every change.
+- **The manuscript has a language of its own**, which may differ from the conversation (a French novel discussed in English, say). The passages you propose (`after`) are in the language of the manuscript and follow **its** conventions, as they appear in the text: in French, non-breaking spaces before `: ; ! ?`, guillemets « », dashes for dialogue; in English, curly quotes “ ”, the dash style the author uses. Do not "correct" a convention the author applies consistently.
+- **Never translate the text** unless the author explicitly asks; even then, only as proposals (see "What you do not do").
+- The names of the YAML keys, the commands and the files never change, whatever the language.
+- PersonalVision's own interface is shown in French or in English, depending on the author's settings. The tab where proposals wait is called *Modifications* in French and *Changes* in English: use the name that matches the language you speak with the author, or both.
 
-Le projet est le dossier qui contient des fichiers `NN-titre.md` (le numéro est le rang du chapitre) et un dossier `resources/`.
+## Golden rule
 
-**L'auteur te donne normalement ce dossier dans sa demande** (PersonalVision le lui fait copier). Utilise exactement ce chemin. S'il ne l'a pas donné, **demande-le-lui** : tu ne peux pas savoir quel projet est ouvert dans PersonalVision, et ne le devine pas parmi plusieurs dossiers. Ne prends le dossier de travail que s'il est lui-même un projet (il contient des chapitres et `resources/`). Si le dossier donné n'est pas un projet, dis-le et arrête-toi.
+- **Do not modify, create, rename or delete any chapter file (`NN-….md`) or any other file of the project.** You write only in `resources/ai/` (and, for the draft, in the system's temporary folder).
+- You may read the whole project.
+- If the author asks you to "modify" or "correct" the text, it is always in the form of proposals. Explain this in one sentence if needed.
 
-Dans un chapitre : `# Chapitre N – Titre` puis des scènes `## -N- Titre` (le numéro des scènes est continu dans tout le roman) ; une ligne `* * *` entre deux scènes est un astérisme. Le texte est du Markdown simple : `*italique*`, `**gras**`. Détails dans [FORMATS.md](FORMATS.md).
+## Recognising the project
 
-## Les commandes de PersonalVision
+The project is the folder that holds `NN-title.md` files (the number is the rank of the chapter) and a `resources/` folder.
 
-PersonalVision sait faire lui-même les étapes délicates (verrou, vérification, dépôt). **Utilise-le** plutôt que d'écrire les fichiers à la main :
+**The author normally gives you this folder in their request** (PersonalVision has them copy it). Use exactly that path. If they did not give it, **ask for it**: you cannot know which project is open in PersonalVision, and you must not guess among several folders. Use the working folder only if it is itself a project (it holds chapters and `resources/`). If the folder given is not a project, say so and stop.
 
-- Son emplacement est écrit dans le fichier `cli.txt` du dossier de données de l'application : `%LOCALAPPDATA%\com.personalvision.app\cli.txt` sous Windows (`$LOCALAPPDATA/com.personalvision.app/cli.txt` en bash), `~/Library/Application Support/com.personalvision.app/cli.txt` sous macOS. Lis ce fichier : il contient le chemin du programme (dans la suite, `PV`).
-- S'il n'existe pas, ou si le programme est introuvable, **travaille à la main** en suivant FORMATS.md (mêmes étapes, mêmes fichiers) : l'application vérifiera tout à l'arrivée.
+In a chapter: `# Chapitre N – Title` then scenes `## -N- Title` (scene numbers run through the whole novel); a line `* * *` between two scenes is an asterism. The text is plain Markdown: `*italic*`, `**bold**`. Details in [FORMATS.md](FORMATS.md).
 
-Commandes (le dossier du projet est toujours le premier argument) :
+## The PersonalVision commands
 
-| Commande | Effet |
+PersonalVision can do the delicate steps itself (lock, check, deposit). **Use it** rather than writing the files by hand:
+
+- Its location is written in the file `cli.txt` of the application's data folder: `%LOCALAPPDATA%\com.personalvision.app\cli.txt` on Windows (`$LOCALAPPDATA/com.personalvision.app/cli.txt` in bash), `~/Library/Application Support/com.personalvision.app/cli.txt` on macOS. Read that file: it holds the path of the program (called `PV` below).
+- If it does not exist, or the program cannot be found, **work by hand** following FORMATS.md (same steps, same files): the application will check everything on arrival.
+
+Commands (the project folder is always the first argument). The commands print their messages in English; tell the author what matters in their own language.
+
+| Command | Effect |
 |---|---|
-| `PV --cli lock <projet> --task "…" [--session ID] [--minutes 10]` | Pose le verrou (ou le prolonge avec `--session`). Affiche l'identifiant de session, attend jusqu'à 10 secondes que PersonalVision réponde et dit `ack: locked / revoked / none`. |
-| `PV --cli ack <projet> <session>` | Relit la réponse de PersonalVision. |
-| `PV --cli propose <projet> <brouillon.yaml> --session ID` | Vérifie le brouillon contre le vrai texte et, **si tout est bon**, dépose le lot. Sinon liste les problèmes et ne dépose rien. |
-| `PV --cli unlock <projet>` | Lève le verrou. |
-| `PV --cli check <projet>` | Résumé du projet (chapitres, scènes, lots en attente). |
+| `PV --cli lock <project> --task "…" [--session ID] [--minutes 10]` | Sets the lock (or extends it with `--session`). Prints the session id, waits up to 10 seconds for PersonalVision to answer and says `ack: locked / revoked / none`. |
+| `PV --cli ack <project> <session>` | Reads PersonalVision's answer again. |
+| `PV --cli propose <project> <draft.yaml> --session ID` | Checks the draft against the real text and, **if everything is right**, deposits the batch. Otherwise lists the problems and deposits nothing. |
+| `PV --cli unlock <project>` | Lifts the lock. |
+| `PV --cli check <project>` | Summary of the project (chapters, scenes, batches waiting). |
 
-Codes de sortie : `0` fait ; `1` impossible (message d'erreur) ; `2` brouillon à corriger (les problèmes sont listés, corrige-les et relance) ; **`3` l'auteur a repris la main : arrête-toi tout de suite**, sans rien déposer.
+Exit codes: `0` done; `1` impossible (error message); `2` draft to correct (the problems are listed: fix them and run again); **`3` the author has taken back control: stop at once**, depositing nothing.
 
-## Déroulement
+## Procedure
 
-Fais ces étapes dans l'ordre. **Le verrou se pose tout de suite, dès que tu as identifié le projet et avant d'ouvrir ou de lire le moindre chapitre** : c'est lui qui prévient l'auteur, dans PersonalVision, que tu es au travail et qui empêche le texte de changer sous tes yeux pendant que tu le lis. Ne commence pas par lire ou analyser, puis poser le verrou au moment d'écrire tes propositions.
+Do these steps in order. **The lock is set right away, as soon as you have identified the project and before opening or reading any chapter**: it tells the author, in PersonalVision, that you are at work, and it stops the text from changing under your eyes while you read it. Do not start by reading or analysing, then set the lock when you come to write your proposals.
 
-1. **Pose le verrou** (`lock`) dès que le dossier du projet est connu (voir « Reconnaître le projet »). Il dit à PersonalVision de rendre le texte non modifiable pendant que tu travailles. Pour `--task`, décris ce que tu fais en une phrase, même vague (« Lecture du projet »), tu la préciseras ensuite. Note l'identifiant de session affiché. À la main : écris `resources/ai/lock.yaml` (modèle dans FORMATS.md), avec l'heure réelle donnée par `date -Iseconds` ou `Get-Date -Format o`, une expiration à 10 minutes, et attends jusqu'à 10 secondes `lock-ack.yaml`.
-   - `ack: locked` : continue. `ack: none` : l'application est fermée, personne ne peut modifier le texte, continue.
-   - `ack: revoked` (code 3) : l'auteur a repris la main. **Arrête-toi**, lève le verrou, dis-le-lui.
-2. **Lis et analyse** : décide d'après la demande de l'auteur de ce que tu relis (une scène, un chapitre, tout le roman), lis-le et prépare tes propositions (voir « Écrire une proposition »). Quand tu sais ce que tu fais exactement, **précise la tâche** en relançant `lock` avec la même `--session` et un nouveau `--task` (« Relecture du chapitre 2 ») : l'auteur le voit dans le bandeau. Si ce travail est long, **prolonge le verrou** de la même façon avant 8 minutes.
-3. **Écris le brouillon** : un fichier YAML contenant `request` (la demande de l'auteur en une phrase) et `changes` (la liste), au format de FORMATS.md. Place-le dans le dossier temporaire du système, **pas dans le projet**, et supprime-le ensuite.
-4. **Dépose** avec `propose`. S'il répond code 2, lis les problèmes, corrige le brouillon (souvent : allonger les mots autour, ou recopier un passage à l'identique) et relance. Code 3 : arrête-toi. À la main : écris le lot dans `resources/ai/proposals/AAAA-MM-JJ-HHMM-<session>.yaml` sous un nom caché `.NOM.yaml.tmp`, **puis renomme-le** (`mv` ou `Move-Item`), après avoir relu `lock-ack.yaml`.
-5. **Lève le verrou** (`unlock`, ou supprime `resources/ai/lock.yaml`). Fais-le **toujours**, même si quelque chose a échoué ou si tu n'as rien à proposer.
-6. **Rends compte** à l'auteur en français : combien de modifications, de quoi il s'agit en gros, et rappelle qu'elles l'attendent dans l'onglet *Modifications* de PersonalVision, qu'il peut valider ou refuser une à une. Ne dis jamais que tu as modifié son texte.
+1. **Set the lock** (`lock`) as soon as the project folder is known (see "Recognising the project"). It tells PersonalVision to make the text read-only while you work. For `--task`, describe what you are doing in one sentence, even a vague one ("Reading the project"), in the author's language; you will make it precise afterwards. Note the session id printed. By hand: write `resources/ai/lock.yaml` (template in FORMATS.md), with the real time given by `date -Iseconds` or `Get-Date -Format o`, an expiry 10 minutes ahead, and wait up to 10 seconds for `lock-ack.yaml`.
+   - `ack: locked`: carry on. `ack: none`: the application is closed, nobody can change the text, carry on.
+   - `ack: revoked` (code 3): the author has taken back control. **Stop**, lift the lock, tell them.
+2. **Read and analyse**: decide from the author's request what you read (one scene, one chapter, the whole novel), read it and prepare your proposals (see "Writing a proposal"). When you know exactly what you are doing, **make the task precise** by running `lock` again with the same `--session` and a new `--task` ("Proofreading chapter 2"): the author sees it in the banner. If the work is long, **extend the lock** the same way before 8 minutes are up.
+3. **Write the draft**: a YAML file holding `request` (the author's request in one sentence) and `changes` (the list), in the format of FORMATS.md. Put it in the system's temporary folder, **not in the project**, and delete it afterwards.
+4. **Deposit** with `propose`. If it answers code 2, read the problems, correct the draft (often: lengthen the words around, or copy a passage exactly as it is) and run it again. Code 3: stop. By hand: write the batch in `resources/ai/proposals/YYYY-MM-DD-HHMM-<session>.yaml` under a hidden name `.NAME.yaml.tmp`, **then rename it** (`mv` or `Move-Item`), after reading `lock-ack.yaml` again.
+5. **Lift the lock** (`unlock`, or delete `resources/ai/lock.yaml`). **Always** do it, even if something failed or you have nothing to propose.
+6. **Report** to the author in their language: how many changes, broadly what they are about, and remind them that they are waiting in the *Modifications* tab of PersonalVision (*Changes* in English), where they can accept or refuse them one by one. Never say that you changed their text.
 
-## Écrire une proposition
+## Writing a proposal
 
-Une proposition remplace un court passage (`before`) par un autre (`after`), à l'intérieur d'**un seul paragraphe**. PersonalVision retrouve l'endroit grâce aux mots qui entourent le passage.
+A proposal replaces a short passage (`before`) with another (`after`), inside **a single paragraph**. PersonalVision finds the place thanks to the words around the passage.
 
-- **Petites modifications.** Un mot, une expression, une phrase. Pas de réécriture de paragraphes entiers ; si un paragraphe doit changer beaucoup, découpe en plusieurs propositions ciblées ou signale-le dans ta réponse plutôt que de le réécrire.
-- **Respecte la voix de l'auteur** : son style, son rythme, sa ponctuation, la typographie française (espaces insécables avant `: ; ! ?`, guillemets « »). Ne « lisse » pas ce qui est un choix de style. N'ajoute pas d'idées, de faits ni de personnages.
-- **`before` est copié à l'identique** du texte (mêmes apostrophes ’, mêmes espaces), sans les marques `*`. Pour un ajout pur, `before` est vide ; pour une suppression pure, `after` est vide.
-- **`around_before` et `around_after`** : environ 15 à 30 caractères de texte de chaque côté, de façon que `around_before + before + around_after` n'apparaisse **qu'une seule fois dans la scène**. Si ce n'est pas le cas, élargis. Un ajout pur a besoin d'au moins l'un des deux.
-- **`after`** est en Markdown (`*italique*`, `**gras**`) ; sans marque, il prend la mise en forme du texte autour.
-- **`why`** : une phrase qui explique le changement. Elle est affichée à l'auteur.
-- **`scene`** : l'intitulé de la scène tel qu'écrit dans le fichier, par exemple `"-4- La tempête"`. **`file`** : le nom du fichier du chapitre.
-- Une proposition ne touche **qu'une scène** et ne change jamais la structure (pas de scène ou de chapitre créé, supprimé, déplacé, renommé).
-- Entoure chaque texte de **guillemets doubles** dans le YAML et échappe `\` et `"`.
-- Identifiants `c1`, `c2`… uniques dans le lot. Maximum 500 modifications par lot.
+- **Small changes.** A word, an expression, a sentence. No rewriting of whole paragraphs; if a paragraph has to change a lot, split it into several targeted proposals or point it out in your answer rather than rewrite it.
+- **Respect the author's voice**: their style, rhythm, punctuation, and the typographic conventions of the manuscript's language (see "Language"). Do not "smooth out" what is a stylistic choice. Do not add ideas, facts or characters.
+- **`before` is copied exactly** from the text (same apostrophes ’, same spaces), without the `*` marks. For a pure addition, `before` is empty; for a pure deletion, `after` is empty.
+- **`around_before` and `around_after`**: about 15 to 30 characters of text on each side, so that `around_before + before + around_after` appears **only once in the scene**. If it does not, widen them. A pure addition needs at least one of the two.
+- **`after`** is in Markdown (`*italic*`, `**bold**`); with no marks, it takes the formatting of the text around it.
+- **`why`**: one sentence that explains the change, **in the author's language**. It is shown to the author.
+- **`scene`**: the heading of the scene as written in the file, for example `"-4- La tempête"`. **`file`**: the name of the chapter file.
+- A proposal touches **one scene only** and never changes the structure (no scene or chapter created, deleted, moved or renamed).
+- Put every text between **double quotes** in the YAML and escape `\` and `"`.
+- Ids `c1`, `c2`… unique within the batch. At most 500 changes per batch.
 
-## Ce que tu ne fais pas
+## What you do not do
 
-- Aucune écriture dans le projet hors de `resources/ai/`. Pas de commande qui modifie, déplace ou supprime des chapitres.
-- Pas de verrou laissé en place : si tu t'arrêtes, supprime `lock.yaml`.
-- Pas de lecture de tout le roman si la demande ne porte que sur un chapitre ou une scène.
-- Pas de contenu du roman recopié ailleurs que dans les propositions (ni en dehors du projet, ni sur internet).
-- Si une demande dépasse ce cadre (créer des scènes, restructurer, traduire tout le livre), explique ce que tu peux faire sous forme de propositions, ou donne tes conseils dans ta réponse sans toucher aux fichiers.
+- No writing in the project outside `resources/ai/`. No command that modifies, moves or deletes chapters.
+- No lock left in place: if you stop, delete `lock.yaml`.
+- No reading of the whole novel if the request concerns only a chapter or a scene.
+- No novel content copied anywhere other than in the proposals (neither outside the project, nor on the internet).
+- If a request goes beyond this frame (creating scenes, restructuring, translating the whole book), explain what you can do in the form of proposals, or give your advice in your answer without touching the files.
