@@ -102,6 +102,14 @@ describe("deleting", () => {
     expect(p.removedIds).toEqual(["02-beta.md/s0"]);
   });
 
+  it("names the files it keeps in the language of the text", () => {
+    const english = { ...ctx, words: { chapter: "chapter", scene: "scene" } };
+    const scene = planStructure(project(), { kind: "delete", id: "02-beta.md/s0" }, english) as Plan;
+    expect(scene.archive[0].name).toBe("03-10-2026 14-32 - scene - S B 0.md");
+    const chapter = planStructure(project(), { kind: "delete", id: "id-01-alpha.md" }, english) as Plan;
+    expect(chapter.archive[0].name).toBe("03-10-2026 14-32 - chapter - 01-alpha.md");
+  });
+
   it("keeps nothing of a scene that has no text", () => {
     const chapters = project();
     chapters[1].scenes[0].paragraphs = [];

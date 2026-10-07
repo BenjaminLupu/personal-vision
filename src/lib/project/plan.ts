@@ -48,7 +48,7 @@ export type Plan = {
   createdId?: string;
 };
 
-export type PlanContext = { numbering: Numbering; real: boolean; now: Date; /** the name a new chapter file gets (it follows the language of the text) */ slug?: string };
+export type PlanContext = { numbering: Numbering; real: boolean; now: Date; /** the name a new chapter file gets (it follows the language of the text) */ slug?: string; /** the words of the names of the files kept in little-darlings (they follow the language of the text) */ words?: { chapter: string; scene: string } };
 
 /** A copy of a chapter or a scene is told from the original by its title. */
 export const COPY_SUFFIX = " (copie)";
@@ -268,7 +268,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
         remove.push(chapter.filename);
         if (ctx.real && chapter.scenes.some(sceneHasText)) {
           const text = chapter.savedText ?? serializeChapter(chapter, ctx.numbering, chapterIdx + 1, firstScene(chapters, chapter.id));
-          archive.push({ name: `${when} - chapitre - ${chapter.filename}`, text });
+          archive.push({ name: `${when} - ${ctx.words?.chapter ?? "chapitre"} - ${chapter.filename}`, text });
         }
       }
       removedIds.push(chapter.id, ...chapter.scenes.map((s) => s.id));
@@ -283,7 +283,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       const scene = draft.scenes[at];
       if (ctx.real && sceneHasText(scene)) {
         const body = scene.paragraphs.map((p) => p.replace(/\n/g, "  \n")).join("\n\n");
-        archive.push({ name: `${when} - scène - ${fileSafe(scene.title)}.md`, text: `## ${oneLine(scene.title)}\n\n${body}\n` });
+        archive.push({ name: `${when} - ${ctx.words?.scene ?? "scène"} - ${fileSafe(scene.title)}.md`, text: `## ${oneLine(scene.title)}\n\n${body}\n` });
       }
       removedIds.push(scene.id);
       const scenes = draft.scenes.slice();

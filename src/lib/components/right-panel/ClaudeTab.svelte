@@ -7,6 +7,7 @@
   import { toast } from "$lib/stores/toast.svelte";
   import * as api from "$lib/project/api";
   import { doc } from "$lib/stores/document.svelte";
+  import { settings } from "$lib/stores/settings.svelte";
 
   let confirming = $state(false);
   $effect(() => {
@@ -18,7 +19,7 @@
 
   const clock = (iso: string | undefined) => {
     const t = iso ? new Date(iso) : null;
-    return t && !Number.isNaN(t.getTime()) ? t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
+    return t && !Number.isNaN(t.getTime()) ? t.toLocaleTimeString(settings.language === "en" ? "en-US" : "fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
   };
   const elapsed = $derived.by(() => {
     const started = lock ? Date.parse(lock.started) : NaN;

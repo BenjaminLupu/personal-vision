@@ -43,6 +43,12 @@
     editor?.dispatch(editor.state.tr.setMeta("changes", true));
   });
 
+  // Spell checking is an option of the project.
+  $effect(() => {
+    const on = doc.spellcheck; // read first: the editor does not exist yet when this runs for the first time
+    editor?.setProps({ attributes: { spellcheck: on ? "true" : "false" } });
+  });
+
   // Claude is working on the text: it can be read, not typed in.
   $effect(() => {
     void exchange.locked;
@@ -72,7 +78,7 @@
           keymap(baseKeymap)
         ]
       }),
-      attributes: { spellcheck: "false" }, // the language of the text is declared by the page (`lang` of the paper)
+      attributes: { spellcheck: doc.spellcheck ? "true" : "false" }, // in the language that the page declares for the text (`lang` of the paper)
       editable: () => !exchange.locked,
       dispatchTransaction(tr) {
         const next = view.state.apply(tr);

@@ -153,6 +153,8 @@ class DocumentStore {
   chapterCounter = $state(false);
   /** The language of the text of the novel (option of the project; French when it says nothing). */
   language = $state<TextLanguage>("fr");
+  /** The editor underlines misspelled words (option of the project, on by default). */
+  spellcheck = $state(true);
   /** The chapter level is hidden: the option is on and the project really has one chapter (a project that
    * has several — edited from outside — keeps showing them). */
   hideChapters = $derived(this.noChapters && this.chapters.length <= 1);
@@ -201,13 +203,21 @@ class DocumentStore {
     this.metaVersion++;
     this.onChange?.();
   }
+  setSpellcheck(on: boolean) {
+    if ((!this.project && !this.demo) || on === this.spellcheck) return;
+    this.spellcheck = on;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
   /** The settings file was read (or changed outside the app): take what it says. */
-  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; language?: TextLanguage }, text: string | null) {
+  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
     this.projectTitle = settings.title;
     this.chapterTitles = settings.chapterTitles;
     this.noChapters = settings.noChapters === true;
     this.chapterCounter = settings.chapterCounter === true;
     this.language = settings.language === "en" ? "en" : "fr";
+    this.spellcheck = settings.spellcheck !== false;
     this.metaSavedText = text;
     this.metaDirty = false;
   }
@@ -355,6 +365,7 @@ class DocumentStore {
     this.noChapters = false;
     this.chapterCounter = false;
     this.language = "fr";
+    this.spellcheck = true;
     this.metaSavedText = null;
     this.metaDirty = false;
     this.chapters = [];

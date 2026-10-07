@@ -4,11 +4,23 @@ msgstr ""
 "Language: fr\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "General"
+msgstr "Général"
+
+msgid "Spell checking"
+msgstr "Correction orthographique"
+
+msgid "Underlines misspelled words, with the spell-checking languages of the system."
+msgstr "Souligne les mots mal orthographiés, avec les langues de correction du système."
+
+msgid "Turn spell checking off"
+msgstr "Désactiver la correction orthographique"
+
+msgid "Turn spell checking on"
+msgstr "Activer la correction orthographique"
+
 msgid "Text language"
 msgstr "Langue du texte"
-
-msgid "The language of the novel itself. Word checks the exported file in this language. The words already written in the chapter titles do not change."
-msgstr "La langue du roman lui-même. Word corrige le fichier exporté dans cette langue. Les mots déjà écrits dans les titres de chapitre ne changent pas."
 
 msgid "Language of the text"
 msgstr "Langue du texte"

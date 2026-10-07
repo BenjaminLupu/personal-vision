@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_NUMBERING, bareLabel, chapterWord, newChapterSlug, numberingFor, parseNumbering, prefixFor, stylesFor } from "./styles";
+import { DEFAULT_NUMBERING, archiveWords, bareLabel, chapterWord, newChapterSlug, numberingFor, parseNumbering, prefixFor, stylesFor } from "./styles";
 
 describe("the words of the headings of a new project", () => {
   it("are French by default and English for an English project", () => {
@@ -26,5 +26,11 @@ describe("the words of the headings of a new project", () => {
     expect(bareLabel("Chapter 2 – ", 2, "Chapter")).toBe("Chapter 2");
     expect(newChapterSlug("en")).toBe("untitled");
     expect(newChapterSlug("fr")).toBe("sans-titre");
+  });
+
+  it("name the files kept in little-darlings in the language of the text", () => {
+    expect(archiveWords("fr")).toEqual({ chapter: "chapitre", scene: "scène" });
+    expect(archiveWords(undefined)).toEqual({ chapter: "chapitre", scene: "scène" });
+    expect(archiveWords("en")).toEqual({ chapter: "chapter", scene: "scene" });
   });
 });

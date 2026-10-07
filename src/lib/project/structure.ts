@@ -11,7 +11,7 @@ import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
 import { planStructure, sceneHasText, type Op } from "./plan";
-import { newChapterSlug } from "./styles";
+import { archiveWords, newChapterSlug } from "./styles";
 import { isAsterism } from "./scenes";
 import * as api from "./api";
 
@@ -71,7 +71,7 @@ export async function runStructure(op: Op): Promise<StructureResult | null> {
     activeEditor.flushAll(); // the last typing must be in the document before it is rewritten
     const real = doc.project !== null;
     const run = async () => {
-      const plan = planStructure(doc.chapters, op, { numbering: doc.numbering, real, now: new Date(), slug: newChapterSlug(doc.language) });
+      const plan = planStructure(doc.chapters, op, { numbering: doc.numbering, real, now: new Date(), slug: newChapterSlug(doc.language), words: archiveWords(doc.language) });
       if ("noop" in plan) return { focusId: null, noop: true };
       if ("error" in plan) {
         toast.show(plan.error);

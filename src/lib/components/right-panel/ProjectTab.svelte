@@ -11,6 +11,46 @@
 </script>
 
 <div class="panel-section">
+  <div class="panel-section-label">{t("General")}</div>
+
+  <div class="option">
+    <div class="option-text">
+      <label for="opt-text-language" class="option-label">{t("Text language")}</label>
+    </div>
+    <select
+      id="opt-text-language"
+      class="lang-select"
+      value={doc.language}
+      title={usable ? t("Language of the text") : t("Open a project to set its options")}
+      disabled={!usable}
+      onchange={(e) => doc.setLanguage(e.currentTarget.value === "en" ? "en" : "fr")}
+    >
+      {#each TEXT_LANGUAGES as l (l.code)}
+        <option value={l.code}>{l.label}</option>
+      {/each}
+    </select>
+  </div>
+
+  <div class="option">
+    <div class="option-text">
+      <span id="opt-spellcheck" class="option-label">{t("Spell checking")}</span>
+      <span class="option-hint">{t("Underlines misspelled words, with the spell-checking languages of the system.")}</span>
+    </div>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={doc.spellcheck}
+      aria-labelledby="opt-spellcheck"
+      title={usable ? (doc.spellcheck ? t("Turn spell checking off") : t("Turn spell checking on")) : t("Open a project to set its options")}
+      disabled={!usable}
+      onclick={() => doc.setSpellcheck(!doc.spellcheck)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+</div>
+
+<div class="panel-section">
   <div class="panel-section-label">{t("Chapters")}</div>
 
   <div class="option">
@@ -89,25 +129,6 @@
     </button>
   </div>
 
-  <div class="option">
-    <div class="option-text">
-      <label for="opt-text-language" class="option-label">{t("Text language")}</label>
-      <span class="option-hint">{t("The language of the novel itself. Word checks the exported file in this language. The words already written in the chapter titles do not change.")}</span>
-    </div>
-    <select
-      id="opt-text-language"
-      class="lang-select"
-      value={doc.language}
-      title={usable ? t("Language of the text") : t("Open a project to set its options")}
-      disabled={!usable}
-      onchange={(e) => doc.setLanguage(e.currentTarget.value === "en" ? "en" : "fr")}
-    >
-      {#each TEXT_LANGUAGES as l (l.code)}
-        <option value={l.code}>{l.label}</option>
-      {/each}
-    </select>
-  </div>
-
 </div>
 
 <style>
@@ -137,6 +158,8 @@
   }
   .lang-select {
     flex: none;
+    width: auto; /* not the full width that the other fields of the application take */
+    min-width: 7.5rem;
     font: inherit;
     font-size: 12px;
     color: var(--text);
