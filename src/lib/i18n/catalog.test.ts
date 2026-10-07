@@ -1,5 +1,5 @@
-// Every text of the interface in the code has its English in `lang/en.po`, and the catalog holds nothing the code
-// no longer uses. The code is read for its calls to `t("…")` and `tn(n, "…", "…")`, whose texts are written as plain
+// Every text of the interface in the code (written in English) has its French in `lang/fr.po`, and the catalog holds
+// nothing the code no longer uses. The code is read for its calls to `t("…")` and `tn(n, "…", "…")`, whose texts are written as plain
 // double-quoted strings (that is what makes them findable here).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -68,9 +68,9 @@ function uses(): { found: Use[]; problems: string[] } {
   return { found, problems };
 }
 
-describe("the English catalog", () => {
+describe("the French catalog", () => {
   const { found, problems } = uses();
-  const english = catalogOf("en");
+  const french = catalogOf("fr");
 
   it("reads every text of the code as a plain string", () => {
     expect(problems).toEqual([]);
@@ -78,14 +78,14 @@ describe("the English catalog", () => {
   });
 
   it("has a translation for every text of the code", () => {
-    expect(found.filter((u) => !english.get(u.key)?.forms[0]).map((u) => `${u.where}: ${u.key.replace("\u0004", " | ")}`)).toEqual([]);
+    expect(found.filter((u) => !french.get(u.key)?.forms[0]).map((u) => `${u.where}: ${u.key.replace("\u0004", " | ")}`)).toEqual([]);
   });
 
   it("has both forms, and the plural of the code, for every text with a number", () => {
     const wrong = found
       .filter((u) => u.plural !== undefined)
       .filter((u) => {
-        const e = english.get(u.key);
+        const e = french.get(u.key);
         return !e || e.plural !== u.plural || !e.forms[0] || !e.forms[1];
       })
       .map((u) => `${u.where}: ${u.key}`);
@@ -94,14 +94,14 @@ describe("the English catalog", () => {
 
   it("keeps only texts that the code uses", () => {
     const used = new Set(found.map((u) => u.key));
-    expect([...english.keys()].filter((k) => !used.has(k)).map((k) => k.replace("\u0004", " | "))).toEqual([]);
+    expect([...french.keys()].filter((k) => !used.has(k)).map((k) => k.replace("\u0004", " | "))).toEqual([]);
   });
 
-  it("fills in the same {values} in the English as in the French", () => {
+  it("fills in the same {values} in the French as in the English", () => {
     const names = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
-    const wrong = [...english].flatMap(([key, e]) => {
-      const french = key.split("\u0004").pop()!;
-      return e.forms.filter((f) => f && names(f) !== names(french) && !e.plural).map(() => french);
+    const wrong = [...french].flatMap(([key, e]) => {
+      const english = key.split("\u0004").pop()!;
+      return e.forms.filter((f) => f && names(f) !== names(english) && !e.plural).map(() => english);
     });
     expect(wrong).toEqual([]);
   });

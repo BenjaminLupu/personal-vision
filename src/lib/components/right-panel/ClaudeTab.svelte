@@ -32,14 +32,14 @@
   });
 
   const endTitle = $derived(
-    exchange.ending?.how === "taken" ? t("Vous avez repris la main") : exchange.ending?.how === "expired" ? t("Claude s’est interrompu") : t("Claude a terminé")
+    exchange.ending?.how === "taken" ? t("You have taken over") : exchange.ending?.how === "expired" ? t("Claude stopped") : t("Claude has finished")
   );
   const endNote = $derived.by(() => {
     const how = exchange.ending?.how;
-    const waiting = pending ? tn(pending, "{n} modification à examiner.", "{n} modifications à examiner.") : t("Aucune modification en attente.");
-    if (how === "taken") return t("Claude a été prévenu et s’arrête. Les propositions déjà déposées sont conservées.") + " " + waiting;
-    if (how === "expired") return t("Le verrou a expiré sans que Claude le lève : le texte est de nouveau modifiable.") + " " + waiting;
-    return t("Le texte est de nouveau modifiable.") + " " + waiting;
+    const waiting = pending ? tn(pending, "{n} change to review.", "{n} changes to review.") : t("No changes waiting.");
+    if (how === "taken") return t("Claude has been told and stops. The proposals already left are kept.") + " " + waiting;
+    if (how === "expired") return t("The lock ran out without Claude lifting it: the text can be edited again.") + " " + waiting;
+    return t("The text can be edited again.") + " " + waiting;
   });
 
   /** The folder of the open project, copied to put in the request to Claude: it is the surest way to tell it which project. */
@@ -47,9 +47,9 @@
     if (!doc.project) return;
     try {
       await api.clipboardWrite(doc.project.path);
-      toast.show(t("Dossier du projet copié."));
+      toast.show(t("Project folder copied."));
     } catch (e) {
-      toast.show(t("Presse-papiers inaccessible — {error}", { error: api.describeError(e) }));
+      toast.show(t("Clipboard not available — {error}", { error: api.describeError(e) }));
     }
   }
 
@@ -59,7 +59,7 @@
       const path = await api.pickSkillFile();
       if (!path) return;
       await api.exportSkill(path);
-      toast.show(t("Skill enregistré : importez-le maintenant dans Claude Desktop."));
+      toast.show(t("Skill saved: now import it into Claude Desktop."));
     } catch (e) {
       toast.show(api.describeError(e));
     }
@@ -71,22 +71,22 @@
 
   {#if exchange.locked}
     <div class="state">
-      <div class="line"><span class="dot pulse"></span><b>{t("Claude travaille sur votre texte")}</b></div>
+      <div class="line"><span class="dot pulse"></span><b>{t("Claude is working on your text")}</b></div>
       {#if lock?.task}<div class="task">{lock.task}</div>{/if}
       <div class="meta">
-        {#if clock(lock?.started)}{t("Démarré à {time}", { time: clock(lock?.started) })}&nbsp;·&nbsp;{/if}{t("{elapsed} écoulées", { elapsed })}
+        {#if clock(lock?.started)}{t("Started at {time}", { time: clock(lock?.started) })}&nbsp;·&nbsp;{/if}{t("{elapsed} elapsed", { elapsed })}
       </div>
       <p class="note">
-        {t("Le texte est en lecture seule pendant ce temps : vous pouvez le lire et le parcourir. Si Claude s’interrompt, le verrou se lève seul dans {minutes} min.", { minutes: expiresIn })}
+        {t("The text is read-only meanwhile: you can read it and move around in it. If Claude stops, the lock lifts by itself in {minutes} min.", { minutes: expiresIn })}
       </p>
       {#if confirming}
-        <p class="note"><b>{t("Reprendre la main ?")}</b> {t("Claude sera prévenu et s’arrêtera. Ce qu’il a déjà proposé est conservé.")}</p>
+        <p class="note"><b>{t("Take back control?")}</b> {t("Claude will be told and will stop. What it has already proposed is kept.")}</p>
         <div class="center-actions both">
-          <button class="btn primary" onclick={() => void exchange.takeBack()}>{t("Reprendre")}</button>
-          <button class="btn" onclick={() => (confirming = false)}>{t("Continuer à attendre")}</button>
+          <button class="btn primary" onclick={() => void exchange.takeBack()}>{t("Take over")}</button>
+          <button class="btn" onclick={() => (confirming = false)}>{t("Keep waiting")}</button>
         </div>
       {:else}
-        <div class="center-actions"><button class="btn" onclick={() => (confirming = true)}>{t("Reprendre la main")}</button></div>
+        <div class="center-actions"><button class="btn" onclick={() => (confirming = true)}>{t("Take back control")}</button></div>
       {/if}
     </div>
   {:else if exchange.ending}
@@ -94,18 +94,18 @@
       <div class="line"><span class="dot ok"></span><b>{endTitle}</b></div>
       <p class="note">{endNote}</p>
       {#if pending}
-        <div class="center-actions"><button class="btn primary" onclick={() => rightTabs.openTab("changes")}>{t("Voir les modifications")}</button></div>
+        <div class="center-actions"><button class="btn primary" onclick={() => rightTabs.openTab("changes")}>{t("See the changes")}</button></div>
       {/if}
     </div>
   {:else}
     <div class="state">
-      <div class="line"><span class="dot ok"></span><b>{t("Prêt")}</b></div>
+      <div class="line"><span class="dot ok"></span><b>{t("Ready")}</b></div>
       <p class="note">
-        {t("Claude peut travailler sur ce projet. Dans Claude Desktop, demandez-lui par exemple : « Relis le chapitre 2 et allège le style ».")}
-        {#if pending}<br /><b>{tn(pending, "{n} modification", "{n} modifications")}</b> {tn(pending, "de Claude attend votre avis.", "de Claude attendent votre avis.")}{/if}
+        {t("Claude can work on this project. In Claude Desktop, ask it for example: “Read chapter 2 again and lighten the style.”")}
+        {#if pending}<br /><b>{tn(pending, "{n} change", "{n} changes")}</b> {tn(pending, "from Claude is waiting for your opinion.", "from Claude are waiting for your opinion.")}{/if}
       </p>
       {#if pending}
-        <div class="center-actions"><button class="btn" onclick={() => rightTabs.openTab("changes")}>{t("Voir les modifications")}</button></div>
+        <div class="center-actions"><button class="btn" onclick={() => rightTabs.openTab("changes")}>{t("See the changes")}</button></div>
       {/if}
     </div>
   {/if}
@@ -113,23 +113,23 @@
 
 {#if doc.project}
   <div class="panel-section">
-    <div class="panel-section-label">{t("Dossier du projet")}</div>
+    <div class="panel-section-label">{t("Project folder")}</div>
     <div class="folder" title={doc.project.path}>{doc.project.path}</div>
-    <p class="note">{t("Indiquez ce dossier dans votre demande à Claude Desktop : il saura quel projet relire.")}</p>
-    <div class="actions"><button class="btn" onclick={() => void copyFolder()}>{t("Copier le dossier")}</button></div>
+    <p class="note">{t("Give this folder in your request to Claude Desktop: it will know which project to read.")}</p>
+    <div class="actions"><button class="btn" onclick={() => void copyFolder()}>{t("Copy the folder")}</button></div>
   </div>
 {/if}
 
 <div class="panel-section">
-  <div class="panel-section-label">{t("Skill PersonalVision")}</div>
-  <p class="note">{t("Le skill apprend à Claude à lire votre projet et à vous proposer des modifications, sans jamais écrire lui-même dans vos chapitres.")}</p>
-  <div class="actions"><button class="btn primary" onclick={() => void saveSkill()}>{t("Enregistrer le skill pour Claude Desktop…")}</button></div>
+  <div class="panel-section-label">{t("PersonalVision skill")}</div>
+  <p class="note">{t("The skill teaches Claude to read your project and to propose changes to you, without ever writing in your chapters itself.")}</p>
+  <div class="actions"><button class="btn primary" onclick={() => void saveSkill()}>{t("Save the skill for Claude Desktop…")}</button></div>
   <ol class="steps">
-    <li>{t("Enregistrez le fichier")} <b>personalvision-skill.zip</b>.</li>
-    <li>{t("Dans Claude Desktop :")} <b>{t("Paramètres › Fonctionnalités › Skills")}</b>{t(", puis importez ce fichier.")}</li>
-    <li>{t("Ouvrez ce projet dans Claude Desktop et demandez ce que vous voulez.")}</li>
+    <li>{t("Save the file")} <b>personalvision-skill.zip</b>.</li>
+    <li>{t("In Claude Desktop:")} <b>{t("Settings › Features › Skills")}</b>{t(", then import this file.")}</li>
+    <li>{t("Open this project in Claude Desktop and ask what you like.")}</li>
   </ol>
-  <p class="note">{t("Si vous avez déjà importé le skill et que PersonalVision a été mis à jour, enregistrez-le et importez-le de nouveau.")}</p>
+  <p class="note">{t("If you have already imported the skill and PersonalVision has been updated, save it and import it again.")}</p>
 </div>
 
 <style>

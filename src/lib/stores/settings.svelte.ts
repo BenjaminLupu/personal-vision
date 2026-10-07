@@ -12,6 +12,15 @@ export const LANGUAGES: { code: Language; label: string; available: boolean }[] 
   { code: "en", label: "English", available: true }
 ];
 
+/** The language to start with when none was chosen (BACKLOG.md, B15): the first language the system gives is French →
+ * French; anything else (English, or a language the interface does not have yet) → English, the language of the code. */
+export function languageOf(systemLanguages: readonly string[] | undefined): Language {
+  const first = (systemLanguages?.[0] ?? "").toLowerCase();
+  return first === "fr" || first.startsWith("fr-") ? "fr" : "en";
+}
+
+const systemLanguages = (): readonly string[] | undefined => (typeof navigator === "undefined" ? undefined : navigator.languages?.length ? navigator.languages : [navigator.language]);
+
 function read(key: string): string {
   try {
     return localStorage.getItem(key) ?? "";
@@ -32,7 +41,7 @@ class SettingsStore {
   open = $state(false);
   /** Written as the author in the Word files that are exported (empty: none). */
   author = $state(read(AUTHOR));
-  language = $state<Language>(LANGUAGES.some((l) => l.code === read(LANGUAGE) && l.available) ? (read(LANGUAGE) as Language) : "fr");
+  language = $state<Language>(LANGUAGES.some((l) => l.code === read(LANGUAGE) && l.available) ? (read(LANGUAGE) as Language) : languageOf(systemLanguages()));
 
   setAuthor(value: string) {
     this.author = value;

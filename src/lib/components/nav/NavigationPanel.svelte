@@ -78,7 +78,7 @@
       return;
     }
     if (doc.chapters.find((c) => c.id === id)?.unloaded) {
-      toast.show(t("Chapitre non chargé : impossible de le renommer."));
+      toast.show(t("Chapter not loaded: it cannot be renamed."));
       return;
     }
     renaming = id;
@@ -149,7 +149,7 @@
   // navigation the focus is in the text, where Ctrl+C / Ctrl+X / Ctrl+V are the
   // text's own. The paste goes after the row the menu was opened on.
   function onCopy(cut: boolean, kind: "chapter" | "scene", id: string) {
-    if (doc.setClipboard(cut, kind, id) === "unloaded") toast.show(t("Chapitre non chargé : impossible de le copier ou de le couper."));
+    if (doc.setClipboard(cut, kind, id) === "unloaded") toast.show(t("Chapter not loaded: it cannot be copied or cut."));
     // A successful copy/cut gets no toast — it's not a "final" action (GUIDE.md, popin de retour).
   }
   async function onPaste(targetId: string) {
@@ -173,24 +173,24 @@
     const id = res.createdId ?? clip.id;
     const chapter = doc.chapters.find((c) => c.id === id);
     const label = chapter ? doc.chapterTitle(chapter) : (doc.findScene(id)?.title ?? "");
-    toast.show(clip.cut ? t("Déplacé : {label} — numérotation mise à jour.", { label }) : t("Collé : {label} — numérotation mise à jour.", { label }));
+    toast.show(clip.cut ? t("Moved: {label} — numbering updated.", { label }) : t("Pasted: {label} — numbering updated.", { label }));
   }
 
   function chapterMenu(c: Chapter, e: MouseEvent) {
     e.preventDefault();
     doc.select(c.id);
     const items: MenuEntry[] = [
-      { label: t("Insérer un chapitre avant"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "before" }) },
-      { label: t("Insérer un chapitre après"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "after" }) },
-      { label: t("Ajouter une scène"), action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) },
+      { label: t("Insert a chapter before"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "before" }) },
+      { label: t("Insert a chapter after"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "after" }) },
+      { label: t("Add a scene"), action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) },
       { sep: true },
-      { label: t("Couper"), action: () => onCopy(true, "chapter", c.id) },
-      { label: t("Copier"), action: () => onCopy(false, "chapter", c.id) },
-      { label: t("Coller"), disabled: !doc.clipboard, action: () => onPaste(c.id) },
+      { label: t("Cut"), action: () => onCopy(true, "chapter", c.id) },
+      { label: t("Copy"), action: () => onCopy(false, "chapter", c.id) },
+      { label: t("Paste"), disabled: !doc.clipboard, action: () => onPaste(c.id) },
       { sep: true },
-      { label: t("Renommer"), disabled: !doc.chapterTitles, action: () => rename(c.id) },
+      { label: t("Rename"), disabled: !doc.chapterTitles, action: () => rename(c.id) },
       { sep: true },
-      { label: t("Supprimer"), danger: true, action: () => structure({ kind: "delete", id: c.id }) }
+      { label: t("Delete"), danger: true, action: () => structure({ kind: "delete", id: c.id }) }
     ];
     contextMenu.showAt(e.clientX, e.clientY, frozen(items));
   }
@@ -199,23 +199,23 @@
     doc.select(sceneId);
     const onAsterism = isAsterism(doc.findScene(sceneId) ?? {});
     const items: MenuEntry[] = [
-      { label: t("Insérer une scène avant"), action: () => structure({ kind: "insert-scene", target: sceneId, where: "before" }) },
-      { label: t("Insérer une scène après"), action: () => structure({ kind: "insert-scene", target: sceneId, where: "after" }) },
+      { label: t("Insert a scene before"), action: () => structure({ kind: "insert-scene", target: sceneId, where: "before" }) },
+      { label: t("Insert a scene after"), action: () => structure({ kind: "insert-scene", target: sceneId, where: "after" }) },
       // an asterism next to an asterism would mean nothing
       ...(onAsterism
         ? []
         : [
-            { label: t("Insérer un astérisme avant"), action: () => structure({ kind: "add-asterism", target: sceneId, where: "before" }) },
-            { label: t("Insérer un astérisme après"), action: () => structure({ kind: "add-asterism", target: sceneId, where: "after" }) }
+            { label: t("Insert an asterism before"), action: () => structure({ kind: "add-asterism", target: sceneId, where: "before" }) },
+            { label: t("Insert an asterism after"), action: () => structure({ kind: "add-asterism", target: sceneId, where: "after" }) }
           ]),
       { sep: true },
-      { label: t("Couper"), action: () => onCopy(true, "scene", sceneId) },
-      { label: t("Copier"), action: () => onCopy(false, "scene", sceneId) },
-      { label: t("Coller"), disabled: !doc.clipboard, action: () => onPaste(sceneId) },
+      { label: t("Cut"), action: () => onCopy(true, "scene", sceneId) },
+      { label: t("Copy"), action: () => onCopy(false, "scene", sceneId) },
+      { label: t("Paste"), disabled: !doc.clipboard, action: () => onPaste(sceneId) },
       { sep: true },
-      { label: t("Renommer"), disabled: isAsterism(doc.findScene(sceneId) ?? {}), action: () => rename(sceneId) },
+      { label: t("Rename"), disabled: isAsterism(doc.findScene(sceneId) ?? {}), action: () => rename(sceneId) },
       { sep: true },
-      { label: t("Supprimer"), danger: true, action: () => structure({ kind: "delete", id: sceneId }) }
+      { label: t("Delete"), danger: true, action: () => structure({ kind: "delete", id: sceneId }) }
     ];
     contextMenu.showAt(e.clientX, e.clientY, frozen(items));
   }
@@ -223,7 +223,7 @@
   function onDragStart(kind: "chapter" | "scene", id: string, unloaded: boolean, e: DragEvent) {
     if (unloaded) {
       e.preventDefault();
-      toast.show(t("Chapitre non chargé : impossible de le déplacer."));
+      toast.show(t("Chapter not loaded: it cannot be moved."));
       return;
     }
     doc.startDrag(kind, id);
@@ -275,7 +275,7 @@
         : { kind: "move-scene", id: dragId, target: over.id, where: over.pos };
     if (!(await runStructure(op))) return;
     const label = dragKind === "chapter" ? doc.chapterTitle(doc.chapters.find((c) => c.id === dragId)!) : (doc.findScene(dragId)?.title ?? "");
-    toast.show(t("Déplacé : {label} — numérotation mise à jour.", { label }));
+    toast.show(t("Moved: {label} — numbering updated.", { label }));
   }
   function onDragEnd() {
     dropTarget = null;
@@ -292,7 +292,7 @@
     e.stopPropagation();
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const scene: MenuEntry = {
-      label: t("Scène"),
+      label: t("Scene"),
       shortcut: "+",
       action: () => structure({ kind: "insert-scene", target: resolveTargetChapterId() ?? doc.currentChapterId, where: "end" })
     };
@@ -301,7 +301,7 @@
       ? [scene]
       : [
           {
-            label: t("Chapitre"),
+            label: t("Chapter"),
             shortcut: "+",
             action: () => structure({ kind: "insert-chapter", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
           },
@@ -317,8 +317,8 @@
 <div class="tree" ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop}>
   {#if doc.project}
     <!-- the title of the project (optional): not a chapter, so not a target of drag and drop -->
-    <div class="row project-title" class:muted={!doc.projectTitle} title={t("Titre du projet")} role="button" tabindex="-1" onclick={() => void goToTitle()} onkeydown={() => {}}>
-      <span class="name">{doc.projectTitle || t("Titre du projet")}</span>
+    <div class="row project-title" class:muted={!doc.projectTitle} title={t("Project title")} role="button" tabindex="-1" onclick={() => void goToTitle()} onkeydown={() => {}}>
+      <span class="name">{doc.projectTitle || t("Project title")}</span>
     </div>
   {/if}
   {#each doc.chapters as c (c.id)}
@@ -336,7 +336,7 @@
         data-row-id={c.id}
         data-row-kind="chapter"
         draggable={renaming !== c.id && !exchange.locked}
-        title={c.unloaded ? t("Fichier en ligne uniquement : non chargé") : undefined}
+        title={c.unloaded ? t("Online-only file: not loaded") : undefined}
         onclick={() => navigate(c.id)}
         oncontextmenu={(e) => chapterMenu(c, e)}
         ondragstart={(e) => onDragStart("chapter", c.id, c.unloaded, e)}
@@ -348,7 +348,7 @@
             class="rename"
             spellcheck="false"
             autocomplete="off"
-            aria-label={t("Titre du chapitre")}
+            aria-label={t("Title of the chapter")}
             value={c.name}
             use:startEdit
             onclick={(e) => e.stopPropagation()}
@@ -367,7 +367,7 @@
       {/if}
       {#if c.unloaded}
         <div class="children">
-          <div class="row scene"><span class="name note">{t("non chargé — charger au retour du réseau")}</span></div>
+          <div class="row scene"><span class="name note">{t("not loaded — load when the network is back")}</span></div>
         </div>
       {:else if c.scenes.length}
         <div class="children">
@@ -399,7 +399,7 @@
                   class="rename"
             spellcheck="false"
             autocomplete="off"
-                  aria-label={t("Titre de la scène")}
+                  aria-label={t("Scene title")}
                   value={s.title}
                   use:startEdit
                   onclick={(e) => e.stopPropagation()}
@@ -410,7 +410,7 @@
                 <span class="name">{s.title}</span>
               {/if}
               {#if search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
-              {#if exchange.perScene.get(s.id)}<button class="badge chg" title={t("Modifications proposées par Claude")} onclick={(e) => openChanges(s.id, e)}>{exchange.perScene.get(s.id)}</button>{/if}
+              {#if exchange.perScene.get(s.id)}<button class="badge chg" title={t("Changes proposed by Claude")} onclick={(e) => openChanges(s.id, e)}>{exchange.perScene.get(s.id)}</button>{/if}
               {/if}
             </div>
           {/each}
@@ -420,7 +420,7 @@
   {/each}
 </div>
 <div class="tree-foot">
-  <button class="icon-btn" title={t("Ajouter un chapitre ou une scène")} aria-haspopup="true" disabled={(!doc.project && !doc.demo) || exchange.locked} onclick={addMenu}>
+  <button class="icon-btn" title={t("Add a chapter or a scene")} aria-haspopup="true" disabled={(!doc.project && !doc.demo) || exchange.locked} onclick={addMenu}>
     <Icon name="plus" size={16} />
   </button>
 </div>

@@ -11,7 +11,7 @@
 
 </script>
 
-<nav class="vtabs" aria-label={t("Onglets du panneau")}>
+<nav class="vtabs" aria-label={t("Panel tabs")}>
   {#each TAB_NAMES as n (n)}
     {#if rightTabs.visible[n]}
       <button class="vtab" class:active={rightTabs.active === n} title={tabTitle(n)} onclick={() => rightTabs.show(n)}>
@@ -26,7 +26,7 @@
 <div class="vtab-content">
   <div class="vtab-content-head">
     <span class="title">{rightTabs.activeTitle}</span>
-    <button class="icon-btn" title={t("Fermer cet onglet")} onclick={() => rightTabs.close(rightTabs.active)}>
+    <button class="icon-btn" title={t("Close this tab")} onclick={() => rightTabs.close(rightTabs.active)}>
       <Icon name="x" size={16} />
     </button>
   </div>

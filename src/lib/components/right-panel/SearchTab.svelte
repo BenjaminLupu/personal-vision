@@ -57,9 +57,9 @@
 </script>
 
 <div class="panel-section">
-  <div class="panel-section-label">{t("Paramètres")}</div>
+  <div class="panel-section-label">{t("Search settings")}</div>
   <div class="field">
-    <label for="q">{t("Rechercher")}</label>
+    <label for="q">{t("Find")}</label>
     <input
       id="q"
       type="text"
@@ -76,53 +76,53 @@
       }}
     />
   </div>
-  {#if exchange.locked}<div class="lock-note">{t("Chercher reste possible ; remplacer attend la fin du travail de Claude.")}</div>{/if}
+  {#if exchange.locked}<div class="lock-note">{t("Searching stays possible; replacing waits until Claude has finished.")}</div>{/if}
   <div class="field">
-    <label for="r">{t("Remplacer par")}</label>
+    <label for="r">{t("Replace with")}</label>
     <input id="r" type="text" spellcheck="false"
-      autocomplete="off" placeholder={t("Texte de remplacement")} disabled={exchange.locked} bind:value={search.replacement} />
+      autocomplete="off" placeholder={t("Replacement text")} disabled={exchange.locked} bind:value={search.replacement} />
   </div>
-  <div class="toggles" role="group" aria-label={t("Options de recherche")}>
-    <button class="toggle" aria-pressed={search.options.caseSensitive} title={t("Respecter la casse")} onclick={() => (search.options.caseSensitive = !search.options.caseSensitive)}>Aa</button>
-    <button class="toggle" aria-pressed={search.options.wholeWord} title={t("Mot entier")} onclick={() => (search.options.wholeWord = !search.options.wholeWord)}>ab</button>
-    <button class="toggle" aria-pressed={search.options.ignoreAccents} title={t("Ignorer les accents")} onclick={() => (search.options.ignoreAccents = !search.options.ignoreAccents)}>é</button>
+  <div class="toggles" role="group" aria-label={t("Search options")}>
+    <button class="toggle" aria-pressed={search.options.caseSensitive} title={t("Match case")} onclick={() => (search.options.caseSensitive = !search.options.caseSensitive)}>Aa</button>
+    <button class="toggle" aria-pressed={search.options.wholeWord} title={t("Whole word")} onclick={() => (search.options.wholeWord = !search.options.wholeWord)}>ab</button>
+    <button class="toggle" aria-pressed={search.options.ignoreAccents} title={t("Ignore accents")} onclick={() => (search.options.ignoreAccents = !search.options.ignoreAccents)}>é</button>
   </div>
-  <div class="center-actions start-over"><button class="btn" onclick={startOver}>{t("Effacer")}</button></div>
+  <div class="center-actions start-over"><button class="btn" onclick={startOver}>{t("Clear")}</button></div>
 </div>
 
 <div class="panel-section">
-  <div class="panel-section-label">{t("Résultats")}</div>
+  <div class="panel-section-label">{t("Results")}</div>
   <div class="nav-count">
-    <button class="round-btn sm" title={t("Occurrence précédente")} aria-label={t("Occurrence précédente")} disabled={total < 2} onclick={() => move(-1)}>
+    <button class="round-btn sm" title={t("Previous match")} aria-label={t("Previous match")} disabled={total < 2} onclick={() => move(-1)}>
       <Icon name="left" size={16} />
     </button>
     <div class="count" aria-live="polite">
       {#if !search.query}
-        {t("Saisissez un texte à chercher")}
+        {t("Type the text to look for")}
       {:else if !total}
-        {t("Aucune")} <mark class="hit">{t("occurrence")}</mark>
+        {t("No")} <mark class="hit">{t("match")}</mark>
       {:else}
-        <b>{search.index + 1}</b> {t("sur")} <b>{total}</b> <mark class="hit">{tn(total, "occurrence", "occurrences")}</mark>{#if !doc.hideChapters} · {tn(chapterCount, "{n} chapitre", "{n} chapitres")}{/if}
+        <b>{search.index + 1}</b> {t("of")} <b>{total}</b> <mark class="hit">{tn(total, "match", "matches")}</mark>{#if !doc.hideChapters} · {tn(chapterCount, "{n} chapter", "{n} chapters")}{/if}
       {/if}
     </div>
-    <button class="round-btn sm" title={t("Occurrence suivante")} aria-label={t("Occurrence suivante")} disabled={total < 2} onclick={() => move(1)}>
+    <button class="round-btn sm" title={t("Next match")} aria-label={t("Next match")} disabled={total < 2} onclick={() => move(1)}>
       <Icon name="right" size={16} />
     </button>
   </div>
   <div class="round-actions">
-    <button class="round-btn accept" title={t("Valider (remplace et passe à la suivante)")} aria-label={t("Valider")} disabled={!canReplace} onclick={() => void replaceCurrent()}>
+    <button class="round-btn accept" title={t("Accept (replaces and moves to the next)")} aria-label={t("Accept")} disabled={!canReplace} onclick={() => void replaceCurrent()}>
       <Icon name="check" size={16} />
     </button>
-    <button class="round-btn reject" title={t("Refuser (passe à la suivante sans remplacer)")} aria-label={t("Refuser")} disabled={!canSeveral} onclick={() => move(1)}>
+    <button class="round-btn reject" title={t("Refuse (moves to the next without replacing)")} aria-label={t("Refuse")} disabled={!canSeveral} onclick={() => move(1)}>
       <Icon name="x" size={16} />
     </button>
   </div>
 </div>
 
 <div class="panel-section">
-  <div class="center-actions"><button class="btn" disabled={!canSeveral} onclick={() => void replaceAll()}>{t("Tout remplacer")}</button></div>
+  <div class="center-actions"><button class="btn" disabled={!canSeveral} onclick={() => void replaceAll()}>{t("Replace all")}</button></div>
   {#if search.hasGlobalUndo}
-    <div class="center-actions"><button class="btn" onclick={undoGlobal}>{t("Annuler le dernier remplacement global")}</button></div>
+    <div class="center-actions"><button class="btn" onclick={undoGlobal}>{t("Undo the last global replacement")}</button></div>
   {/if}
 </div>
 

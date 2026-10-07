@@ -1,12 +1,12 @@
 // A reader for the gettext `.po` files that hold the translations of the interface (GUIDE.md, section 3, Langue).
 // Only what the catalogs use: `msgid`, `msgid_plural`, `msgstr`, `msgstr[n]`, strings continued over several
-// lines, escapes, and comments. The text to translate (the msgid) is the French of the interface.
+// lines, escapes, and comments. The text to translate (the msgid) is the English of the interface.
 
 export type Entry = { plural?: string; forms: string[] };
 export type Catalog = Map<string, Entry>;
 
-/** The key of a text in a catalog: its French, with the context that tells two meanings of it apart (gettext's own way). */
-export const keyOf = (french: string, context?: string) => (context ? `${context}\u0004${french}` : french);
+/** The key of a text in a catalog: its English, with the context that tells two meanings of it apart (gettext's own way). */
+export const keyOf = (english: string, context?: string) => (context ? `${context}\u0004${english}` : english);
 
 function unquote(raw: string): string {
   const inner = raw.trim().slice(1, -1);

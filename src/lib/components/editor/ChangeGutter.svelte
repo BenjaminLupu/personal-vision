@@ -70,7 +70,7 @@
       class:current={exchange.current?.key === b.key}
       style:top="{b.top}px"
       style:height="{b.height}px"
-      title={t("Modification proposée")}
+      title={t("Proposed change")}
       onclick={() => pick(b.key)}
     ></button>
   {/each}

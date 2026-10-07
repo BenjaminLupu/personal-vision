@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n";
   import { doc } from "$lib/stores/document.svelte";
+  import { TEXT_LANGUAGES } from "$lib/project/meta";
 
   const usable = $derived(doc.project !== null || doc.demo);
   // "Pas de chapitre" can be turned on when the project has a single chapter (it becomes the implicit one);
@@ -10,18 +11,18 @@
 </script>
 
 <div class="panel-section">
-  <div class="panel-section-label">{t("Chapitres")}</div>
+  <div class="panel-section-label">{t("Chapters")}</div>
 
   <div class="option">
     <div class="option-text">
-      <span id="opt-no-chapters" class="option-label">{t("Pas de chapitre")}</span>
+      <span id="opt-no-chapters" class="option-label">{t("No chapters")}</span>
       <span class="option-hint">
         {#if doc.noChapters}
-          {t("Le texte est une suite de scènes (une nouvelle) : le niveau chapitre n’est pas affiché.")}
+          {t("The text is a series of scenes (a short story): the chapter level is not shown.")}
         {:else if usable && !doc.canHaveNoChapters}
-          {t("Possible quand le projet n’a qu’un seul chapitre (il en a {n}).", { n: chaptersCount })}
+          {t("Possible when the project has only one chapter (it has {n}).", { n: chaptersCount })}
         {:else}
-          {t("Pour une nouvelle : le texte est une suite de scènes, sans chapitres.")}
+          {t("For a short story: the text is a series of scenes, without chapters.")}
         {/if}
       </span>
     </div>
@@ -30,7 +31,7 @@
       role="switch"
       aria-checked={doc.noChapters}
       aria-labelledby="opt-no-chapters"
-      title={!usable ? t("Ouvrez un projet pour régler ses options") : doc.noChapters ? t("Afficher les chapitres") : t("Cacher le niveau chapitre")}
+      title={!usable ? t("Open a project to set its options") : doc.noChapters ? t("Show the chapters") : t("Hide the chapter level")}
       disabled={!noChaptersUsable}
       onclick={() => doc.setNoChapters(!doc.noChapters)}
     >
@@ -40,14 +41,14 @@
 
   <div class="option">
     <div class="option-text">
-      <span id="opt-chapter-titles" class="option-label">{t("Titre de chapitre")}</span>
+      <span id="opt-chapter-titles" class="option-label">{t("Chapter title")}</span>
       <span class="option-hint">
         {#if doc.noChapters}
-          {t("Sans objet : le projet n’a pas de chapitre.")}
+          {t("Not applicable: the project has no chapters.")}
         {:else if doc.chapterTitles}
-          {t("Chaque chapitre peut avoir un titre, après son numéro.")}
+          {t("Each chapter can have a title, after its number.")}
         {:else}
-          {t("Les titres sont cachés : ils restent dans les fichiers, mais ne sont pas exportés.")}
+          {t("Titles are hidden: they stay in the files, but are not exported.")}
         {/if}
       </span>
     </div>
@@ -56,7 +57,7 @@
       role="switch"
       aria-checked={doc.chapterTitles}
       aria-labelledby="opt-chapter-titles"
-      title={usable ? (doc.chapterTitles ? t("Cacher les titres de chapitre") : t("Afficher les titres de chapitre")) : t("Ouvrez un projet pour régler ses options")}
+      title={usable ? (doc.chapterTitles ? t("Hide chapter titles") : t("Show chapter titles")) : t("Open a project to set its options")}
       disabled={!usable || doc.noChapters}
       onclick={() => doc.setChapterTitles(!doc.chapterTitles)}
     >
@@ -66,12 +67,12 @@
 
   <div class="option">
     <div class="option-text">
-      <span id="opt-chapter-counter" class="option-label">{t("Compteur de signes par chapitre")}</span>
+      <span id="opt-chapter-counter" class="option-label">{t("Character count per chapter")}</span>
       <span class="option-hint">
         {#if doc.noChapters}
-          {t("Sans objet : le projet n’a pas de chapitre.")}
+          {t("Not applicable: the project has no chapters.")}
         {:else}
-          {t("Affiche, discrètement à côté du titre de chaque chapitre, son nombre de signes (espaces comprises).")}
+          {t("Shows, discreetly beside the title of each chapter, its number of characters (incl. spaces).")}
         {/if}
       </span>
     </div>
@@ -80,12 +81,31 @@
       role="switch"
       aria-checked={doc.chapterCounter}
       aria-labelledby="opt-chapter-counter"
-      title={usable ? (doc.chapterCounter ? t("Cacher le compteur de signes des chapitres") : t("Afficher le compteur de signes des chapitres")) : t("Ouvrez un projet pour régler ses options")}
+      title={usable ? (doc.chapterCounter ? t("Hide the chapters' character counts") : t("Show the chapters' character counts")) : t("Open a project to set its options")}
       disabled={!usable || doc.noChapters}
       onclick={() => doc.setChapterCounter(!doc.chapterCounter)}
     >
       <span class="knob"></span>
     </button>
+  </div>
+
+  <div class="option">
+    <div class="option-text">
+      <label for="opt-text-language" class="option-label">{t("Text language")}</label>
+      <span class="option-hint">{t("The language of the novel itself. Word checks the exported file in this language. The words already written in the chapter titles do not change.")}</span>
+    </div>
+    <select
+      id="opt-text-language"
+      class="lang-select"
+      value={doc.language}
+      title={usable ? t("Language of the text") : t("Open a project to set its options")}
+      disabled={!usable}
+      onchange={(e) => doc.setLanguage(e.currentTarget.value === "en" ? "en" : "fr")}
+    >
+      {#each TEXT_LANGUAGES as l (l.code)}
+        <option value={l.code}>{l.label}</option>
+      {/each}
+    </select>
   </div>
 
 </div>
@@ -114,6 +134,19 @@
     color: var(--muted);
     font-size: 12px;
     line-height: 1.35;
+  }
+  .lang-select {
+    flex: none;
+    font: inherit;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--surface, transparent);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 6px;
+  }
+  .lang-select:disabled {
+    opacity: 0.5;
   }
   .switch {
     flex: none;

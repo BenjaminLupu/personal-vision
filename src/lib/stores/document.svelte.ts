@@ -9,7 +9,8 @@
 // are real file operations (project/structure.ts, phase 4a/4b); copying and
 // cutting are still in-memory only, so they are locked while a real project is
 // open (step 4c, see PLAN-DEV.md).
-import { DEFAULT_NUMBERING, bareLabel, prefixFor, type Numbering } from "$lib/project/styles";
+import { DEFAULT_NUMBERING, bareLabel, chapterWord, prefixFor, type Numbering } from "$lib/project/styles";
+import type { TextLanguage } from "$lib/project/meta";
 import { plainText } from "$lib/project/inline";
 import { countScenes, isAsterism } from "$lib/project/scenes";
 
@@ -150,6 +151,8 @@ class DocumentStore {
   noChapters = $state(false);
   /** Each chapter shows its number of signs beside its title (option of the project, off by default). */
   chapterCounter = $state(false);
+  /** The language of the text of the novel (option of the project; French when it says nothing). */
+  language = $state<TextLanguage>("fr");
   /** The chapter level is hidden: the option is on and the project really has one chapter (a project that
    * has several — edited from outside — keeps showing them). */
   hideChapters = $derived(this.noChapters && this.chapters.length <= 1);
@@ -191,12 +194,20 @@ class DocumentStore {
     this.metaVersion++;
     this.onChange?.();
   }
+  setLanguage(language: TextLanguage) {
+    if ((!this.project && !this.demo) || language === this.language) return;
+    this.language = language;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
   /** The settings file was read (or changed outside the app): take what it says. */
-  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean }, text: string | null) {
+  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; language?: TextLanguage }, text: string | null) {
     this.projectTitle = settings.title;
     this.chapterTitles = settings.chapterTitles;
     this.noChapters = settings.noChapters === true;
     this.chapterCounter = settings.chapterCounter === true;
+    this.language = settings.language === "en" ? "en" : "fr";
     this.metaSavedText = text;
     this.metaDirty = false;
   }
@@ -256,7 +267,7 @@ class DocumentStore {
   }
   /** The number alone ("Chapitre 3"): the prefix without its separator, or a plain label if numbering is off. */
   chapterLabel(chapterId: string): string {
-    return bareLabel(this.chapterPrefix(chapterId), this.chapterNumber(chapterId));
+    return bareLabel(this.chapterPrefix(chapterId), this.chapterNumber(chapterId), chapterWord(this.language));
   }
   isUnloaded(chapterId: string): boolean {
     return this.chapters.find((c) => c.id === chapterId)?.unloaded ?? false;
@@ -343,6 +354,7 @@ class DocumentStore {
     this.chapterTitles = true;
     this.noChapters = false;
     this.chapterCounter = false;
+    this.language = "fr";
     this.metaSavedText = null;
     this.metaDirty = false;
     this.chapters = [];

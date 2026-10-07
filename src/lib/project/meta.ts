@@ -3,6 +3,16 @@
 // setting has no file; keys this version does not know are kept when the file is rewritten.
 import { parse, stringify } from "yaml";
 
+/** The language of the text of the novel (not of the interface): it sets the proofing language of the exported file and the
+ * language the editor declares for the text. French is the default (a project with no `language` is French). */
+export type TextLanguage = "fr" | "en";
+export const TEXT_LANGUAGES: { code: TextLanguage; label: string; proofing: string }[] = [
+  { code: "fr", label: "Français", proofing: "fr-FR" },
+  { code: "en", label: "English", proofing: "en-US" }
+];
+/** The language code Word proofs in, for a language of the text. */
+export const proofingOf = (language: TextLanguage | undefined): string => TEXT_LANGUAGES.find((l) => l.code === language)?.proofing ?? "fr-FR";
+
 export type ProjectSettings = {
   /** The title of the project; empty means none. */
   title: string;
@@ -12,9 +22,11 @@ export type ProjectSettings = {
   noChapters: boolean;
   /** Each chapter shows, beside its title, how many signs (spaces included) it holds. Off by default. */
   chapterCounter?: boolean;
+  /** The language of the text; French when absent. */
+  language?: TextLanguage;
 };
 
-export const DEFAULT_SETTINGS: ProjectSettings = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false };
+export const DEFAULT_SETTINGS: ProjectSettings = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false, language: "fr" };
 
 function read(text: string | null | undefined): Record<string, unknown> {
   if (!text) return {};
@@ -29,7 +41,7 @@ function read(text: string | null | undefined): Record<string, unknown> {
 /** The settings in a `project.yaml`; defaults for a missing, unreadable or incomplete file. */
 export function parseProjectMeta(text: string | null | undefined): ProjectSettings {
   const o = read(text);
-  return { title: typeof o.title === "string" ? o.title : "", chapterTitles: o.chapterTitles !== false, noChapters: o.noChapters === true, chapterCounter: o.chapterCounter === true };
+  return { title: typeof o.title === "string" ? o.title : "", chapterTitles: o.chapterTitles !== false, noChapters: o.noChapters === true, chapterCounter: o.chapterCounter === true, language: o.language === "en" ? "en" : "fr" };
 }
 
 /** The file for these settings, over what the previous file held (its other keys stay). */
@@ -42,8 +54,10 @@ export function serializeProjectMeta(settings: ProjectSettings, previous?: strin
   else delete o.noChapters;
   if (settings.chapterCounter) o.chapterCounter = true;
   else delete o.chapterCounter;
+  if (settings.language && settings.language !== "fr") o.language = settings.language;
+  else delete o.language;
   return stringify(o);
 }
 
 /** Whether these settings would need a file at all. */
-export const needsFile = (settings: ProjectSettings) => settings.title !== "" || !settings.chapterTitles || settings.noChapters || settings.chapterCounter === true;
+export const needsFile = (settings: ProjectSettings) => settings.title !== "" || !settings.chapterTitles || settings.noChapters || settings.chapterCounter === true || (settings.language ?? "fr") !== "fr";

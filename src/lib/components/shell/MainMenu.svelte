@@ -85,7 +85,7 @@
     onmouseenter={() => mainMenu.cancelClose()}
     onmouseleave={() => mainMenu.scheduleClose()}
   >
-    <div class="group-label">{t("Projet")}</div>
+    <div class="group-label">{t("Project")}</div>
     <button
       class="item"
       class:disabled={!doc.project}
@@ -93,21 +93,21 @@
       onclick={() => {
         mainMenu.close();
         void save.saveNow();
-      }}>{t("Enregistrer")}<span class="kbd">Ctrl+S</span></button
+      }}>{t("Save")}<span class="kbd">Ctrl+S</span></button
     >
     <button
       class="item"
       onclick={() => {
         mainMenu.close();
         void newProject();
-      }}>{t("Nouveau")}</button
+      }}>{t("New")}</button
     >
     <button
       class="item"
       onclick={() => {
         mainMenu.close();
         openProjectFromDialog();
-      }}>{t("Ouvrir")}<span class="kbd">Ctrl+O</span></button
+      }}>{t("Open")}<span class="kbd">Ctrl+O</span></button
     >
     <button
       class="item"
@@ -126,7 +126,7 @@
         openRecent();
       }}
     >
-      {t("Projets récents")}<span class="kbd"><Icon name="right" size={14} /></span>
+      {t("Recent projects")}<span class="kbd"><Icon name="right" size={14} /></span>
     </button>
     <button
       class="item"
@@ -135,7 +135,7 @@
       onclick={() => {
         mainMenu.close();
         void exportDocx();
-      }}>{t("Exporter")}</button
+      }}>{t("Export")}</button
     >
     <button
       class="item"
@@ -144,15 +144,15 @@
       onclick={() => {
         mainMenu.close();
         void closeProject();
-      }}>{t("Fermer")}</button
+      }}>{t("Close")}</button
     >
     <hr />
-    <div class="group-label">{t("Affichage")}</div>
+    <div class="group-label">{t("View")}</div>
     <button class="item" role="menuitemcheckbox" aria-checked={panels.leftOpen} onclick={() => panels.set("left", !panels.leftOpen)}>
       {t("Navigation")}<span class="kbd" style="visibility:{panels.leftOpen ? 'visible' : 'hidden'}"><Icon name="check" size={14} /></span>
     </button>
     <button class="item" role="menuitemcheckbox" aria-checked={panels.rightOpen} onclick={() => panels.set("right", !panels.rightOpen)}>
-      {t("Outils")}<span class="kbd" style="visibility:{panels.rightOpen ? 'visible' : 'hidden'}"><Icon name="check" size={14} /></span>
+      {t("Tools")}<span class="kbd" style="visibility:{panels.rightOpen ? 'visible' : 'hidden'}"><Icon name="check" size={14} /></span>
     </button>
     <button
       class="item"
@@ -169,7 +169,7 @@
         openSubmenu();
       }}
     >
-      {t("Onglets")}<span class="kbd"><Icon name="right" size={14} /></span>
+      {t("Tabs")}<span class="kbd"><Icon name="right" size={14} /></span>
     </button>
     <hr />
     <button
@@ -177,7 +177,7 @@
       onclick={() => {
         mainMenu.close();
         settings.open = true;
-      }}>{t("Réglages")}</button
+      }}>{t("Settings")}</button
     >
     {#if version}<div class="menu-footer">{t("Version {version}", { version })}</div>{/if}
   </div>

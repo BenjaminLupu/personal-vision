@@ -37,7 +37,7 @@ export type PendingChange = {
 /** How a stretch of Claude's work on the text ended: it finished, the author took over, or the lock ran out. */
 export type Ending = { task: string; how: "done" | "taken" | "expired" };
 
-export const lockedMessage = () => t("Claude travaille sur le texte : il est en lecture seule. Vous pouvez « Reprendre la main » à tout moment.");
+export const lockedMessage = () => t("Claude is working on the text: it is read-only. You can “Take back control” at any time.");
 
 const sceneOrder = () => new Map(doc.chapters.flatMap((c, ci) => c.scenes.map((s, si) => [s.id, ci * 100000 + si] as const)));
 
@@ -150,7 +150,7 @@ class ExchangeStore {
     for (const r of refused) {
       if (this.warned.has(r.name)) continue;
       this.warned.add(r.name);
-      toast.show(t("Un lot de propositions de Claude est refusé : {error}", { error: r.error }));
+      toast.show(t("A batch of proposals from Claude is refused: {error}", { error: r.error }));
     }
     await this.acknowledge();
     this.watchTime();
@@ -242,7 +242,7 @@ class ExchangeStore {
   /** Validate (accept) or refuse proposals; they are decided in reading order, each one placed again after the one before. */
   async decide(keys: string[], decision: Decision) {
     if (this.locked) {
-      toast.show(t("Claude travaille encore sur le texte : validez ou refusez ensuite."));
+      toast.show(t("Claude is still working on the text: accept or refuse afterwards."));
       return;
     }
     activeEditor.flushAll();
@@ -267,7 +267,7 @@ class ExchangeStore {
       this.decisions = { ...this.decisions, [key]: decision };
     }
     await this.persist();
-    if (skipped) toast.show(tn(skipped, "{n} modification ne s'applique plus au texte et est laissée.", "{n} modifications ne s'appliquent plus au texte et sont laissées."));
+    if (skipped) toast.show(tn(skipped, "{n} change no longer applies to the text and is left as it is.", "{n} changes no longer apply to the text and are left as they are."));
   }
 
   /** Forgets an obsolete proposal (it is recorded as refused). */

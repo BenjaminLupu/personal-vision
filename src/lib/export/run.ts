@@ -8,6 +8,7 @@ import { toast } from "$lib/stores/toast.svelte";
 import { settings } from "$lib/stores/settings.svelte";
 import { parseChapter } from "$lib/project/markdown";
 import * as api from "$lib/project/api";
+import { proofingOf } from "$lib/project/meta";
 import { buildExport, type ExportChapter } from "./docx";
 
 /** A file name that every system accepts. */
@@ -24,20 +25,20 @@ export function defaultExportName(projectTitle: string, folderName: string, now 
 export async function exportDocx() {
   const project = doc.project;
   if (!project) {
-    toast.show(t("Ouvrez d’abord un projet à exporter."));
+    toast.show(t("Open a project to export first."));
     return;
   }
   activeEditor.flushAll(); // the last typing is in the document
 
   const unreadable = doc.chapters.filter((c) => c.note);
   if (unreadable.length) {
-    toast.show(t("Export impossible : « {file} » est illisible (fichier non UTF-8 ?).", { file: unreadable[0].filename ?? "" }));
+    toast.show(t("Export impossible: “{file}” cannot be read (not UTF-8?).", { file: unreadable[0].filename ?? "" }));
     return;
   }
   const online = doc.chapters.filter((c) => c.unloaded);
   if (online.length) {
-    const message = tn(online.length, "{n} chapitre est « en ligne uniquement » (OneDrive). L’export va le télécharger.", "{n} chapitres sont « en ligne uniquement » (OneDrive). L’export va les télécharger.");
-    if (!(await api.confirmAction(message, t("Exporter"), t("Exporter")))) return;
+    const message = tn(online.length, "{n} chapter is “online only” (OneDrive). The export will download it.", "{n} chapters are “online only” (OneDrive). The export will download them.");
+    if (!(await api.confirmAction(message, t("Export"), t("Export")))) return;
   }
 
   try {
@@ -48,11 +49,11 @@ export async function exportDocx() {
         chapters.push({ name: parsed.name, scenes: parsed.scenes });
       } else chapters.push({ name: c.name, scenes: c.scenes });
     }
-    const model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters }, settings.author);
+    const model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters }, settings.author, proofingOf(doc.language));
     const path = await api.pickExportFile(defaultExportName(doc.projectTitle, project.name));
     if (!path) return;
     await api.exportDocx(path, model);
-    toast.show(t("Roman exporté : {file}", { file: path.split(/[\\/]/).pop() ?? "" }));
+    toast.show(t("Novel exported: {file}", { file: path.split(/[\\/]/).pop() ?? "" }));
   } catch (e) {
     toast.show(t("Export impossible — {error}", { error: api.describeError(e) }));
   }

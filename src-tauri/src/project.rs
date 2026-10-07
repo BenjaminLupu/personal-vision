@@ -58,11 +58,11 @@ pub fn list_chapters(root: &Path, provider: &dyn SyncProvider) -> Result<Vec<Cha
 pub fn read_chapter(root: &Path, provider: &dyn SyncProvider, name: &str, force: bool) -> Result<String, AppError> {
     let path = chapter_path(root, name)?;
     if !force && provider.file_state(&path) == FileState::OnlineOnly {
-        return Err(AppError::new("online-only", format!("« {name} » n'est disponible qu'en ligne.")));
+        return Err(AppError::new("online-only", format!("“{name}” is only available online.")));
     }
     let bytes = fs::read(&path)?;
     let text = String::from_utf8(bytes)
-        .map_err(|_| AppError::new("not-utf8", format!("« {name} » n'est pas un fichier UTF-8.")))?;
+        .map_err(|_| AppError::new("not-utf8", format!("“{name}” is not a UTF-8 file.")))?;
     Ok(text.strip_prefix('\u{feff}').map(str::to_owned).unwrap_or(text))
 }
 
@@ -194,17 +194,26 @@ pub fn apply_changes(root: &Path, changes: &Changes) -> Result<(), AppError> {
 /// Creates a project in an empty folder: its first chapter file, written the same
 /// careful way as any other. A folder that already holds anything is refused, so a
 /// new project can never be mixed with other files.
-pub fn create_project(root: &Path, filename: &str, text: &str) -> Result<(), AppError> {
+/// `meta` and `styles` are the contents of `resources/project.yaml` and `resources/styles.yaml` when the project has
+/// to start with them (an English project: its language and the words of its headings).
+pub fn create_project(root: &Path, filename: &str, text: &str, meta: Option<&str>, styles: Option<&str>) -> Result<(), AppError> {
     if !root.is_dir() {
-        return Err(AppError::new("not-a-folder", format!("« {} » n'est pas un dossier.", root.display())));
+        return Err(AppError::new("not-a-folder", format!("“{}” is not a folder.", root.display())));
     }
     if fs::read_dir(root)?.next().is_some() {
         return Err(AppError::new(
             "not-empty",
-            "Ce dossier n'est pas vide : choisissez un dossier vide (la boîte permet d'en créer un), ou utilisez « Ouvrir » pour un projet existant.",
+            "This folder is not empty: choose an empty folder (the box lets you create one), or use “Open” for an existing project.",
         ));
     }
-    write_chapter(root, filename, text)
+    write_chapter(root, filename, text)?;
+    if let Some(meta) = meta {
+        write_meta(root, meta)?;
+    }
+    if let Some(styles) = styles {
+        write_resource(root, "styles.yaml", styles)?;
+    }
+    Ok(())
 }
 
 /// The project's own settings (its title), `resources/project.yaml`; none if the file is not there.
@@ -214,15 +223,20 @@ pub fn read_meta(root: &Path) -> Option<String> {
 
 /// Writes `resources/project.yaml` the same careful way as a chapter.
 pub fn write_meta(root: &Path, text: &str) -> Result<(), AppError> {
+    write_resource(root, "project.yaml", text)
+}
+
+/// Writes a file of `resources/` (a temporary file first, then a rename).
+fn write_resource(root: &Path, name: &str, text: &str) -> Result<(), AppError> {
     let dir = root.join("resources");
     fs::create_dir_all(&dir)?;
-    let tmp = dir.join(".project.yaml.tmp");
+    let tmp = dir.join(format!(".{name}.tmp"));
     {
         let mut file = fs::File::create(&tmp)?;
         file.write_all(text.as_bytes())?;
         file.sync_all()?;
     }
-    if let Err(e) = fs::rename(&tmp, dir.join("project.yaml")) {
+    if let Err(e) = fs::rename(&tmp, dir.join(name)) {
         let _ = fs::remove_file(&tmp);
         return Err(e.into());
     }
@@ -399,23 +413,39 @@ mod tests {
     }
 
     #[test]
+    fn a_project_can_start_with_its_settings_and_its_heading_words() {
+        let dir = tempdir().unwrap();
+        create_project(dir.path(), "01-untitled.md", "# Chapter 1 – …
+", Some("language: en
+"), Some("heading1:
+  numbering:
+    format: \"Chapter {n} – \"
+")).unwrap();
+        assert_eq!(read_meta(dir.path()).unwrap(), "language: en
+");
+        assert!(read_styles(dir.path()).unwrap().contains("Chapter {n}"));
+        let resources: Vec<_> = fs::read_dir(dir.path().join("resources")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(resources.len(), 2, "no temporary file is left: {resources:?}");
+    }
+
+    #[test]
     fn a_project_is_created_only_in_an_empty_folder() {
         let dir = tempdir().unwrap();
         create_project(dir.path(), "01-sans-titre.md", "# Chapitre 1 – …
-").unwrap();
+", None, None).unwrap();
         assert_eq!(fs::read_to_string(dir.path().join("01-sans-titre.md")).unwrap(), "# Chapitre 1 – …
 ");
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1, "no temporary file is left");
         // now it holds a file: a second project is refused and the file is untouched
-        assert_eq!(create_project(dir.path(), "02-x.md", "autre").unwrap_err().code, "not-empty");
+        assert_eq!(create_project(dir.path(), "02-x.md", "autre", None, None).unwrap_err().code, "not-empty");
         assert_eq!(fs::read_to_string(dir.path().join("01-sans-titre.md")).unwrap(), "# Chapitre 1 – …
 ");
         // any file counts, even one that is not a chapter
         let other = tempdir().unwrap();
         fs::write(other.path().join("notes.txt"), "x").unwrap();
-        assert_eq!(create_project(other.path(), "01-a.md", "x").unwrap_err().code, "not-empty");
-        assert_eq!(create_project(&dir.path().join("missing"), "01-a.md", "x").unwrap_err().code, "not-a-folder");
-        assert_eq!(create_project(tempdir().unwrap().path(), "../evil.md", "x").unwrap_err().code, "invalid-name");
+        assert_eq!(create_project(other.path(), "01-a.md", "x", None, None).unwrap_err().code, "not-empty");
+        assert_eq!(create_project(&dir.path().join("missing"), "01-a.md", "x", None, None).unwrap_err().code, "not-a-folder");
+        assert_eq!(create_project(tempdir().unwrap().path(), "../evil.md", "x", None, None).unwrap_err().code, "invalid-name");
     }
 
     #[test]

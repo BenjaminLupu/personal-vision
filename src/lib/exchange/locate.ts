@@ -32,12 +32,12 @@ export function parseSceneLabel(label: string): { number: number | null; title: 
 export function findScene(chapters: ChapterLike[], change: Pick<Change, "file" | "scene">): { scene: SceneLike } | { reason: string } {
   const slug = slugOf(change.file);
   const chapter = chapters.find((c) => c.filename === change.file) ?? chapters.find((c) => c.filename && slugOf(c.filename) === slug);
-  if (!chapter) return { reason: t("le chapitre « {file} » n'existe plus", { file: change.file }) };
-  if (chapter.unloaded) return { reason: t("le chapitre « {file} » n'est pas chargé (fichier en ligne uniquement)", { file: change.file }) };
+  if (!chapter) return { reason: t("the chapter “{file}” no longer exists", { file: change.file }) };
+  if (chapter.unloaded) return { reason: t("the chapter “{file}” is not loaded (online-only file)", { file: change.file }) };
   const { number, title } = parseSceneLabel(change.scene);
   const same = chapter.scenes.filter((s) => !isAsterism(s) && s.title === title);
   if (same.length === 1) return { scene: same[0] };
-  if (!same.length) return { reason: t("la scène « {title} » n'existe plus", { title }) };
+  if (!same.length) return { reason: t("the scene “{title}” no longer exists", { title }) };
   // several scenes of that title: the running number of scenes in the novel tells them apart
   if (number !== null) {
     let count = 0;
@@ -48,7 +48,7 @@ export function findScene(chapters: ChapterLike[], change: Pick<Change, "file" |
         if (c === chapter && count === number && s.title === title) return { scene: s };
       }
   }
-  return { reason: t("plusieurs scènes s'appellent « {title} »", { title }) };
+  return { reason: t("several scenes are called “{title}”", { title }) };
 }
 
 /** The place of the passage in its scene: the words around it, with it, found exactly once. */
@@ -57,7 +57,7 @@ export function locate(chapters: ChapterLike[], change: Change): Located {
   if (!("scene" in found)) return { ok: false, reason: found.reason };
   const { scene } = found;
   const needle = plainText(change.aroundBefore) + plainText(change.before) + plainText(change.aroundAfter);
-  if (!needle) return { ok: false, reason: t("il n'y a pas de texte pour retrouver l'endroit") };
+  if (!needle) return { ok: false, reason: t("there is no text to find the place") };
   const lead = plainText(change.aroundBefore).length;
   const length = plainText(change.before).length;
   const hits: Place[] = [];
@@ -68,7 +68,7 @@ export function locate(chapters: ChapterLike[], change: Change): Located {
     }
   });
   if (hits.length === 1) return { ok: true, place: hits[0] };
-  return { ok: false, reason: hits.length ? t("ce passage apparaît plusieurs fois dans la scène") : t("le passage a changé depuis la proposition") };
+  return { ok: false, reason: hits.length ? t("this passage appears several times in the scene") : t("the passage has changed since the proposal") };
 }
 
 /** The nodes for the new text: the emphasis it is written with, or, when it has none, the emphasis around it. */

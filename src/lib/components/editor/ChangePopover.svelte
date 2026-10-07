@@ -64,7 +64,7 @@
     style:top="{box.y}px"
     role="toolbar"
     tabindex="-1"
-    aria-label={t("Modification proposée")}
+    aria-label={t("Proposed change")}
     onpointerenter={() => {
       overButtons = true;
       clearTimeout(hideTimer);
@@ -74,8 +74,8 @@
       later();
     }}
   >
-    <button class="ok" title={t("Valider cette modification")} aria-label={t("Valider")} onclick={() => void decide("accepted")}><Icon name="check" size={13} strokeWidth={2.4} /></button>
-    <button class="ko" title={t("Refuser cette modification (le texte d’origine est conservé)")} aria-label={t("Refuser")} onclick={() => void decide("rejected")}><Icon name="x" size={13} strokeWidth={2.4} /></button>
+    <button class="ok" title={t("Accept this change")} aria-label={t("Accept")} onclick={() => void decide("accepted")}><Icon name="check" size={13} strokeWidth={2.4} /></button>
+    <button class="ko" title={t("Refuse this change (the original text is kept)")} aria-label={t("Refuse")} onclick={() => void decide("rejected")}><Icon name="x" size={13} strokeWidth={2.4} /></button>
   </div>
 {/if}
 

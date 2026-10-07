@@ -55,13 +55,13 @@ export const archiveBatch = (name: string) => invoke<void>("archive_batch", { na
 /** The skill for Claude Desktop, as a zip written where the author chooses (the native box asks where). */
 export const exportSkill = (path: string) => invoke<void>("export_skill", { path });
 export async function pickSkillFile(): Promise<string | null> {
-  return save({ title: t("Enregistrer le skill pour Claude Desktop"), defaultPath: "personalvision-skill.zip", filters: [{ name: t("Archive ZIP"), extensions: ["zip"] }] });
+  return save({ title: t("Save the skill for Claude Desktop"), defaultPath: "personalvision-skill.zip", filters: [{ name: t("ZIP archive"), extensions: ["zip"] }] });
 }
 
 /** The novel as a Word file (see src/lib/export/docx.ts for what `model` holds). */
 export const exportDocx = (path: string, model: unknown) => invoke<void>("export_docx", { path, export: model });
 export async function pickExportFile(defaultName: string): Promise<string | null> {
-  return save({ title: t("Exporter le roman"), defaultPath: defaultName, filters: [{ name: t("Document Word"), extensions: ["docx"] }] });
+  return save({ title: t("Export the novel"), defaultPath: defaultName, filters: [{ name: t("Word document"), extensions: ["docx"] }] });
 }
 
 /** The system clipboard, as text (the browser's own in a plain browser, where there is no backend). */
@@ -74,28 +74,29 @@ export async function clipboardWrite(text: string): Promise<void> {
 }
 
 /** Asks before something is deleted; a plain browser confirm outside the app. */
-export async function confirmDelete(message: string, okLabel = t("Supprimer")): Promise<boolean> {
+export async function confirmDelete(message: string, okLabel = t("Delete")): Promise<boolean> {
   if (!inTauri()) return window.confirm(message);
-  return ask(message, { title: t("Supprimer"), kind: "warning", okLabel, cancelLabel: t("Annuler") });
+  return ask(message, { title: t("Delete"), kind: "warning", okLabel, cancelLabel: t("Cancel") });
 }
 
 /** A confirmation with its own title and button; a plain browser confirm outside the app. */
 export async function confirmAction(message: string, title: string, okLabel: string): Promise<boolean> {
   if (!inTauri()) return window.confirm(message);
-  return ask(message, { title, kind: "warning", okLabel, cancelLabel: t("Annuler") });
+  return ask(message, { title, kind: "warning", okLabel, cancelLabel: t("Cancel") });
 }
 
 /** Asks before a global replacement; a plain browser confirm outside the app. */
 export async function confirmReplaceAll(message: string): Promise<boolean> {
   if (!inTauri()) return window.confirm(message);
-  return ask(message, { title: t("Tout remplacer"), kind: "warning", okLabel: t("Remplacer"), cancelLabel: t("Annuler") });
+  return ask(message, { title: t("Replace all"), kind: "warning", okLabel: t("Replace"), cancelLabel: t("Cancel") });
 }
 
 /** Writes the first chapter of a new project into an empty folder (the folder is then opened). */
-export const createProject = (path: string, filename: string, text: string) => invoke<void>("create_project", { path, filename, text });
+export const createProject = (path: string, filename: string, text: string, meta: string | null = null, styles: string | null = null) =>
+  invoke<void>("create_project", { path, filename, text, meta, styles });
 
 /** The native folder box (it lets the user create a folder, which is how a new project gets its place). */
-export async function pickProjectFolder(title = t("Ouvrir un projet")): Promise<string | null> {
+export async function pickProjectFolder(title = t("Open a project")): Promise<string | null> {
   const picked = await open({ directory: true, multiple: false, title });
   return typeof picked === "string" ? picked : null;
 }
@@ -106,49 +107,50 @@ export const onProjectChanged = (handler: (paths: string[]) => void): Promise<Un
 
 /** A chapter changed on disk while it has unsaved typing: whose version wins? */
 export const askKeepMine = (filename: string) =>
-  ask(t("« {file} » a été modifié ailleurs alors que vous avez des modifications non enregistrées.", { file: filename }), {
-    title: t("Modification externe"),
+  ask(t("“{file}” was changed elsewhere while you have unsaved changes.", { file: filename }), {
+    title: t("Changed outside the application"),
     kind: "warning",
-    okLabel: t("Garder mes modifications"),
-    cancelLabel: t("Recharger le fichier")
+    okLabel: t("Keep my changes"),
+    cancelLabel: t("Reload the file")
   });
 
 /** Closing the window or leaving the project while Claude works on the text: what is not finished is lost. */
 export const askLeaveWhileClaudeWorks = (okLabel: string) =>
   ask(
-    t("Si vous fermez maintenant, Claude ne pourra pas finir : ce qu’il a déjà proposé est conservé, mais le reste est perdu. Vous retrouverez le projet avec le texte inchangé."),
-    { title: t("Claude travaille encore sur votre texte"), kind: "warning", okLabel, cancelLabel: t("Rester") }
+    t("If you close now, Claude will not be able to finish: what it has already proposed is kept, but the rest is lost. You will find the project again with the text unchanged."),
+    { title: t("Claude is still working on your text"), kind: "warning", okLabel, cancelLabel: t("Stay") }
   );
 
 export const askQuitAnyway = () =>
-  ask(t("Des modifications n’ont pas pu être enregistrées. Quitter quand même ?"), {
-    title: t("Enregistrement impossible"),
+  ask(t("Some changes could not be saved. Quit anyway?"), {
+    title: t("Could not save"),
     kind: "warning",
-    okLabel: t("Quitter"),
-    cancelLabel: t("Rester")
+    okLabel: t("Quit"),
+    cancelLabel: t("Stay")
   });
 
-/** The text of an error of the backend. Its messages are French; the ones the author can meet are told again in the
- * language of the interface, from their code (the name they are about is taken out of the French message). */
+/** The text of an error of the backend. Its messages are English; the ones the author can meet are told again in the
+ * language of the interface, from their code (the name they are about is taken out of the English message). */
 export function describeError(e: unknown): string {
   if (e && typeof e === "object" && "message" in e) {
     const { code, message } = e as ApiError;
-    const name = /«\s*(.*?)\s*»/.exec(message)?.[1] ?? message.split(" : ").slice(1).join(" : ");
+    // the name between quotes (“name”, or «name» in an older message), else what follows the colon: "Invalid …: name"
+    const name = /[«“]\s*(.*?)\s*[»”]/.exec(message)?.[1] ?? /:\s+(.*)$/.exec(message)?.[1] ?? "";
     switch (code) {
       case "no-project":
-        return t("Aucun projet n'est ouvert.");
+        return t("No project is open.");
       case "locked":
-        return t("Ce projet est déjà ouvert dans une autre fenêtre de PersonalVision.");
+        return t("This project is already open in another PersonalVision window.");
       case "not-a-folder":
-        return t("« {name} » n'est pas un dossier.", { name });
+        return t("“{name}” is not a folder.", { name });
       case "online-only":
-        return t("« {name} » n'est disponible qu'en ligne.", { name });
+        return t("“{name}” is only available online.", { name });
       case "not-utf8":
-        return t("« {name} » n'est pas un fichier UTF-8.", { name });
+        return t("“{name}” is not a UTF-8 file.", { name });
       case "not-empty":
-        return t("Ce dossier n'est pas vide : choisissez un dossier vide (la boîte permet d'en créer un), ou utilisez « Ouvrir » pour un projet existant.");
+        return t("This folder is not empty: choose an empty folder (the box lets you create one), or use “Open” for an existing project.");
       case "invalid-name":
-        return t("Nom de fichier invalide : {name}", { name });
+        return t("Invalid file name: {name}", { name });
     }
     return String(message);
   }

@@ -11,13 +11,13 @@ export const TAB_NAMES: TabName[] = ["project", "format", "search", "changes", "
 export function tabTitle(name: TabName): string {
   switch (name) {
     case "project":
-      return t("Projet");
+      return t("Project");
     case "format":
-      return t("Mise en forme");
+      return t("Formatting");
     case "search":
-      return t("Chercher/remplacer");
+      return t("Find/replace");
     case "changes":
-      return t("Modifications");
+      return t("Changes");
     case "claude":
       return t("Claude");
   }

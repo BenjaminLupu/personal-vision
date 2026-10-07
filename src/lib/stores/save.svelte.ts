@@ -110,7 +110,7 @@ class SaveStore {
       if (doc.metaDirty) {
         // the title of the project: no file is made for a title that was never set
         const version = doc.metaVersion;
-        const settings = { title: doc.projectTitle, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters, chapterCounter: doc.chapterCounter };
+        const settings = { title: doc.projectTitle, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters, chapterCounter: doc.chapterCounter, language: doc.language };
         const text = serializeProjectMeta(settings, doc.metaSavedText);
         try {
           if (needsFile(settings) || doc.metaSavedText !== null) {
@@ -129,7 +129,7 @@ class SaveStore {
     }
     if (!ok) {
       this.state = "error";
-      toast.show(t("Enregistrement impossible — {error}", { error: this.error }));
+      toast.show(t("Could not save — {error}", { error: this.error }));
     } else if (doc.hasUnsaved || this.again) {
       this.again = false;
       this.schedule();

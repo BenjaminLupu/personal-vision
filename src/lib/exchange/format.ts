@@ -67,21 +67,21 @@ export const serializeAck = (ack: Ack): string => stringify({ session: ack.sessi
 function field(o: Record<string, unknown>, key: string): string {
   const v = o[key];
   if (v === undefined || v === null) return "";
-  if (typeof v !== "string") throw new Error(t("« {key} » doit être un texte", { key }));
+  if (typeof v !== "string") throw new Error(t("“{key}” must be a text", { key }));
   return v;
 }
 
 function parseChange(raw: unknown, position: number): Change {
-  const where = t("modification n° {n}", { n: position + 1 });
+  const where = t("change no. {n}", { n: position + 1 });
   try {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(t("ce n'est pas une modification"));
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(t("this is not a change"));
     const o = raw as Record<string, unknown>;
     const id = field(o, "id");
-    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw new Error(t("« id » manque ou contient autre chose que des lettres, chiffres, - et _"));
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw new Error(t("“id” is missing or holds something other than letters, digits, - and _"));
     const file = field(o, "file");
-    if (!file.toLowerCase().endsWith(".md") || /[/\\]/.test(file)) throw new Error(t("« file » doit être un nom de chapitre (.md)"));
+    if (!file.toLowerCase().endsWith(".md") || /[/\\]/.test(file)) throw new Error(t("“file” must be a chapter file name (.md)"));
     const scene = field(o, "scene");
-    if (!scene.trim()) throw new Error(t("« scene » manque"));
+    if (!scene.trim()) throw new Error(t("“scene” is missing"));
     const change: Change = {
       id,
       file,
@@ -93,11 +93,11 @@ function parseChange(raw: unknown, position: number): Change {
       why: field(o, "why")
     };
     for (const [key, value] of Object.entries({ around_before: change.aroundBefore, before: change.before, after: change.after, around_after: change.aroundAfter })) {
-      if (value.length > MAX_TEXT) throw new Error(t("« {key} » est trop long", { key }));
-      if (/\n\s*\n/.test(value)) throw new Error(t("« {key} » traverse plusieurs paragraphes : une modification reste dans un seul paragraphe", { key }));
+      if (value.length > MAX_TEXT) throw new Error(t("“{key}” is too long", { key }));
+      if (/\n\s*\n/.test(value)) throw new Error(t("“{key}” runs over several paragraphs: a change stays within one paragraph", { key }));
     }
-    if (change.before === change.after) throw new Error(t("« before » et « after » sont identiques"));
-    if (!change.before && !change.aroundBefore && !change.aroundAfter) throw new Error(t("un ajout a besoin de texte autour (« around_before » ou « around_after ») pour trouver sa place"));
+    if (change.before === change.after) throw new Error(t("“before” and “after” are the same"));
+    if (!change.before && !change.aroundBefore && !change.aroundAfter) throw new Error(t("an addition needs text around it (“around_before” or “around_after”) to find its place"));
     return change;
   } catch (e) {
     throw new Error(`${where} (${(e as Error).message})`);
@@ -111,18 +111,18 @@ export function parseBatch(name: string, text: string): BatchResult {
   try {
     value = parse(text);
   } catch (e) {
-    return fail(t("le fichier n'est pas du YAML valide ({reason})", { reason: (e as Error).message.split("\n")[0] }));
+    return fail(t("the file is not valid YAML ({reason})", { reason: (e as Error).message.split("\n")[0] }));
   }
-  if (!value || typeof value !== "object" || Array.isArray(value)) return fail(t("le fichier ne contient pas de lot de modifications"));
+  if (!value || typeof value !== "object" || Array.isArray(value)) return fail(t("the file does not hold a batch of changes"));
   const o = value as Record<string, unknown>;
-  if (o.version !== undefined && o.version !== 1) return fail(t("version {version} inconnue", { version: String(o.version) }));
-  if (!Array.isArray(o.changes)) return fail(t("« changes » manque"));
-  if (o.changes.length > MAX_CHANGES_PER_BATCH) return fail(t("plus de {max} modifications dans un seul lot", { max: MAX_CHANGES_PER_BATCH }));
+  if (o.version !== undefined && o.version !== 1) return fail(t("unknown version {version}", { version: String(o.version) }));
+  if (!Array.isArray(o.changes)) return fail(t("“changes” is missing"));
+  if (o.changes.length > MAX_CHANGES_PER_BATCH) return fail(t("more than {max} changes in a single batch", { max: MAX_CHANGES_PER_BATCH }));
   try {
     const changes = o.changes.map(parseChange);
     const seen = new Set<string>();
     for (const c of changes) {
-      if (seen.has(c.id)) throw new Error(t("l'identifiant « {id} » est utilisé deux fois", { id: c.id }));
+      if (seen.has(c.id)) throw new Error(t("the identifier “{id}” is used twice", { id: c.id }));
       seen.add(c.id);
     }
     return { ok: true, batch: { name, session: str(o.session), by: str(o.by) || "Claude", created: str(o.created), request: str(o.request), changes } };

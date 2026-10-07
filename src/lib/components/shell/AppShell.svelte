@@ -25,7 +25,7 @@
     if (ending.how !== "done") return;
     const n = exchange.placed.length;
     if (n) rightTabs.openTab("changes");
-    toast.show(n ? tn(n, "Claude a terminé : {n} modification à examiner.", "Claude a terminé : {n} modifications à examiner.") : t("Claude a terminé : aucune modification proposée."));
+    toast.show(n ? tn(n, "Claude has finished: {n} change to review.", "Claude has finished: {n} changes to review.") : t("Claude has finished: no changes proposed."));
   });
 
   // New proposals have appeared: the page goes to the first one, if it is not already in sight.
@@ -110,12 +110,12 @@
 
   <div class="main" bind:this={mainEl}>
     {#if !panels.leftOpen}
-      <button class="edge left" title={t("Afficher le panneau de navigation")} onclick={() => panels.set("left", true)}>
+      <button class="edge left" title={t("Show the navigation panel")} onclick={() => panels.set("left", true)}>
         <Icon name="right" size={11} />
       </button>
     {/if}
     {#if !panels.rightOpen}
-      <button class="edge right" title={t("Afficher le panneau des onglets")} onclick={() => panels.set("right", true)}>
+      <button class="edge right" title={t("Show the tabs panel")} onclick={() => panels.set("right", true)}>
         <Icon name="left" size={11} />
       </button>
     {/if}
@@ -123,7 +123,7 @@
       class="dual-toggle"
       class:wide={dualSize === "wide"}
       class:narrow={dualSize === "narrow"}
-      title={panels.anyOpen ? t("Masquer les panneaux latéraux") : t("Afficher les panneaux latéraux")}
+      title={panels.anyOpen ? t("Hide the side panels") : t("Show the side panels")}
       onmouseenter={dualEnter}
       onmouseleave={dualLeave}
       onclick={toggleBothPanels}
@@ -135,7 +135,7 @@
 
     {#if panels.leftOpen}
       <aside class="side left" style="width:{panels.leftWidth}px">
-        <button class="panel-toggle left" title={t("Masquer le panneau de navigation")} onclick={() => panels.set("left", false)}>
+        <button class="panel-toggle left" title={t("Hide the navigation panel")} onclick={() => panels.set("left", false)}>
           <Icon name="left" size={11} />
         </button>
         <NavigationPanel />
@@ -143,7 +143,7 @@
       <div
         class="resizer"
         class:drag={dragSide === "left"}
-        title={t("Redimensionner (double-clic : taille par défaut)")}
+        title={t("Resize (double-click: default size)")}
         onpointerdown={(e) => startResize("left", e)}
         ondblclick={() => panels.resetWidth("left")}
       ></div>
@@ -155,12 +155,12 @@
       <div
         class="resizer"
         class:drag={dragSide === "right"}
-        title={t("Redimensionner (double-clic : taille par défaut)")}
+        title={t("Resize (double-click: default size)")}
         onpointerdown={(e) => startResize("right", e)}
         ondblclick={() => panels.resetWidth("right")}
       ></div>
       <aside class="side right" style="width:{panels.rightWidth}px">
-        <button class="panel-toggle right" title={t("Masquer le panneau des onglets")} onclick={() => panels.set("right", false)}>
+        <button class="panel-toggle right" title={t("Hide the tabs panel")} onclick={() => panels.set("right", false)}>
           <Icon name="right" size={11} />
         </button>
         <RightPanel />

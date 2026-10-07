@@ -83,6 +83,14 @@ describe("the exported document", () => {
     expect(hidden[0]).toBe("Heading1:Chapitre 1"); // nothing to take the number from: a plain label
   });
 
+  it("tells Word the language of the text, and calls a plain chapter label by its word in that language", () => {
+    expect(buildExport(novel(), "", "fr-FR").language).toBe("fr-FR");
+    expect(buildExport(novel(), "", "en-US").language).toBe("en-US");
+    const noNumbers = { numbering: { chapter: null, scene: null }, chapterTitles: false } as const;
+    expect(buildExport(novel(noNumbers), "", "en-US").blocks[0].runs[0].text).toBe("Chapter 1");
+    expect(buildExport(novel(noNumbers), "", "fr-FR").blocks[0].runs[0].text).toBe("Chapitre 1");
+  });
+
   it("numbers the scenes through the whole novel, not chapter by chapter", () => {
     const out = summary(novel());
     expect(out.filter((l) => l.startsWith("Heading2")).map((l) => l.split(":")[1].split(" ")[0])).toEqual(["-1-", "-2-", "-3-"]);

@@ -72,7 +72,7 @@
           keymap(baseKeymap)
         ]
       }),
-      attributes: { spellcheck: "false", lang: "fr" },
+      attributes: { spellcheck: "false" }, // the language of the text is declared by the page (`lang` of the paper)
       editable: () => !exchange.locked,
       dispatchTransaction(tr) {
         const next = view.state.apply(tr);

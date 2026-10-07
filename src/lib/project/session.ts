@@ -3,16 +3,17 @@
 // store. Online-only chapters are listed but never read (reading one would
 // download it — GUIDE.md, D1). Changes made outside the app are folded in
 // chapter by chapter, without ever overwriting unsaved typing.
-import { t } from "$lib/i18n";
+import { t, tn } from "$lib/i18n";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { doc, newId, type Chapter, type Scene } from "$lib/stores/document.svelte";
 import { save } from "$lib/stores/save.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
+import { settings } from "$lib/stores/settings.svelte";
 import { DEFAULT_TITLE, parseChapter, type ParsedChapter } from "./markdown";
-import { DEFAULT_NUMBERING, parseNumbering, type Numbering } from "./styles";
+import { newChapterSlug, numberingFor, parseNumbering, stylesFor, type Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
-import { parseProjectMeta } from "./meta";
+import { parseProjectMeta, serializeProjectMeta, type TextLanguage } from "./meta";
 import { filenameFor } from "./plan";
 import { clearGlobalUndo } from "$lib/search/apply";
 import { exchange } from "$lib/stores/exchange.svelte";
@@ -52,15 +53,15 @@ async function load(info: api.ProjectInfo) {
   await exchange.refresh().catch(() => {}); // what Claude left or is doing
   const unreadable = chapters.filter((c) => c.note).length;
   if (warning) toast.show(warning);
-  else if (unreadable) toast.show(`${unreadable} chapitre(s) illisible(s) (fichier non UTF-8 ?).`);
+  else if (unreadable) toast.show(tn(unreadable, "{n} chapter cannot be read (not a UTF-8 file?).", "{n} chapters cannot be read (not UTF-8 files?)."));
 }
 
 export async function openProject(path: string): Promise<boolean> {
   // another project (not a reload of this one) while Claude works: ask first
-  if (doc.project && doc.project.path !== path && !(await confirmLeaving(t("Changer de projet")))) return false;
+  if (doc.project && doc.project.path !== path && !(await confirmLeaving(t("Change project")))) return false;
   // typing not yet written must reach the disk before the project is replaced
   if (doc.hasUnsaved && !(await save.saveAll())) {
-    toast.show(t("Ouverture annulée : des modifications n’ont pas pu être enregistrées."));
+    toast.show(t("Opening cancelled: some changes could not be saved."));
     return false;
   }
   try {
@@ -73,7 +74,7 @@ export async function openProject(path: string): Promise<boolean> {
     if ((code === "not-found" || code === "not-a-folder") && recent.has(path)) {
       // a recent project whose folder is gone (moved, deleted, a drive or OneDrive that is not there): told, and forgotten
       recent.remove(path);
-      toast.show(t("Le dossier « {name} » est introuvable : il est retiré des projets récents.", { name: splitPath(path).name }));
+      toast.show(t("The folder “{name}” cannot be found: it is removed from the recent projects.", { name: splitPath(path).name }));
     } else {
       toast.show(api.describeError(e));
     }
@@ -83,7 +84,7 @@ export async function openProject(path: string): Promise<boolean> {
 
 export async function openProjectFromDialog() {
   if (!api.inTauri()) {
-    toast.show(t("L’ouverture d’un projet nécessite l’application (pas le navigateur)."));
+    toast.show(t("Opening a project needs the application (not the browser)."));
     return;
   }
   const path = await api.pickProjectFolder();
@@ -99,19 +100,22 @@ async function confirmLeaving(okLabel: string): Promise<boolean> {
  * (which can create it). Replaces what is open, after saving it. */
 export async function newProject() {
   if (!api.inTauri()) {
-    toast.show(t("La création d’un projet nécessite l’application (pas le navigateur)."));
+    toast.show(t("Creating a project needs the application (not the browser)."));
     return;
   }
-  if (!(await confirmLeaving(t("Changer de projet")))) return;
-  const path = await api.pickProjectFolder(t("Nouveau projet : choisissez un dossier vide"));
+  if (!(await confirmLeaving(t("Change project")))) return;
+  const path = await api.pickProjectFolder(t("New project: choose an empty folder"));
   if (!path) return;
   if (doc.hasUnsaved && !(await save.saveAll())) {
-    toast.show(t("Création annulée : des modifications n’ont pas pu être enregistrées."));
+    toast.show(t("Creation cancelled: some changes could not be saved."));
     return;
   }
   try {
-    const text = serializeChapter({ name: DEFAULT_TITLE, scenes: [{ title: DEFAULT_TITLE, paragraphs: [] }] }, DEFAULT_NUMBERING, 1, 1);
-    await api.createProject(path, filenameFor(1, 2), text);
+    // the text of a new project is in the language of the interface it was made in: its heading words are written in its files
+    const language: TextLanguage = settings.language;
+    const text = serializeChapter({ name: DEFAULT_TITLE, scenes: [{ title: DEFAULT_TITLE, paragraphs: [] }] }, numberingFor(language), 1, 1);
+    const meta = language === "fr" ? null : serializeProjectMeta({ title: "", chapterTitles: true, noChapters: false, language });
+    await api.createProject(path, filenameFor(1, 2, undefined, newChapterSlug(language)), text, meta, stylesFor(language));
   } catch (e) {
     toast.show(api.describeError(e));
     return;
@@ -123,9 +127,9 @@ export async function newProject() {
  * is saved first; if that fails the project stays open. */
 export async function closeProject() {
   if (!doc.project) return;
-  if (!(await confirmLeaving(t("Fermer le projet")))) return;
+  if (!(await confirmLeaving(t("Close the project")))) return;
   if (!(await save.saveAll())) {
-    toast.show(t("Fermeture annulée : des modifications n’ont pas pu être enregistrées."));
+    toast.show(t("Closing cancelled: some changes could not be saved."));
     return;
   }
   await api.closeProject(); // releases the lock on the folder and stops watching it
@@ -155,7 +159,7 @@ async function syncExternal(paths: string[]) {
       const text = (await api.openProjectAt(project.path)).meta;
       if (text !== doc.metaSavedText && !doc.metaDirty) {
         doc.applyMeta(parseProjectMeta(text), text);
-        toast.show(t("Réglages du projet rechargés : modification externe."));
+        toast.show(t("Project settings reloaded: changed outside the application."));
       }
       continue;
     }
@@ -184,9 +188,9 @@ async function syncExternal(paths: string[]) {
 
   if (structural) {
     if (doc.hasUnsaved) {
-      toast.show(t("Des fichiers du projet ont changé ailleurs : enregistrez, puis rouvrez le projet (Ctrl+O)."));
+      toast.show(t("Project files changed elsewhere: save, then reopen the project (Ctrl+O)."));
     } else if (await openProject(project.path)) {
-      toast.show(t("Projet rechargé : modification externe."));
+      toast.show(t("Project reloaded: changed outside the application."));
     }
     return;
   }
@@ -203,7 +207,7 @@ async function syncExternal(paths: string[]) {
     const collapsed = chapter.scenes.map((s) => s.collapsed);
     const parsed = parseChapter(text, doc.numbering);
     doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed, collapsed), text);
-    toast.show(t("« {file} » rechargé : modification externe.", { file: chapter.filename ?? "" }));
+    toast.show(t("“{file}” reloaded: changed outside the application.", { file: chapter.filename ?? "" }));
   }
 }
 
@@ -230,7 +234,7 @@ export async function startProjectSession(): Promise<() => void> {
     activeEditor.flushAll(); // typing from the last moment is not in the document yet
     if (!doc.hasUnsaved && !exchange.locked) return;
     event.preventDefault();
-    if (!(await confirmLeaving(t("Fermer quand même")))) return;
+    if (!(await confirmLeaving(t("Close anyway")))) return;
     if (!doc.hasUnsaved || (await save.saveAll()) || (await api.askQuitAnyway())) await win.destroy();
   });
 

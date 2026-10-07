@@ -18,17 +18,17 @@
     <Icon name="lock" size={15} class="lock" />
     {#if confirming}
       <div class="msg">
-        <b>{t("Reprendre la main ?")}</b>
-        <div class="sub">{t("Claude sera prévenu et s’arrêtera. Ce qu’il a déjà proposé est conservé.")}</div>
+        <b>{t("Take back control?")}</b>
+        <div class="sub">{t("Claude will be told and will stop. What it has already proposed is kept.")}</div>
       </div>
-      <button class="btn primary" onclick={() => void exchange.takeBack()}>{t("Reprendre")}</button>
-      <button class="btn" onclick={() => (confirming = false)}>{t("Continuer à attendre")}</button>
+      <button class="btn primary" onclick={() => void exchange.takeBack()}>{t("Take over")}</button>
+      <button class="btn" onclick={() => (confirming = false)}>{t("Keep waiting")}</button>
     {:else}
       <div class="msg">
-        <b>{t("Claude travaille sur votre texte")}</b>{#if exchange.lock?.task}&nbsp;— {exchange.lock.task}{/if}
-        <div class="sub">{t("Le texte est en lecture seule. Vous pouvez le lire, mais pas le modifier.")}</div>
+        <b>{t("Claude is working on your text")}</b>{#if exchange.lock?.task}&nbsp;— {exchange.lock.task}{/if}
+        <div class="sub">{t("The text is read-only. You can read it, but not change it.")}</div>
       </div>
-      <button class="btn" onclick={() => (confirming = true)}>{t("Reprendre la main")}</button>
+      <button class="btn" onclick={() => (confirming = true)}>{t("Take back control")}</button>
     {/if}
   </div>
 {/if}

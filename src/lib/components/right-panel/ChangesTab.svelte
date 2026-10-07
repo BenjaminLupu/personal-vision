@@ -21,7 +21,7 @@
     if (!place || !scene) return "";
     const chapter = doc.chapterOf(place.sceneId);
     const head = chapter && !doc.hideChapters ? `${doc.chapterLabel(chapter.id)} · ` : "";
-    return head + t("scène {n} « {title} »", { n: doc.sceneNumber(scene.id), title: scene.title });
+    return head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
   });
 
   const text = (markdown: string) => parseInline(markdown).map((s) => (s.br ? "\n" : s.text)).join("");
@@ -30,10 +30,10 @@
     const time = iso ? Date.parse(iso) : NaN;
     if (Number.isNaN(time)) return "";
     const minutes = Math.max(0, Math.round((Date.now() - time) / 60000));
-    if (minutes < 1) return t("à l’instant");
-    if (minutes < 60) return t("il y a {n} min", { n: minutes });
+    if (minutes < 1) return t("just now");
+    if (minutes < 60) return t("{n} min ago", { n: minutes });
     const hours = Math.round(minutes / 60);
-    return hours < 24 ? t("il y a {n} h", { n: hours }) : t("il y a {n} j", { n: Math.round(hours / 24) });
+    return hours < 24 ? t("{n} h ago", { n: hours }) : t("{n} d ago", { n: Math.round(hours / 24) });
   }
 
   function move(by: 1 | -1) {
@@ -58,9 +58,9 @@
     if (!n) return;
     const message =
       decision === "accepted"
-        ? tn(n, "Appliquer la modification proposée au texte ?", "Appliquer les {n} modifications proposées au texte ?")
-        : tn(n, "Refuser la modification proposée ? Le texte d’origine est conservé.", "Refuser les {n} modifications proposées ? Le texte d’origine est conservé.");
-    if (!(await api.confirmAction(message, decision === "accepted" ? t("Tout valider") : t("Tout refuser"), decision === "accepted" ? t("Valider") : t("Refuser")))) return;
+        ? tn(n, "Apply the proposed change to the text?", "Apply the {n} proposed changes to the text?")
+        : tn(n, "Refuse the proposed change? The original text is kept.", "Refuse the {n} proposed changes? The original text is kept.");
+    if (!(await api.confirmAction(message, decision === "accepted" ? t("Accept all") : t("Refuse all"), decision === "accepted" ? t("Accept") : t("Refuse")))) return;
     await exchange.decide(placed.map((c) => c.key), decision);
   }
 
@@ -69,34 +69,34 @@
 
 {#if current}
   <div class="panel-section">
-    <div class="panel-section-label">{t("Modifications proposées")}</div>
-    {#if locked}<div class="lock-note">{t("Valider ou refuser sera possible quand Claude aura terminé.")}</div>{/if}
-    {#if batch}<div class="source">{t("Par {author}", { author: batch.by })}{#if since(batch.created)}&nbsp;· {since(batch.created)}{/if}</div>{/if}
+    <div class="panel-section-label">{t("Proposed changes")}</div>
+    {#if locked}<div class="lock-note">{t("Accepting or refusing will be possible once Claude has finished.")}</div>{/if}
+    {#if batch}<div class="source">{t("By {author}", { author: batch.by })}{#if since(batch.created)}&nbsp;· {since(batch.created)}{/if}</div>{/if}
     <div class="nav-count">
-      <button class="round-btn sm" title={t("Modification précédente")} aria-label={t("Modification précédente")} disabled={placed.length < 2} onclick={() => move(-1)}>
+      <button class="round-btn sm" title={t("Previous change")} aria-label={t("Previous change")} disabled={placed.length < 2} onclick={() => move(-1)}>
         <Icon name="left" size={16} />
       </button>
-      <div class="count" aria-live="polite"><b>{index}</b> {t("sur")} <b>{placed.length}</b> {tn(placed.length, "modification", "modifications")}</div>
-      <button class="round-btn sm" title={t("Modification suivante")} aria-label={t("Modification suivante")} disabled={placed.length < 2} onclick={() => move(1)}>
+      <div class="count" aria-live="polite"><b>{index}</b> {t("of")} <b>{placed.length}</b> {tn(placed.length, "change", "changes")}</div>
+      <button class="round-btn sm" title={t("Next change")} aria-label={t("Next change")} disabled={placed.length < 2} onclick={() => move(1)}>
         <Icon name="right" size={16} />
       </button>
     </div>
   </div>
 
   <div class="panel-section">
-    <button class="where" title={t("Aller à cette modification")} onclick={() => void revealChange(current.key)}>{where}</button>
+    <button class="where" title={t("Go to this change")} onclick={() => void revealChange(current.key)}>{where}</button>
     <div class="card">
-      <div class="side">{t("Avant")}</div>
-      <div class="txt before" class:none={!current.change.before}>{current.change.before ? plainText(current.change.before) : t("(rien : ajout)")}</div>
-      <div class="side">{t("Après")}</div>
-      <div class="txt after" class:none={!current.change.after}>{current.change.after ? text(current.change.after) : t("(supprimé)")}</div>
+      <div class="side">{t("Before")}</div>
+      <div class="txt before" class:none={!current.change.before}>{current.change.before ? plainText(current.change.before) : t("(nothing: addition)")}</div>
+      <div class="side">{t("After")}</div>
+      <div class="txt after" class:none={!current.change.after}>{current.change.after ? text(current.change.after) : t("(removed)")}</div>
     </div>
-    {#if current.change.why}<div class="why">{t("Motif : {why}", { why: current.change.why })}</div>{/if}
+    {#if current.change.why}<div class="why">{t("Reason: {why}", { why: current.change.why })}</div>{/if}
     <div class="round-actions">
-      <button class="round-btn accept" title={t("Valider cette modification")} aria-label={t("Valider")} disabled={locked} onclick={() => void decide("accepted")}>
+      <button class="round-btn accept" title={t("Accept this change")} aria-label={t("Accept")} disabled={locked} onclick={() => void decide("accepted")}>
         <Icon name="check" size={16} />
       </button>
-      <button class="round-btn reject" title={t("Refuser cette modification (le texte d’origine est conservé)")} aria-label={t("Refuser")} disabled={locked} onclick={() => void decide("rejected")}>
+      <button class="round-btn reject" title={t("Refuse this change (the original text is kept)")} aria-label={t("Refuse")} disabled={locked} onclick={() => void decide("rejected")}>
         <Icon name="x" size={16} />
       </button>
     </div>
@@ -104,33 +104,33 @@
 
   <div class="panel-section">
     <div class="center-actions both">
-      <button class="btn" disabled={locked} onclick={() => void decideAll("accepted")}>{t("Tout valider")}</button>
-      <button class="btn" disabled={locked} onclick={() => void decideAll("rejected")}>{t("Tout refuser")}</button>
+      <button class="btn" disabled={locked} onclick={() => void decideAll("accepted")}>{t("Accept all")}</button>
+      <button class="btn" disabled={locked} onclick={() => void decideAll("rejected")}>{t("Refuse all")}</button>
     </div>
   </div>
 {:else if !exchange.obsolete.length}
   <div class="empty">
     <Icon name="check" size={28} />
-    <div>{exchange.batches.length || exchange.ending ? t("Toutes les modifications ont été traitées.") : t("Aucune modification en attente.")}</div>
+    <div>{exchange.batches.length || exchange.ending ? t("All changes have been dealt with.") : t("No changes waiting.")}</div>
   </div>
 {/if}
 
 {#if exchange.obsolete.length}
   <div class="panel-section">
-    <div class="panel-section-label">{t("Ne s’appliquent plus")}</div>
-    <div class="note">{t("Le texte a changé depuis la proposition : elles ne seront pas appliquées.")}</div>
+    <div class="panel-section-label">{t("No longer apply")}</div>
+    <div class="note">{t("The text has changed since they were proposed: they will not be applied.")}</div>
     <ul class="obsolete">
       {#each exchange.obsolete as o (o.key)}
         <li><span class="quote">« {plainText(o.change.before) || plainText(o.change.after)} »</span> <span class="why">{o.reason}</span></li>
       {/each}
     </ul>
-    <div class="center-actions"><button class="btn" disabled={locked} onclick={() => void exchange.dismissObsolete()}>{t("Les ignorer")}</button></div>
+    <div class="center-actions"><button class="btn" disabled={locked} onclick={() => void exchange.dismissObsolete()}>{t("Ignore them")}</button></div>
   </div>
 {/if}
 
 {#if exchange.refused.length}
   <div class="panel-section">
-    <div class="panel-section-label">{t("Lots refusés")}</div>
+    <div class="panel-section-label">{t("Refused batches")}</div>
     <ul class="obsolete">
       {#each exchange.refused as r (r.name)}
         <li><span class="quote">{r.name}</span> <span class="why">{r.error}</span></li>

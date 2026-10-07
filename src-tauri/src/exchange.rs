@@ -46,7 +46,7 @@ fn is_valid_batch_name(name: &str) -> bool {
 /// The file a relative name stands for. Only the known files and the batches are allowed.
 fn path_of(root: &Path, rel: &str) -> Result<PathBuf, AppError> {
     let base = dir(root);
-    let bad = || AppError::new("invalid-name", format!("Nom de fichier d'échange invalide : {rel}"));
+    let bad = || AppError::new("invalid-name", format!("Invalid exchange file name: {rel}"));
     match rel {
         LOCK | ACK | DECISIONS => Ok(base.join(rel)),
         _ => {

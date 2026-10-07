@@ -11,6 +11,7 @@ import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
 import { planStructure, sceneHasText, type Op } from "./plan";
+import { newChapterSlug } from "./styles";
 import { isAsterism } from "./scenes";
 import * as api from "./api";
 
@@ -24,20 +25,20 @@ function confirmationFor(id: string): { message: string; label: string } {
       message: chapter.scenes.some(sceneHasText)
         ? tn(
             n,
-            "Supprimer le chapitre « {title} » et sa scène ?\n\nSon fichier sera conservé dans resources/little-darlings/.",
-            "Supprimer le chapitre « {title} » et ses {n} scènes ?\n\nSon fichier sera conservé dans resources/little-darlings/.",
+            "Delete the chapter “{title}” and its scene?\n\nIts file will be kept in resources/little-darlings/.",
+            "Delete the chapter “{title}” and its {n} scenes?\n\nIts file will be kept in resources/little-darlings/.",
             { title: doc.chapterTitle(chapter) }
           )
-        : t("Supprimer le chapitre vide « {title} » ?", { title: doc.chapterTitle(chapter) }), // no text: nothing is kept
-      label: t("Supprimer le chapitre")
+        : t("Delete the empty chapter “{title}”?", { title: doc.chapterTitle(chapter) }), // no text: nothing is kept
+      label: t("Delete the chapter")
     };
   }
   const scene = doc.findScene(id);
   return {
     message: scene && sceneHasText(scene)
-      ? t("Supprimer la scène « {title} » ?\n\nSon texte sera conservé dans resources/little-darlings/.", { title: scene.title })
-      : t("Supprimer la scène vide « {title} » ?", { title: scene?.title ?? "" }),
-    label: t("Supprimer la scène")
+      ? t("Delete the scene “{title}”?\n\nIts text will be kept in resources/little-darlings/.", { title: scene.title })
+      : t("Delete the empty scene “{title}”?", { title: scene?.title ?? "" }),
+    label: t("Delete the scene")
   };
 }
 
@@ -70,7 +71,7 @@ export async function runStructure(op: Op): Promise<StructureResult | null> {
     activeEditor.flushAll(); // the last typing must be in the document before it is rewritten
     const real = doc.project !== null;
     const run = async () => {
-      const plan = planStructure(doc.chapters, op, { numbering: doc.numbering, real, now: new Date() });
+      const plan = planStructure(doc.chapters, op, { numbering: doc.numbering, real, now: new Date(), slug: newChapterSlug(doc.language) });
       if ("noop" in plan) return { focusId: null, noop: true };
       if ("error" in plan) {
         toast.show(plan.error);
@@ -80,7 +81,7 @@ export async function runStructure(op: Op): Promise<StructureResult | null> {
         try {
           await api.applyChanges({ write: plan.write, remove: plan.remove, archive: plan.archive });
         } catch (e) {
-          toast.show(t("Opération annulée — {error}", { error: api.describeError(e) }));
+          toast.show(t("Operation cancelled — {error}", { error: api.describeError(e) }));
           return null;
         }
       }

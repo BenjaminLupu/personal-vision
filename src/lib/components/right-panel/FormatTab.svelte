@@ -11,7 +11,7 @@
     activeEditor.flushAll();
     const cut = activeEditor.splitAtCursor();
     if (!cut) {
-      toast.show(t("Placez d’abord le curseur dans le texte."));
+      toast.show(t("Put the cursor in the text first."));
       return;
     }
     const res = await runStructure({ kind: "insert-asterism", id: cut.sceneId, before: cut.before, after: cut.after });
@@ -24,20 +24,20 @@
   // Buttons must not take the focus away from the text they act on.
   const keepFocus = (e: MouseEvent) => e.preventDefault();
   const format = (kind: "strong" | "em") => {
-    if (!activeEditor.toggle(kind)) toast.show(t("Placez d’abord le curseur dans le texte."));
+    if (!activeEditor.toggle(kind)) toast.show(t("Put the cursor in the text first."));
   };
 </script>
 
 <div class="panel-section">
-  <div class="panel-section-label">{t("Style du texte")}</div>
-  {#if exchange.locked}<div class="lock-note">{t("La mise en forme attend la fin du travail de Claude.")}</div>{/if}
+  <div class="panel-section-label">{t("Text style")}</div>
+  {#if exchange.locked}<div class="lock-note">{t("Formatting waits until Claude has finished.")}</div>{/if}
   <div class="format-buttons">
     <button
       class="format-btn"
       style="font-weight:700"
-      title={t("Gras")}
+      title={t("Bold")}
       aria-pressed={activeEditor.strong}
-      aria-label={t("Gras")}
+      aria-label={t("Bold")}
       disabled={exchange.locked}
       onmousedown={keepFocus}
       onclick={() => format("strong")}>G</button
@@ -45,9 +45,9 @@
     <button
       class="format-btn"
       style="font-style:italic"
-      title={t("Italique")}
+      title={t("Italic")}
       aria-pressed={activeEditor.em}
-      aria-label={t("Italique")}
+      aria-label={t("Italic")}
       disabled={exchange.locked}
       onmousedown={keepFocus}
       onclick={() => format("em")}>I</button
@@ -59,8 +59,8 @@
   <div class="format-buttons">
     <button
       class="format-btn"
-      title={t("Astérisme")}
-      aria-label={t("Astérisme")}
+      title={t("Asterism")}
+      aria-label={t("Asterism")}
       disabled={exchange.locked}
       onmousedown={keepFocus}
       onclick={() => void asterism()}>*</button

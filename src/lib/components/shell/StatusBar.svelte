@@ -8,12 +8,12 @@
 </script>
 
 <footer class="statusbar">
-  <span class="status-item"><b>{charCount}</b>&nbsp;{t("signes (espaces comprises)")}</span>
+  <span class="status-item"><b>{charCount}</b>&nbsp;{t("characters (incl. spaces)")}</span>
   <div class="group">
-    <span class="status-item zoom" title={t("Zoom de lecture")}>
-      <button class="zoom-btn" title={t("Réduire le zoom")} aria-label={t("Réduire le zoom")} disabled={formatState.screenZoom <= 80} onclick={() => formatState.zoomDown()}>–</button>
+    <span class="status-item zoom" title={t("Reading zoom")}>
+      <button class="zoom-btn" title={t("Zoom out")} aria-label={t("Zoom out")} disabled={formatState.screenZoom <= 80} onclick={() => formatState.zoomDown()}>–</button>
       <span class="zoom-value">{formatState.screenZoom} %</span>
-      <button class="zoom-btn" title={t("Augmenter le zoom")} aria-label={t("Augmenter le zoom")} disabled={formatState.screenZoom >= 150} onclick={() => formatState.zoomUp()}>+</button>
+      <button class="zoom-btn" title={t("Zoom in")} aria-label={t("Zoom in")} disabled={formatState.screenZoom >= 150} onclick={() => formatState.zoomUp()}>+</button>
     </span>
   </div>
 </footer>

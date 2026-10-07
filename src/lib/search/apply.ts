@@ -76,20 +76,20 @@ export async function replaceAll() {
     }
   }
   if (!total) {
-    toast.show(t("Aucune occurrence à remplacer."));
+    toast.show(t("No match to replace."));
     return;
   }
   const message =
-    t("{done} dans {chapters}.", { done: tn(total, "{n} remplacement", "{n} remplacements"), chapters: tn(chapters.size, "{n} chapitre", "{n} chapitres") }) +
+    t("{done} in {chapters}.", { done: tn(total, "{n} replacement", "{n} replacements"), chapters: tn(chapters.size, "{n} chapter", "{n} chapters") }) +
     "\n\n" +
-    t("Vous pourrez annuler le dernier remplacement global.");
+    t("You will be able to undo the last global replacement.");
   if (!(await api.confirmReplaceAll(message))) return;
   activeEditor.flushAll(); // typing during the question
   const fresh = changes.filter((c) => doc.findScene(c.sceneId)?.paragraphs.join("\n") === c.before.join("\n"));
   for (const change of fresh) setParagraphs(change.sceneId, change.after);
   lastGlobal = fresh;
   search.hasGlobalUndo = fresh.length > 0;
-  toast.show(t("{done} dans {chapters}.", { done: tn(total, "{n} remplacement effectué", "{n} remplacements effectués"), chapters: tn(chapters.size, "{n} chapitre", "{n} chapitres") }));
+  toast.show(t("{done} in {chapters}.", { done: tn(total, "{n} replacement made", "{n} replacements made"), chapters: tn(chapters.size, "{n} chapter", "{n} chapters") }));
 }
 
 /** Annuler le dernier remplacement global: every scene it changed gets its text back, unless it was
@@ -111,10 +111,10 @@ export function undoGlobal() {
   search.hasGlobalUndo = false;
   toast.show(
     kept
-      ? t("{restored} ; {kept}.", {
-          restored: tn(restored, "{n} scène rétablie", "{n} scènes rétablies"),
-          kept: tn(kept, "{n} modifiée depuis, laissée telle quelle", "{n} modifiées depuis, laissées telles quelles")
+      ? t("{restored}; {kept}.", {
+          restored: tn(restored, "{n} scene restored", "{n} scenes restored"),
+          kept: tn(kept, "{n} changed since, left as it is", "{n} changed since, left as they are")
         })
-      : t("Dernier remplacement global annulé.")
+      : t("Last global replacement undone.")
   );
 }

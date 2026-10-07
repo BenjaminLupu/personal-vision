@@ -43,7 +43,7 @@
   role="textbox"
   aria-readonly={readonly}
   tabindex="0"
-  aria-label={t("Titre")}
+  aria-label={t("Title")}
   data-placeholder={placeholder}
   spellcheck="false"
   onfocus={() => onfocus?.()}

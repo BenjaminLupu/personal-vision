@@ -46,7 +46,7 @@ struct ProjectInfo {
 }
 
 fn no_project() -> AppError {
-    AppError::new("no-project", "Aucun projet n'est ouvert.")
+    AppError::new("no-project", "No project is open.")
 }
 
 /// Folder passed on the command line (`personal-vision.exe <folder>`), if any.
@@ -59,7 +59,7 @@ fn startup_project() -> Option<String> {
 fn open_project(path: String, app: AppHandle, state: State<AppState>) -> Result<ProjectInfo, AppError> {
     let root = project::clean_path(std::fs::canonicalize(&path)?);
     if !root.is_dir() {
-        return Err(AppError::new("not-a-folder", format!("« {} » n'est pas un dossier.", root.display())));
+        return Err(AppError::new("not-a-folder", format!("“{}” is not a folder.", root.display())));
     }
 
     let mut guard = state.project.lock().unwrap();
@@ -109,8 +109,8 @@ fn write_chapter(filename: String, text: String, state: State<AppState>) -> Resu
 
 /// Creates the first chapter of a new project in an empty folder (the interface then opens it).
 #[tauri::command]
-fn create_project(path: String, filename: String, text: String) -> Result<(), AppError> {
-    project::create_project(std::path::Path::new(&path), &filename, &text)
+fn create_project(path: String, filename: String, text: String, meta: Option<String>, styles: Option<String>) -> Result<(), AppError> {
+    project::create_project(std::path::Path::new(&path), &filename, &text, meta.as_deref(), styles.as_deref())
 }
 
 #[tauri::command]

@@ -269,7 +269,7 @@ fn text_field(map: &serde_yaml::Mapping, key: &str) -> Result<String, String> {
     match map.get(key) {
         None | Some(Value::Null) => Ok(String::new()),
         Some(Value::String(s)) => Ok(s.clone()),
-        Some(_) => Err(format!("« {key} » doit être un texte (entre guillemets)")),
+        Some(_) => Err(format!("“{key}” must be a text (in double quotes)")),
     }
 }
 
@@ -290,18 +290,18 @@ fn has_blank_line(s: &str) -> bool {
 
 /// The rules every proposal must follow (the interface refuses a whole batch that breaks one).
 fn read_change(raw: &Value) -> Result<ChangeOut, String> {
-    let map = raw.as_mapping().ok_or("ce n'est pas une modification")?;
+    let map = raw.as_mapping().ok_or("this is not a change")?;
     let id = text_field(map, "id")?;
     if id.is_empty() || id.len() > 40 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-        return Err("« id » manque ou contient autre chose que des lettres, chiffres, - et _".into());
+        return Err("“id” is missing or holds something other than letters, digits, - and _".into());
     }
     let file = text_field(map, "file")?;
     if !file.to_lowercase().ends_with(".md") || file.contains(['/', '\\']) {
-        return Err("« file » doit être un nom de chapitre (.md)".into());
+        return Err("“file” must be a chapter name (.md)".into());
     }
     let scene = text_field(map, "scene")?;
     if scene.trim().is_empty() {
-        return Err("« scene » manque".into());
+        return Err("“scene” is missing".into());
     }
     let change = ChangeOut {
         id,
@@ -315,17 +315,17 @@ fn read_change(raw: &Value) -> Result<ChangeOut, String> {
     };
     for (key, value) in [("around_before", &change.around_before), ("before", &change.before), ("after", &change.after), ("around_after", &change.around_after)] {
         if value.chars().count() > MAX_TEXT {
-            return Err(format!("« {key} » est trop long"));
+            return Err(format!("“{key}” is too long"));
         }
         if has_blank_line(value) {
-            return Err(format!("« {key} » traverse plusieurs paragraphes : une modification reste dans un seul paragraphe"));
+            return Err(format!("“{key}” runs over several paragraphs: a change stays within a single paragraph"));
         }
     }
     if change.before == change.after {
-        return Err("« before » et « after » sont identiques".into());
+        return Err("“before” and “after” are the same".into());
     }
     if change.before.is_empty() && change.around_before.is_empty() && change.around_after.is_empty() {
-        return Err("un ajout a besoin de texte autour (« around_before » ou « around_after ») pour trouver sa place".into());
+        return Err("an addition needs text around it (“around_before” or “around_after”) to find its place".into());
     }
     Ok(change)
 }
@@ -336,12 +336,12 @@ fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, S
         .iter()
         .find(|c| c.filename == change.file)
         .or_else(|| chapters.iter().find(|c| slug(&c.filename) == slug(&change.file)))
-        .ok_or_else(|| format!("le chapitre « {} » n'existe pas", change.file))?;
+        .ok_or_else(|| format!("the chapter “{}” does not exist", change.file))?;
     let title = scene_title(&change.scene);
     let number = scene_number(&change.scene);
     let same: Vec<&Scene> = chapter.scenes.iter().filter(|s| !s.asterism && s.title == title).collect();
     let scene = match same.len() {
-        0 => return Err(format!("la scène « {title} » n'existe pas dans « {} »", chapter.filename)),
+        0 => return Err(format!("the scene “{title}” does not exist in “{}”", chapter.filename)),
         1 => same[0],
         _ => {
             // several scenes of that title: the number written in the heading tells them apart (else the running number)
@@ -360,7 +360,7 @@ fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, S
             };
             by_heading
                 .or_else(by_count)
-                .ok_or_else(|| format!("plusieurs scènes s'appellent « {title} » : donnez le numéro (ex. « -4- {title} »)"))?
+                .ok_or_else(|| format!("several scenes are called “{title}”: give the number (e.g. “-4- {title}”)"))?
         }
     };
     let needle = plain_text(&change.around_before) + &plain_text(&change.before) + &plain_text(&change.around_after);
@@ -382,28 +382,28 @@ fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, S
 
 /// The problems of a draft, one line each; empty when it can be deposited.
 pub fn check_draft(draft: &str, chapters: &[ChapterText]) -> Result<Vec<ChangeOut>, Vec<String>> {
-    let value: Value = serde_yaml::from_str(draft).map_err(|e| vec![format!("le brouillon n'est pas du YAML valide ({e})")])?;
+    let value: Value = serde_yaml::from_str(draft).map_err(|e| vec![format!("the draft is not valid YAML ({e})")])?;
     let Some(list) = value.get("changes").and_then(Value::as_sequence) else {
-        return Err(vec!["« changes » manque : le brouillon doit contenir la liste des modifications".into()]);
+        return Err(vec!["“changes” is missing: the draft must hold the list of changes".into()]);
     };
     if list.len() > MAX_CHANGES {
-        return Err(vec![format!("plus de {MAX_CHANGES} modifications dans un seul lot")]);
+        return Err(vec![format!("more than {MAX_CHANGES} changes in a single batch")]);
     }
     let mut problems = Vec::new();
     let mut out: Vec<ChangeOut> = Vec::new();
     for (i, raw) in list.iter().enumerate() {
         match read_change(raw) {
-            Err(e) => problems.push(format!("modification n° {} : {e}", i + 1)),
+            Err(e) => problems.push(format!("change no. {}: {e}", i + 1)),
             Ok(change) => {
-                let label = format!("modification {} ({})", change.id, i + 1);
+                let label = format!("change {} ({})", change.id, i + 1);
                 if out.iter().any(|c| c.id == change.id) {
-                    problems.push(format!("{label} : l'identifiant « {} » est utilisé deux fois", change.id));
+                    problems.push(format!("{label}: the id “{}” is used twice", change.id));
                 }
                 match find_in_text(chapters, &change) {
-                    Err(e) => problems.push(format!("{label} : {e}")),
-                    Ok(0) => problems.push(format!("{label} : le passage n'est pas dans la scène « {} » (texte différent du fichier ? copiez-le à l'identique, sans les « * »)", scene_title(&change.scene))),
+                    Err(e) => problems.push(format!("{label}: {e}")),
+                    Ok(0) => problems.push(format!("{label}: the passage is not in the scene “{}” (text different from the file? copy it exactly, without the “*” marks)", scene_title(&change.scene))),
                     Ok(1) => {}
-                    Ok(n) => problems.push(format!("{label} : le passage avec ses mots autour apparaît {n} fois dans la scène : allongez « around_before » ou « around_after »")),
+                    Ok(n) => problems.push(format!("{label}: the passage with its surrounding words appears {n} times in the scene: lengthen “around_before” or “around_after”")),
                 }
                 out.push(change);
             }
@@ -489,10 +489,10 @@ impl Args {
 }
 
 fn project_root(arg: Option<&String>) -> Result<PathBuf, String> {
-    let path = arg.ok_or("indiquez le dossier du projet")?;
-    let root = fs::canonicalize(path).map(project::clean_path).map_err(|e| format!("« {path} » : {e}"))?;
+    let path = arg.ok_or("give the project folder")?;
+    let root = fs::canonicalize(path).map(project::clean_path).map_err(|e| format!("“{path}”: {e}"))?;
     if !root.is_dir() {
-        return Err(format!("« {path} » n'est pas un dossier"));
+        return Err(format!("“{path}” is not a folder"));
     }
     Ok(root)
 }
@@ -507,7 +507,7 @@ fn cmd_lock(a: &Args) -> i32 {
         Ok(r) => r,
         Err(e) => return fail(e),
     };
-    let task = a.option("task").unwrap_or("Travail sur le texte");
+    let task = a.option("task").unwrap_or("Working on the text");
     let minutes = a.option("minutes").and_then(|m| m.parse().ok()).unwrap_or(DEFAULT_MINUTES);
     // an existing lock of the same session is pushed back; anything else is a new lock
     let existing = exchange::read_all(&root).lock.and_then(|t| yaml_of(&t));
@@ -524,7 +524,7 @@ fn cmd_lock(a: &Args) -> i32 {
         return fail(e.message);
     }
     println!("session: {session}");
-    println!("expire dans: {minutes} minutes");
+    println!("expires in: {minutes} minutes");
     if extending {
         let state = ack_state(&root, &session);
         println!("ack: {state}");
@@ -542,11 +542,11 @@ fn cmd_lock(a: &Args) -> i32 {
     println!("ack: {state}");
     match state {
         "revoked" => {
-            println!("L'auteur a repris la main : arrêtez-vous.");
+            println!("The author has taken back control: stop.");
             3
         }
         "none" => {
-            println!("(PersonalVision n'a pas répondu : l'application est sans doute fermée, personne ne peut modifier le texte.)");
+            println!("(PersonalVision did not answer: the application is probably closed, nobody can change the text.)");
             0
         }
         _ => 0,
@@ -558,11 +558,11 @@ fn cmd_ack(a: &Args) -> i32 {
         Ok(r) => r,
         Err(e) => return fail(e),
     };
-    let Some(session) = a.positional.get(1) else { return fail("indiquez l'identifiant de session") };
+    let Some(session) = a.positional.get(1) else { return fail("give the session id") };
     let state = ack_state(&root, session);
     println!("ack: {state}");
     if state == "revoked" {
-        println!("L'auteur a repris la main : arrêtez-vous.");
+        println!("The author has taken back control: stop.");
         3
     } else {
         0
@@ -576,7 +576,7 @@ fn cmd_unlock(a: &Args) -> i32 {
     };
     match exchange::delete(&root, "lock.yaml") {
         Ok(()) => {
-            println!("Verrou levé.");
+            println!("Lock lifted.");
             0
         }
         Err(e) => fail(e.message),
@@ -588,25 +588,25 @@ fn cmd_propose(a: &Args) -> i32 {
         Ok(r) => r,
         Err(e) => return fail(e),
     };
-    let Some(draft_path) = a.positional.get(1) else { return fail("indiquez le fichier du brouillon (YAML)") };
+    let Some(draft_path) = a.positional.get(1) else { return fail("give the draft file (YAML)") };
     let draft = match fs::read_to_string(draft_path) {
         Ok(t) => t,
-        Err(e) => return fail(format!("« {draft_path} » : {e}")),
+        Err(e) => return fail(format!("“{draft_path}”: {e}")),
     };
     let session = a.option("session").map(str::to_owned).unwrap_or_else(random_session);
     if ack_state(&root, &session) == "revoked" {
-        println!("L'auteur a repris la main : rien n'a été déposé. Arrêtez-vous.");
+        println!("The author has taken back control: nothing was deposited. Stop.");
         return 3;
     }
     let chapters = match read_chapters(&root) {
         Ok(c) if !c.is_empty() => c,
-        Ok(_) => return fail("aucun chapitre (.md) dans ce dossier : est-ce bien un projet PersonalVision ?"),
+        Ok(_) => return fail("no chapter (.md) in this folder: is it really a PersonalVision project?"),
         Err(e) => return fail(e.message),
     };
     let changes = match check_draft(&draft, &chapters) {
         Ok(c) => c,
         Err(problems) => {
-            println!("Rien n'a été déposé : {} problème{} à corriger dans le brouillon.", problems.len(), if problems.len() > 1 { "s" } else { "" });
+            println!("Nothing was deposited: {} problem{} to fix in the draft.", problems.len(), if problems.len() == 1 { "" } else { "s" });
             for p in problems {
                 println!("- {p}");
             }
@@ -622,7 +622,7 @@ fn cmd_propose(a: &Args) -> i32 {
     if let Err(e) = exchange::write(&root, &format!("proposals/{name}"), &text) {
         return fail(e.message);
     }
-    println!("Lot déposé : resources/ai/proposals/{name} ({} modification{}).", changes.len(), if changes.len() > 1 { "s" } else { "" });
+    println!("Batch deposited: resources/ai/proposals/{name} ({} change{}).", changes.len(), if changes.len() == 1 { "" } else { "s" });
     0
 }
 
@@ -636,31 +636,31 @@ fn cmd_check(a: &Args) -> i32 {
         Err(e) => return fail(e.message),
     };
     if chapters.is_empty() {
-        return fail("aucun chapitre (.md) dans ce dossier : ce n'est pas un projet PersonalVision");
+        return fail("no chapter (.md) in this folder: it is not a PersonalVision project");
     }
     let mut scenes = 0;
     for c in &chapters {
         let n = c.scenes.iter().filter(|s| !s.asterism).count();
         scenes += n;
-        println!("{} : {} scène{}", c.filename, n, if n > 1 { "s" } else { "" });
+        println!("{}: {} scene{}", c.filename, n, if n == 1 { "" } else { "s" });
     }
-    println!("{} chapitre{}, {} scène{}.", chapters.len(), if chapters.len() > 1 { "s" } else { "" }, scenes, if scenes > 1 { "s" } else { "" });
+    println!("{} chapter{}, {} scene{}.", chapters.len(), if chapters.len() == 1 { "" } else { "s" }, scenes, if scenes == 1 { "" } else { "s" });
     let ai = exchange::read_all(&root);
     if ai.lock.is_some() {
-        println!("Un verrou est posé (resources/ai/lock.yaml).");
+        println!("A lock is set (resources/ai/lock.yaml).");
     }
     if !ai.proposals.is_empty() {
-        println!("{} lot{} de propositions en attente.", ai.proposals.len(), if ai.proposals.len() > 1 { "s" } else { "" });
+        println!("{} batch{} of proposals waiting.", ai.proposals.len(), if ai.proposals.len() == 1 { "" } else { "es" });
     }
     0
 }
 
-const USAGE: &str = "Usage : personal-vision --cli <commande> <dossier du projet> [options]
-  lock <projet> --task \"…\" [--session ID] [--minutes 10]   pose (ou prolonge) le verrou
-  ack <projet> <session>                                    lit l'accusé de réception (code 3 : l'auteur a repris la main)
-  propose <projet> <brouillon.yaml> --session ID            vérifie le brouillon et dépose le lot (code 2 : problèmes listés)
-  unlock <projet>                                           lève le verrou
-  check <projet>                                            résumé du projet";
+const USAGE: &str = "Usage: personal-vision --cli <command> <project folder> [options]
+  lock <project> --task \"…\" [--session ID] [--minutes 10]   sets (or extends) the lock
+  ack <project> <session>                                   reads the acknowledgement (code 3: the author has taken back control)
+  propose <project> <draft.yaml> --session ID               checks the draft and deposits the batch (code 2: problems listed)
+  unlock <project>                                          lifts the lock
+  check <project>                                           summary of the project";
 
 /// Runs a command; the exit code of the process.
 pub fn run(args: &[String]) -> i32 {
@@ -732,22 +732,22 @@ mod tests {
         assert_eq!(check_draft(&good, &chapters).unwrap().len(), 1);
 
         let missing = change("    around_before: \"comme \"\n    before: \"une bête qui dort\"\n    after: \"x\"\n");
-        assert!(check_draft(&missing, &chapters).unwrap_err()[0].contains("n'est pas dans la scène"));
+        assert!(check_draft(&missing, &chapters).unwrap_err()[0].contains("is not in the scene"));
 
         let twice = change("    before: \"e\"\n    after: \"é\"\n");
-        assert!(check_draft(&twice, &chapters).unwrap_err()[0].contains("fois"));
+        assert!(check_draft(&twice, &chapters).unwrap_err()[0].contains("times"));
 
         let no_scene = good.replace("-3- La tempête", "-9- Absente");
-        assert!(check_draft(&no_scene, &chapters).unwrap_err()[0].contains("n'existe pas"));
+        assert!(check_draft(&no_scene, &chapters).unwrap_err()[0].contains("does not exist"));
 
         let ambiguous = good.replace("-3- La tempête", "La tempête");
-        assert!(check_draft(&ambiguous, &chapters).unwrap_err()[0].contains("plusieurs scènes"));
+        assert!(check_draft(&ambiguous, &chapters).unwrap_err()[0].contains("several scenes"));
 
         let same = change("    before: \"x\"\n    after: \"x\"\n");
-        assert!(check_draft(&same, &chapters).unwrap_err()[0].contains("identiques"));
+        assert!(check_draft(&same, &chapters).unwrap_err()[0].contains("are the same"));
 
         let bare_insert = change("    before: \"\"\n    after: \"x\"\n");
-        assert!(check_draft(&bare_insert, &chapters).unwrap_err()[0].contains("besoin de texte autour"));
+        assert!(check_draft(&bare_insert, &chapters).unwrap_err()[0].contains("needs text around it"));
 
         assert!(check_draft("changes: [oups", &chapters).unwrap_err()[0].contains("YAML"));
         assert!(check_draft("request: x\n", &chapters).unwrap_err()[0].contains("changes"));

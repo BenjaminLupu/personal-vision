@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { needsFile, parseProjectMeta, serializeProjectMeta } from "./meta";
+import { needsFile, parseProjectMeta, proofingOf, serializeProjectMeta } from "./meta";
 
 describe("the project's settings", () => {
   it("have the defaults when the file is missing, empty, unreadable or incomplete", () => {
-    const defaults = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false };
+    const defaults = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false, language: "fr" };
     expect(parseProjectMeta(null)).toEqual(defaults);
     expect(parseProjectMeta("")).toEqual(defaults);
     expect(parseProjectMeta("autre: 1\n")).toEqual(defaults);
@@ -21,7 +21,7 @@ describe("the project's settings", () => {
   it("write the chapter titles option only when it is off", () => {
     expect(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false })).not.toContain("chapterTitles");
     const off = serializeProjectMeta({ title: "T", chapterTitles: false, noChapters: false });
-    expect(parseProjectMeta(off)).toEqual({ title: "T", chapterTitles: false, noChapters: false, chapterCounter: false });
+    expect(parseProjectMeta(off)).toEqual({ title: "T", chapterTitles: false, noChapters: false, chapterCounter: false, language: "fr" });
     expect(parseProjectMeta(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false }, off)).chapterTitles).toBe(true);
     const none = serializeProjectMeta({ title: "", chapterTitles: true, noChapters: true });
     expect(parseProjectMeta(none).noChapters).toBe(true);
@@ -43,11 +43,29 @@ describe("the project's settings", () => {
     expect(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false, chapterCounter: false }, on)).not.toContain("chapterCounter");
   });
 
+  it("write the language of the text only when it is not French, and a project that says nothing is French", () => {
+    expect(parseProjectMeta("title: T\n").language).toBe("fr");
+    expect(parseProjectMeta("language: de\n").language).toBe("fr"); // a language the application does not have yet
+    const en = serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false, language: "en" });
+    expect(en).toContain("language: en");
+    expect(parseProjectMeta(en).language).toBe("en");
+    expect(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false, language: "fr" }, en)).not.toContain("language");
+    expect(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false, language: "en" }, "title: T\nfoo: bar\n")).toContain("foo: bar");
+  });
+
+  it("know the proofing language of Word for each language of the text", () => {
+    expect(proofingOf("fr")).toBe("fr-FR");
+    expect(proofingOf("en")).toBe("en-US");
+    expect(proofingOf(undefined)).toBe("fr-FR");
+  });
+
   it("need a file only when something differs from the defaults", () => {
     expect(needsFile({ title: "", chapterTitles: true, noChapters: false })).toBe(false);
     expect(needsFile({ title: "T", chapterTitles: true, noChapters: false })).toBe(true);
     expect(needsFile({ title: "", chapterTitles: false, noChapters: false })).toBe(true);
     expect(needsFile({ title: "", chapterTitles: true, noChapters: true })).toBe(true);
+    expect(needsFile({ title: "", chapterTitles: true, noChapters: false, language: "en" })).toBe(true);
+    expect(needsFile({ title: "", chapterTitles: true, noChapters: false, language: "fr" })).toBe(false);
     expect(needsFile({ title: "", chapterTitles: true, noChapters: false, chapterCounter: true })).toBe(true);
   });
 });

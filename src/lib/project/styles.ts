@@ -1,9 +1,23 @@
 import { parse } from "yaml";
+import { t } from "$lib/i18n";
 
 /** Numbering prefix format per heading level; `null` means numbering is off. */
 export type Numbering = { chapter: string | null; scene: string | null };
 
 export const DEFAULT_NUMBERING: Numbering = { chapter: "Chapitre {n} – ", scene: "-{n}- " };
+
+/** The word of a chapter heading for a language of the text ("fr", "en", or a code such as "en-US"). */
+export const chapterWord = (language: string | undefined): string => (language?.startsWith("en") ? "Chapter" : "Chapitre");
+
+/** The numbering a new project of this language starts with: its words are written in its files, so they follow the language
+ * the project was made in; changing the language of the text later does not rewrite them. */
+export const numberingFor = (language: string | undefined): Numbering => (language?.startsWith("en") ? { chapter: "Chapter {n} – ", scene: "-{n}- " } : DEFAULT_NUMBERING);
+
+/** The `resources/styles.yaml` a new project starts with: none for French (the defaults are French), the heading words for English. */
+export const stylesFor = (language: string | undefined): string | null => (language?.startsWith("en") ? 'heading1:\n  numbering:\n    format: "Chapter {n} – "\n' : null);
+
+/** The name a new chapter file gets (after its number) when its title is not set yet. */
+export const newChapterSlug = (language: string | undefined): string => (language?.startsWith("en") ? "untitled" : "sans-titre");
 
 function levelFormat(level: unknown, fallback: string): string | null {
   const numbering = (level as { numbering?: { enabled?: unknown; format?: unknown } } | null | undefined)?.numbering;
@@ -28,7 +42,7 @@ export function parseNumbering(yamlText: string | null | undefined): { numbering
       }
     };
   } catch (e) {
-    return { numbering: DEFAULT_NUMBERING, warning: `styles.yaml illisible : ${(e as Error).message.split("\n")[0]}` };
+    return { numbering: DEFAULT_NUMBERING, warning: t("styles.yaml cannot be read: {error}", { error: (e as Error).message.split("\n")[0] }) };
   }
 }
 
@@ -40,8 +54,8 @@ export function prefixFor(format: string | null, n: number): string {
 }
 
 /** The number alone ("Chapitre 3"): the prefix without its separator, or a plain label if numbering is off. */
-export function bareLabel(prefix: string, n: number): string {
-  return prefix.replace(/[\s–—:·.-]+$/u, "") || `Chapitre ${n}`;
+export function bareLabel(prefix: string, n: number, word = "Chapitre"): string {
+  return prefix.replace(/[\s–—:·.-]+$/u, "") || `${word} ${n}`;
 }
 
 /** Removes the numbering prefix from a heading, but only if it matches the

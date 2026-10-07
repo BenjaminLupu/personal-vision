@@ -25,7 +25,7 @@ pub fn acquire(lock_dir: &Path, project_root: &Path) -> Result<InstanceLock, App
     match file.try_lock() {
         Ok(()) => Ok(InstanceLock { _file: file }),
         Err(TryLockError::WouldBlock) => {
-            Err(AppError::new("locked", "Ce projet est déjà ouvert dans une autre fenêtre de PersonalVision."))
+            Err(AppError::new("locked", "This project is already open in another PersonalVision window."))
         }
         Err(TryLockError::Error(e)) => Err(e.into()),
     }
