@@ -28,6 +28,9 @@ msgstr "Langue du texte"
 msgid "styles.yaml cannot be read: {error}"
 msgstr "styles.yaml illisible : {error}"
 
+msgid "(empty note)"
+msgstr "(note vide)"
+
 msgid "(nothing: addition)"
 msgstr "(rien : ajout)"
 
@@ -193,6 +196,9 @@ msgstr "Fermer"
 msgid "Close anyway"
 msgstr "Fermer quand même"
 
+msgid "Close the note"
+msgstr "Fermer la note"
+
 msgid "Close the project"
 msgstr "Fermer le projet"
 
@@ -243,6 +249,12 @@ msgstr "Supprimer le chapitre vide « {title} » ?"
 msgid "Delete the empty scene “{title}”?"
 msgstr "Supprimer la scène vide « {title} » ?"
 
+msgid "Delete the note"
+msgstr "Supprimer la note"
+
+msgid "Delete the note {n}?\n\nIts text will be lost."
+msgstr "Supprimer la note {n} ?\n\nSon texte sera perdu."
+
 msgid "Delete the scene"
 msgstr "Supprimer la scène"
 
@@ -275,6 +287,9 @@ msgstr "Chercher/remplacer"
 
 msgid "For a short story: the text is a series of scenes, without chapters."
 msgstr "Pour une nouvelle : le texte est une suite de scènes, sans chapitres."
+
+msgid "Footnote"
+msgstr "Note de bas de page"
 
 msgid "Formatting"
 msgstr "Mise en forme"
@@ -409,6 +424,9 @@ msgstr "Modification suivante"
 msgid "Next match"
 msgstr "Occurrence suivante"
 
+msgid "Next note"
+msgstr "Note suivante"
+
 msgid "No"
 msgstr "Aucune"
 
@@ -435,6 +453,9 @@ msgstr "Sans objet : le projet n’a pas de chapitre."
 
 msgid "not loaded — load when the network is back"
 msgstr "non chargé — charger au retour du réseau"
+
+msgid "Note {n}"
+msgstr "Note {n}"
 
 msgid "Novel exported: {file}"
 msgstr "Roman exporté : {file}"
@@ -486,6 +507,9 @@ msgstr "Emplacement introuvable."
 
 msgid "Possible when the project has only one chapter (it has {n})."
 msgstr "Possible quand le projet n’a qu’un seul chapitre (il en a {n})."
+
+msgid "Previous note"
+msgstr "Note précédente"
 
 msgid "Previous change"
 msgstr "Modification précédente"
@@ -847,6 +871,29 @@ msgid "{n} changed since, left as it is"
 msgid_plural "{n} changed since, left as they are"
 msgstr[0] "{n} modifiée depuis, laissée telle quelle"
 msgstr[1] "{n} modifiées depuis, laissées telles quelles"
+
+msgid "{n} footnote"
+msgid_plural "{n} footnotes"
+msgstr[0] "{n} note de bas de page"
+msgstr[1] "{n} notes de bas de page"
+
+msgid "{n} in the footnotes"
+msgstr "{n} dans les notes"
+
+msgid "in note {n}"
+msgstr "dans la note {n}"
+
+msgid "Footnote count per scene"
+msgstr "Nombre de notes par scène"
+
+msgid "Shows, in the navigation, how many footnotes each scene holds."
+msgstr "Affiche, dans la navigation, le nombre de notes de bas de page de chaque scène."
+
+msgid "Hide the footnote counts"
+msgstr "Masquer les nombres de notes"
+
+msgid "Show the footnote counts"
+msgstr "Afficher les nombres de notes"
 
 msgid "{n} chapter"
 msgid_plural "{n} chapters"

@@ -65,6 +65,16 @@
       onmousedown={keepFocus}
       onclick={() => void asterism()}>*</button
     >
+    <button
+      class="format-btn"
+      title={t("Footnote")}
+      aria-label={t("Footnote")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => {
+        if (!activeEditor.insertNote()) toast.show(t("Put the cursor in the text first."));
+      }}>¹</button
+    >
   </div>
 </div>
 

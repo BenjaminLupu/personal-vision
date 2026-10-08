@@ -11,6 +11,7 @@
   import StatusBar from "./StatusBar.svelte";
   import NavigationPanel from "$lib/components/nav/NavigationPanel.svelte";
   import Paper from "$lib/components/editor/Paper.svelte";
+  import NotePane from "$lib/components/editor/NotePane.svelte";
   import RightPanel from "$lib/components/right-panel/RightPanel.svelte";
 
   let mainEl: HTMLDivElement | undefined = $state();
@@ -149,7 +150,10 @@
       ></div>
     {/if}
 
-    <Paper />
+    <div class="center">
+      <Paper />
+      <NotePane />
+    </div>
 
     {#if panels.rightOpen}
       <div
@@ -181,6 +185,13 @@
     display: flex;
     min-height: 0;
     position: relative;
+  }
+  .center {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
   }
   .side {
     display: flex;

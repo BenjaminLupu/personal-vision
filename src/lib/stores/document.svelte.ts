@@ -13,6 +13,7 @@ import { DEFAULT_NUMBERING, bareLabel, chapterWord, prefixFor, type Numbering } 
 import type { TextLanguage } from "$lib/project/meta";
 import { plainText } from "$lib/project/inline";
 import { countScenes, isAsterism } from "$lib/project/scenes";
+import { callLabels, countCalls, withNotesForCalls, type Note } from "$lib/project/notes";
 
 export type Scene = {
   id: string;
@@ -20,6 +21,7 @@ export type Scene = {
   rev?: number; // bumped when its text is replaced from outside its editor (search and replace), so the editor is built again
   title: string;
   paragraphs: string[];
+  notes?: Note[]; // the footnotes called in the text of the scene (B11)
 };
 
 export type Chapter = {
@@ -93,8 +95,22 @@ function initialChapters(): Chapter[] {
 
 /** The signs (spaces included) of the text of a chapter: its paragraphs, without the marks of Markdown. The titles and the
  * numbers are not counted, so that renumbering changes nothing — the total of the novel is the sum of these. */
-export const signsOf = (chapter: Pick<Chapter, "scenes">): number =>
-  chapter.scenes.reduce((n, s) => n + s.paragraphs.reduce((m, p) => m + plainText(p).length, 0), 0);
+export const signsOf = (chapter: Pick<Chapter, "scenes">, callsBefore = 0): number => {
+  let calls = callsBefore;
+  return chapter.scenes.reduce((n, s) => {
+    let signs = s.paragraphs.reduce((m, p) => m + plainText(p).length, 0);
+    if (!isAsterism(s)) {
+      // footnotes (B11): the number of a call counts for its digits (`callsBefore` is how many calls come before the
+      // chapter in the novel), and the text of the notes that have a call counts like the text of the scene
+      const labels = new Set(callLabels(s.paragraphs));
+      for (let k = countCalls(s.paragraphs); k > 0; k--) signs += String(++calls).length;
+      for (const note of s.notes ?? []) {
+        if (labels.has(note.label)) signs += note.paragraphs.reduce((m, p) => m + plainText(p, { notes: false }).length, 0);
+      }
+    }
+    return n + signs;
+  }, 0);
+};
 
 export type ProjectMeta = { path: string; name: string; provider: string };
 
@@ -146,6 +162,7 @@ class DocumentStore {
   noChapters = $state(false);
   /** Each chapter shows its number of signs beside its title (option of the project, off by default). */
   chapterCounter = $state(false);
+  noteCounter = $state(false); // the navigation counts the footnotes of each scene (B11)
   /** The language of the text of the novel (option of the project; French when it says nothing). */
   language = $state<TextLanguage>("fr");
   /** The editor underlines misspelled words (option of the project, on by default). */
@@ -191,6 +208,13 @@ class DocumentStore {
     this.metaVersion++;
     this.onChange?.();
   }
+  setNoteCounter(on: boolean) {
+    if ((!this.project && !this.demo) || on === this.noteCounter) return;
+    this.noteCounter = on;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
   setLanguage(language: TextLanguage) {
     if ((!this.project && !this.demo) || language === this.language) return;
     this.language = language;
@@ -206,11 +230,12 @@ class DocumentStore {
     this.onChange?.();
   }
   /** The settings file was read (or changed outside the app): take what it says. */
-  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
+  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; noteCounter?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
     this.projectTitle = settings.title;
     this.chapterTitles = settings.chapterTitles;
     this.noChapters = settings.noChapters === true;
     this.chapterCounter = settings.chapterCounter === true;
+    this.noteCounter = settings.noteCounter === true;
     this.language = settings.language === "en" ? "en" : "fr";
     this.spellcheck = settings.spellcheck !== false;
     this.metaSavedText = text;
@@ -234,7 +259,25 @@ class DocumentStore {
   );
 
   /** Signs (spaces included) of every chapter that is loaded. */
-  signCount = $derived(this.chapters.reduce((total, c) => total + signsOf(c), 0));
+  signCount = $derived(this.chapters.reduce((total, c) => total + this.signsOfChapter(c), 0));
+
+  /** The signs of a chapter, the digits of its footnote numbers included (they depend on the calls before it). */
+  signsOfChapter(c: Pick<Chapter, "scenes">): number {
+    return signsOf(c, this.noteBases.get(c.scenes[0]?.id) ?? 0);
+  }
+
+  /** For each scene, how many footnote calls come before it in the novel: the number of its first call is this plus one. */
+  noteBases = $derived.by(() => {
+    const bases = new Map<string, number>();
+    let n = 0;
+    for (const c of this.chapters) {
+      for (const s of c.scenes) {
+        bases.set(s.id, n);
+        if (!isAsterism(s)) n += countCalls(s.paragraphs);
+      }
+    }
+    return bases;
+  });
 
   selectedId = $state<string | null>(null);
   clipboard = $state<ClipboardEntry | null>(null);
@@ -296,6 +339,31 @@ class DocumentStore {
     const scene = owner?.scenes.find((s) => s.id === sceneId);
     if (!owner || !scene) return;
     scene.paragraphs = blocks;
+    scene.notes = withNotesForCalls(blocks, scene.notes); // a new call gets its (empty) note; a note whose call is gone stays until deleted
+    this.touch(owner.id);
+  }
+  /** The text of one note was edited (the pane of the notes). */
+  setNoteText(sceneId: string, label: string, paragraphs: string[]) {
+    const owner = this.chapterOf(sceneId);
+    const scene = owner?.scenes.find((s) => s.id === sceneId);
+    const note = scene?.notes?.find((n) => n.label === label);
+    if (!owner || !note) return;
+    note.paragraphs = paragraphs;
+    this.touch(owner.id);
+  }
+  /** The text of a note is replaced from outside its editor (search and replace): the pane starts again from it. */
+  replaceNoteText(sceneId: string, label: string, paragraphs: string[]) {
+    const note = this.findScene(sceneId)?.notes?.find((n) => n.label === label);
+    if (!note) return;
+    this.setNoteText(sceneId, label, paragraphs);
+    note.rev = (note.rev ?? 0) + 1;
+  }
+  /** A note is deleted (its call is taken out of the text by the caller). */
+  deleteNote(sceneId: string, label: string) {
+    const owner = this.chapterOf(sceneId);
+    const scene = owner?.scenes.find((s) => s.id === sceneId);
+    if (!owner || !scene?.notes) return;
+    scene.notes = scene.notes.filter((n) => n.label !== label);
     this.touch(owner.id);
   }
   /** The text of a scene is replaced from outside its editor (search and replace, a proposal accepted): the editor starts again from it. */
@@ -359,6 +427,7 @@ class DocumentStore {
     this.chapterTitles = true;
     this.noChapters = false;
     this.chapterCounter = false;
+    this.noteCounter = false;
     this.language = "fr";
     this.spellcheck = true;
     this.metaSavedText = null;

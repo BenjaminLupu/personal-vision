@@ -10,11 +10,15 @@ const HEADING_BLOCK = /^(#{3,6})[ \t]+(.*)$/;
 
 // ---------- Markdown blocks → document ----------
 
-function inlineNodes(md: string): PMNode[] {
+function inlineNodes(md: string, notes: boolean): PMNode[] {
   const nodes: PMNode[] = [];
-  for (const span of parseInline(md)) {
+  for (const span of parseInline(md, { notes })) {
     if (span.br) {
       nodes.push(schema.nodes.hard_break.create());
+      continue;
+    }
+    if (span.note) {
+      nodes.push(schema.nodes.footnote_ref.create({ label: span.note }));
       continue;
     }
     if (!span.text) continue;
@@ -26,11 +30,13 @@ function inlineNodes(md: string): PMNode[] {
   return nodes;
 }
 
-export function blocksToDoc(blocks: string[]): PMNode {
+/** `notes: false` is for the text of a footnote, where a call to another note is not allowed (it stays literal text). */
+export function blocksToDoc(blocks: string[], options: { notes?: boolean } = {}): PMNode {
+  const notes = options.notes !== false;
   const out: PMNode[] = blocks.map((block) => {
     const heading = HEADING_BLOCK.exec(block);
-    if (heading) return schema.nodes.heading.create({ level: heading[1].length }, inlineNodes(heading[2]));
-    return schema.nodes.paragraph.create(null, inlineNodes(block));
+    if (heading) return schema.nodes.heading.create({ level: heading[1].length }, inlineNodes(heading[2], notes));
+    return schema.nodes.paragraph.create(null, inlineNodes(block, notes));
   });
   // a scene always has somewhere to type
   return schema.nodes.doc.create(null, out.length ? out : [schema.nodes.paragraph.create()]);
@@ -38,7 +44,8 @@ export function blocksToDoc(blocks: string[]): PMNode {
 
 // ---------- Document → Markdown blocks ----------
 
-type Seg = { text: string; strong: boolean; em: boolean };
+/** `raw` text is already Markdown (the call of a footnote) and must not be escaped. */
+type Seg = { text: string; strong: boolean; em: boolean; raw?: boolean };
 
 const SPECIALS = /([\\`*_[\]<>])/g;
 const escapeText = (s: string) => s.replace(SPECIALS, "\\$1");
@@ -71,7 +78,7 @@ function serializeSegs(segs: Seg[]): string {
       outer.map((s) => ({ ...s, strong: false })),
       "em",
       (run, em) => {
-        const text = run.map((s) => escapeText(s.text)).join("");
+        const text = run.map((s) => (s.raw ? s.text : escapeText(s.text))).join("");
         return em ? wrap(text, "*") : text;
       }
     );
@@ -83,6 +90,7 @@ function serializeInline(node: PMNode): string {
   const segs: Seg[] = [];
   node.forEach((child) => {
     if (child.type === schema.nodes.hard_break) segs.push({ text: "\n", strong: false, em: false });
+    else if (child.type === schema.nodes.footnote_ref) segs.push({ text: `[^${child.attrs.label}]`, strong: false, em: false, raw: true });
     else
       segs.push({
         text: child.text ?? "",

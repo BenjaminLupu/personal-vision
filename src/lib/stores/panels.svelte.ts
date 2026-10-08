@@ -11,7 +11,10 @@ class PanelsStore {
   rightOpen = $state(true);
   leftWidth = $state(264);
   rightWidth = $state(330);
+  /** Height of the pane of the footnotes at the foot of the editor (B11). */
+  noteHeight = $state(200);
 
+  readonly noteLimits = [110, 640, 200] as const;
   readonly limits = { left: [200, 460, 264] as const, right: [260, 620, 330] as const };
 
   constructor() {
@@ -20,6 +23,8 @@ class PanelsStore {
       if (l) this.leftWidth = +l;
       const r = localStorage.getItem("pv-w-right");
       if (r) this.rightWidth = +r;
+      const n = localStorage.getItem("pv-h-note");
+      if (n) this.noteHeight = +n;
     } catch {
       /* unavailable (private window, etc.) — keep defaults */
     }
@@ -35,6 +40,18 @@ class PanelsStore {
     } catch {
       /* ignore */
     }
+  }
+  setNoteHeight(px: number) {
+    const [min, max] = this.noteLimits;
+    this.noteHeight = Math.max(min, Math.min(max, Math.round(px)));
+    try {
+      localStorage.setItem("pv-h-note", String(this.noteHeight));
+    } catch {
+      /* ignore */
+    }
+  }
+  resetNoteHeight() {
+    this.setNoteHeight(this.noteLimits[2]);
   }
   resetWidth(side: Side) {
     this.setWidth(side, this.limits[side][2]);

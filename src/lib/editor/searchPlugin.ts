@@ -4,10 +4,11 @@
 // transaction carrying the "search" meta) when the search changes.
 import { Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { positionIn } from "./positions";
+import { leafTextOf, positionIn } from "./positions";
 import { search } from "$lib/stores/search.svelte";
 
-export function searchPlugin(sceneId: string): Plugin {
+/** `note`: the label of a footnote, when this editor holds the text of a note and not the text of the scene. */
+export function searchPlugin(sceneId: string, note?: string): Plugin {
   return new Plugin({
     props: {
       decorations(state) {
@@ -18,9 +19,9 @@ export function searchPlugin(sceneId: string): Plugin {
         let ordinal = 0;
         state.doc.forEach((block, offset) => {
           if (!block.isTextblock) return;
-          const text = block.textBetween(0, block.content.size, "\n", "\n");
+          const text = block.textBetween(0, block.content.size, "\n", leafTextOf);
           for (const [start, end] of matcher(text)) {
-            const isCurrent = current !== null && current.sceneId === sceneId && current.ordinal === ordinal;
+            const isCurrent = current !== null && current.sceneId === sceneId && current.note === note && current.ordinal === ordinal;
             decorations.push(
               Decoration.inline(offset + 1 + positionIn(block, start, false), offset + 1 + positionIn(block, end, true), {
                 class: isCurrent ? "search-hit current" : "search-hit"

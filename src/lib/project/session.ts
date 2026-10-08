@@ -27,7 +27,7 @@ function nameFromFilename(filename: string): string {
 }
 
 function scenesOf(parsed: ParsedChapter): Scene[] {
-  return parsed.scenes.map((s) => ({ id: newId("s"), kind: s.kind, title: s.title, paragraphs: s.paragraphs }));
+  return parsed.scenes.map((s) => ({ id: newId("s"), kind: s.kind, title: s.title, paragraphs: s.paragraphs, notes: s.notes }));
 }
 
 async function readOne(file: api.ChapterFile, numbering: Numbering): Promise<Chapter> {

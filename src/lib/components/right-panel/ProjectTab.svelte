@@ -48,6 +48,24 @@
       <span class="knob"></span>
     </button>
   </div>
+
+  <div class="option">
+    <div class="option-text">
+      <span id="opt-note-counter" class="option-label">{t("Footnote count per scene")}</span>
+      <span class="option-hint">{t("Shows, in the navigation, how many footnotes each scene holds.")}</span>
+    </div>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={doc.noteCounter}
+      aria-labelledby="opt-note-counter"
+      title={usable ? (doc.noteCounter ? t("Hide the footnote counts") : t("Show the footnote counts")) : t("Open a project to set its options")}
+      disabled={!usable}
+      onclick={() => doc.setNoteCounter(!doc.noteCounter)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
 </div>
 
 <div class="panel-section">

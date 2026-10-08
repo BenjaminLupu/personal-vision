@@ -1,5 +1,8 @@
-/** A run of text with the emphasis it carries, or a hard line break. */
-export type Span = { text: string; em?: boolean; strong?: boolean; br?: boolean };
+/** A run of text with the emphasis it carries, a hard line break, or the call of a footnote (`[^label]`; it has no text). */
+export type Span = { text: string; em?: boolean; strong?: boolean; br?: boolean; note?: string };
+
+/** The call of a footnote at the start of a string: `[^label]`, the label made of letters, digits, `-` and `_`. */
+const NOTE_CALL = /^\[\^([A-Za-z0-9_-]+)\]/;
 
 /**
  * Minimal inline Markdown for displaying paragraphs read from disk: `*em*`,
@@ -7,7 +10,7 @@ export type Span = { text: string; em?: boolean; strong?: boolean; br?: boolean 
  * ProseMirror's own Markdown conversion replaces it in phase 3. A marker that
  * is never closed is shown literally, as Markdown does.
  */
-export function parseInline(md: string): Span[] {
+export function parseInline(md: string, options: { notes?: boolean } = {}): Span[] {
   const spans: Span[] = [];
   let em = false;
   let strong = false;
@@ -24,6 +27,11 @@ export function parseInline(md: string): Span[] {
     const c = md[i];
     if (c === "\\" && i + 1 < md.length) {
       buf += md[++i];
+    } else if (c === "[" && options.notes !== false && md[i + 1] === "^" && NOTE_CALL.test(md.slice(i))) {
+      const label = NOTE_CALL.exec(md.slice(i))![1];
+      flush();
+      spans.push({ text: "", note: label });
+      i += label.length + 2; // "[^" and "]" make the call 3 characters longer than its label; the loop takes one step
     } else if (c === "\n") {
       flush();
       spans.push({ text: "", br: true });
@@ -63,8 +71,8 @@ export function parseInline(md: string): Span[] {
 }
 
 /** The text of a paragraph without Markdown marks (for counting signs). */
-export function plainText(md: string): string {
-  return parseInline(md)
-    .map((s) => (s.br ? "\n" : s.text))
+export function plainText(md: string, options: { notes?: boolean } = {}): string {
+  return parseInline(md, options)
+    .map((s) => (s.br ? "\n" : s.note ? "" : s.text))
     .join("");
 }

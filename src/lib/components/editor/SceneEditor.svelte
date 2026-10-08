@@ -4,7 +4,7 @@
   // document store follow it (shortly after typing stops, and when it goes
   // away), so folding the scene or unmounting its chapter loses nothing.
   import { onMount } from "svelte";
-  import { EditorState } from "prosemirror-state";
+  import { EditorState, NodeSelection } from "prosemirror-state";
   import { EditorView } from "prosemirror-view";
   import { history, undo, redo } from "prosemirror-history";
   import { keymap } from "prosemirror-keymap";
@@ -18,6 +18,8 @@
   import { exchange } from "$lib/stores/exchange.svelte";
   import { searchPlugin } from "$lib/editor/searchPlugin";
   import { changesPlugin } from "$lib/editor/changesPlugin";
+  import { notesPlugin } from "$lib/editor/notesPlugin";
+  import { notesPane } from "$lib/stores/notesPane.svelte";
   import { crossScene, type Way } from "$lib/editor/crossScene";
 
   let { sceneId, blocks }: { sceneId: string; blocks: string[] } = $props();
@@ -43,6 +45,31 @@
     editor?.dispatch(editor.state.tr.setMeta("changes", true));
   });
 
+  // The numbers of the footnote calls follow the scenes before this one.
+  // The call of the note open in the pane is marked.
+  $effect(() => {
+    void doc.noteBases;
+    void notesPane.open;
+    editor?.dispatch(editor.state.tr.setMeta("notes", true));
+  });
+
+  // The pointer rests on a call: a bubble shows the note (BACKLOG.md, B11).
+  const BUBBLE_DELAY_MS = 350;
+  let bubbleTimer: ReturnType<typeof setTimeout> | undefined;
+  function hoverCall(event: MouseEvent) {
+    const call = (event.target as HTMLElement | null)?.closest<HTMLElement>(".fn-ref");
+    clearTimeout(bubbleTimer);
+    if (!call) {
+      notesPane.hideBubble();
+      return;
+    }
+    const label = call.dataset.label ?? "";
+    bubbleTimer = setTimeout(() => {
+      const box = call.getBoundingClientRect();
+      notesPane.showBubble({ sceneId, label }, { x: box.left + box.width / 2, y: box.top });
+    }, BUBBLE_DELAY_MS);
+  }
+
   // Spell checking is an option of the project.
   $effect(() => {
     const on = doc.spellcheck; // read first: the editor does not exist yet when this runs for the first time
@@ -64,6 +91,7 @@
           history(),
           searchPlugin(sceneId),
           changesPlugin(sceneId),
+          notesPlugin(sceneId),
           keymap({
             "Mod-z": undo,
             "Mod-y": redo,
@@ -94,6 +122,12 @@
       },
       // at the edge of the scene the arrow keys go on into the next or the previous scene (BACKLOG.md, B1)
       handleKeyDown(v, event) {
+        // Enter on a selected call opens its note
+        const sel = v.state.selection;
+        if (event.key === "Enter" && sel instanceof NodeSelection && sel.node.type === schema.nodes.footnote_ref) {
+          notesPane.show({ sceneId, label: sel.node.attrs.label });
+          return true;
+        }
         const way = ARROWS[event.key];
         if (!way || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return false;
         return crossScene(sceneId, v, way);
@@ -106,7 +140,18 @@
         event.preventDefault();
         return true;
       },
+      // a click on the call of a note opens it in the pane
+      handleClickOn(_v, _pos, node) {
+        if (node.type !== schema.nodes.footnote_ref) return false;
+        notesPane.show({ sceneId, label: node.attrs.label });
+        return false; // the call is selected, as for any click
+      },
       handleDOMEvents: {
+        mouseover: (_v, event) => void hoverCall(event),
+        mouseleave: () => {
+          clearTimeout(bubbleTimer);
+          notesPane.hideBubble();
+        },
         focus(v) {
           activeEditor.attach(v);
           doc.setCurrentScene(sceneId);
@@ -168,6 +213,47 @@
     outline: 1px solid color-mix(in srgb, var(--chg) 45%, transparent);
     outline-offset: 2px;
     border-radius: 2px;
+  }
+  /* the call of a footnote: its number, small and raised, with a wider zone to hit */
+  .scene-editor :global(.fn-ref) {
+    display: inline-block;
+    padding: 0.35em 0.3em;
+    margin: -0.35em -0.3em; /* the zone to hit is bigger than the number, and the line is not */
+    text-indent: 0;
+    cursor: pointer;
+    user-select: none;
+    position: relative;
+    isolation: isolate;
+  }
+  /* the tint is a round bubble around the number, not the whole zone to hit */
+  .scene-editor :global(.fn-ref::after) {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: 0.05em;
+    right: 0.05em;
+    top: calc((100% - 0.9em) * 0.34 - 0.08em);
+    height: 0.9em;
+    border-radius: 999px;
+    background: transparent;
+  }
+  .scene-editor :global(.fn-ref:hover::after),
+  .scene-editor :global(.fn-ref.fn-active::after) {
+    background: color-mix(in srgb, var(--note) 16%, transparent);
+  }
+  .scene-editor :global(.fn-ref::before) {
+    content: attr(data-n);
+    font-size: 0.7em;
+    vertical-align: super;
+    line-height: 0;
+    color: var(--note);
+  }
+  /* a call that is selected is marked while the text has the focus; with the focus in the pane, only the open note is */
+  .scene-editor :global(.fn-ref.ProseMirror-selectednode) {
+    outline: none;
+  }
+  .scene-editor :global(.ProseMirror-focused .fn-ref.ProseMirror-selectednode::after) {
+    background: color-mix(in srgb, var(--note) 24%, transparent);
   }
   /* every paragraph has its first-line indent, the first of a scene included */
   .scene-editor :global(.ProseMirror p) {

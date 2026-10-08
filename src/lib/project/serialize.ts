@@ -2,7 +2,9 @@ import { DEFAULT_TITLE } from "./markdown";
 import { prefixFor, type Numbering } from "./styles";
 import { ASTERISM_LINE, isAsterism } from "./scenes";
 
-type SceneData = { title: string; paragraphs: string[]; kind?: string };
+import { noteLines, type Note } from "./notes";
+
+type SceneData = { title: string; paragraphs: string[]; kind?: string; notes?: Note[] };
 type ChapterData = { name: string; scenes: SceneData[] };
 
 /** A title is one line, and never empty: no text means the default title (decision 84). */
@@ -24,6 +26,7 @@ export function serializeChapter(chapter: ChapterData, numbering: Numbering, cha
     }
     lines.push(`## ${prefixFor(numbering.scene, n++)}${cleanTitle(scene.title)}`, "");
     for (const block of scene.paragraphs) lines.push(block.replace(/\n/g, "  \n"), "");
+    lines.push(...noteLines(scene.notes)); // the notes of the scene, at its end
   });
   return lines.join("\n").replace(/\n+$/, "") + "\n";
 }

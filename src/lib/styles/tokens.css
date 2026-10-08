@@ -26,6 +26,11 @@
   --chg: #4a6bc2;
   --chg-soft: #e1e8f8;
   --warn: #a86a12;
+  /* footnotes: the call in the text, the label of the note and the count in the navigation (violet: apart from the
+     clay accent, the yellow of the search and the blue of the modifications) */
+  --note: #6f4aa8;
+  --note-soft: #ece4f6;
+  --note-text: #5a3a8c;
   --shadow: 0 1px 2px rgba(60, 50, 30, 0.08), 0 10px 30px rgba(60, 50, 30, 0.14);
   --radius: 6px;
   /* Small handles on the panel edges and the button above the status bar: faint
@@ -66,5 +71,8 @@
   --chg: #8aa4ee;
   --chg-soft: #2b3552;
   --warn: #e0b45c;
+  --note: #b79be6;
+  --note-soft: #3a2f4d;
+  --note-text: #cbb5ee;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.5);
 }

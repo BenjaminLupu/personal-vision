@@ -3,6 +3,8 @@
 // touching the focus, so the search field keeps it.
 import { tick } from "svelte";
 import { doc } from "$lib/stores/document.svelte";
+import { notesPane } from "$lib/stores/notesPane.svelte";
+import { revealNote } from "$lib/editor/revealNote";
 import type { Hit } from "./engine";
 
 let seq = 0;
@@ -11,6 +13,14 @@ export async function reveal(hit: Hit | null) {
   if (!hit) return;
   const scene = doc.findScene(hit.sceneId);
   if (!scene) return;
+  if (hit.note) {
+    // an occurrence in a footnote: the pane shows the note (the search field keeps the focus), and the page goes to its call
+    notesPane.show({ sceneId: hit.sceneId, label: hit.note }, false);
+    await revealNote({ sceneId: hit.sceneId, label: hit.note });
+    await tick();
+    document.querySelector(".note-pane .search-hit.current")?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    return;
+  }
   const mine = ++seq;
   doc.navigating = true; // nothing else may move the scroll position meanwhile
   try {

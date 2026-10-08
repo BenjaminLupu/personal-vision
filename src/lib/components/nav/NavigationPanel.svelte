@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "$lib/i18n";
+  import { t, tn } from "$lib/i18n";
   import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { doc, type Chapter } from "$lib/stores/document.svelte";
@@ -12,6 +12,7 @@
   import { revealChange } from "$lib/exchange/reveal";
   import { runStructure } from "$lib/project/structure";
   import { isAsterism } from "$lib/project/scenes";
+  import { countCalls } from "$lib/project/notes";
   import type { Op } from "$lib/project/plan";
   import { prefixFor } from "$lib/project/styles";
 
@@ -404,6 +405,7 @@
               {:else}
                 <span class="name">{s.title}</span>
               {/if}
+              {#if doc.noteCounter && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
               {#if search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
               {#if exchange.perScene.get(s.id)}<button class="badge chg" title={t("Changes proposed by Claude")} onclick={(e) => openChanges(s.id, e)}>{exchange.perScene.get(s.id)}</button>{/if}
               {/if}
@@ -556,6 +558,10 @@
     padding: 0 7px;
     font-size: 11px;
     font-weight: 600;
+  }
+  .row .badge.notes {
+    background: var(--note-soft);
+    color: var(--note-text);
   }
   .row .badge.chg {
     background: var(--chg);

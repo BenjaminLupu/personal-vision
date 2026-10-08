@@ -46,13 +46,16 @@ class SearchStore {
     const n = this.hits.length;
     if (n) this.at = (this.index + delta + n) % n;
   }
-  /** Makes the first occurrence after a place — a block of a scene and an offset in its text — the current one. */
-  selectAfter(sceneId: string, block: number, offset: number) {
+  /** Makes the first occurrence after a place — a part of a scene (its text is 0, then its notes), a block and an offset
+   * in its text — the current one. */
+  selectAfter(sceneId: string, part: number, block: number, offset: number) {
     const order = sceneOrder();
     const here = order.get(sceneId) ?? 0;
     const found = this.hits.findIndex((h) => {
       const rank = order.get(h.sceneId) ?? 0;
-      return rank > here || (rank === here && (h.block > block || (h.block === block && h.start >= offset)));
+      if (rank !== here) return rank > here;
+      if (h.part !== part) return h.part > part;
+      return h.block > block || (h.block === block && h.start >= offset);
     });
     this.at = found >= 0 ? found : 0;
   }

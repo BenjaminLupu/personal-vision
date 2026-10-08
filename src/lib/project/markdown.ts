@@ -1,24 +1,41 @@
 import { stripPrefix, type Numbering } from "./styles";
 import { ASTERISM_LINE } from "./scenes";
+import { NOTE_DEFINITION, withNotesForCalls, type Note } from "./notes";
 
 export const DEFAULT_TITLE = "…"; // GUIDE.md, decision 84
 
-export type ParsedScene = { title: string; paragraphs: string[]; kind?: "asterism" };
+export type ParsedScene = { title: string; paragraphs: string[]; kind?: "asterism"; notes?: Note[] };
 export type ParsedChapter = { name: string; scenes: ParsedScene[] };
 
 const HEADING = /^(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
+/** The indentation of the lines of a note after its first one: four spaces, or a tab. */
+const NOTE_INDENT = /^(?: {1,4}|\t)/;
+const IS_INDENTED = /^(?: {4}|\t)/;
 
 /**
  * Reads a chapter file: H1 is the chapter title, each H2 opens a scene, the
  * rest is paragraphs kept as raw Markdown (rendered by `inline.ts` for now;
  * ProseMirror takes over in phase 3). A numbering prefix is removed from a
  * title only when it matches the project's configured format exactly.
+ *
+ * A footnote (`[^label]: text`, B11) belongs to the scene it is written in: its first
+ * paragraph is the rest of its line, the next paragraphs are indented by four spaces. A
+ * call in the text (`[^label]`) that has no note gets an empty one.
  */
 export function parseChapter(text: string, numbering: Numbering): ParsedChapter {
   let name: string | null = null;
   const scenes: ParsedScene[] = [];
   let scene: ParsedScene | null = null;
+  let note: Note | null = null; // the note being read: the lines indented after it are its text
   let block: string[] = [];
+
+  const ensureScene = (): ParsedScene => {
+    if (!scene) {
+      scene = { title: DEFAULT_TITLE, paragraphs: [] };
+      scenes.push(scene);
+    }
+    return scene;
+  };
 
   const flushBlock = () => {
     if (!block.length) return;
@@ -27,11 +44,7 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
       (acc, line, i) => (i === 0 ? line : / {2}$/.test(block[i - 1]) ? acc.replace(/ +$/, "") + "\n" + line : acc + " " + line),
       ""
     );
-    if (!scene) {
-      scene = { title: DEFAULT_TITLE, paragraphs: [] };
-      scenes.push(scene);
-    }
-    scene.paragraphs.push(joined.trim());
+    (note ? note.paragraphs : ensureScene().paragraphs).push(joined.trim());
     block = [];
   };
 
@@ -41,11 +54,13 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
       flushBlock();
       scenes.push({ kind: "asterism", title: "*", paragraphs: [] });
       scene = null;
+      note = null;
       continue;
     }
     const heading = HEADING.exec(line);
     if (heading && heading[1].length <= 2) {
       flushBlock();
+      note = null;
       const raw = heading[2] ?? "";
       if (heading[1].length === 1) {
         if (name === null) {
@@ -58,12 +73,40 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
       }
       scene = { title: stripPrefix(raw, numbering.scene) || DEFAULT_TITLE, paragraphs: [] };
       scenes.push(scene);
-    } else if (line.trim() === "") {
-      flushBlock();
-    } else {
-      block.push(line);
+      continue;
     }
+    if (line.trim() === "") {
+      flushBlock();
+      continue;
+    }
+    const definition = NOTE_DEFINITION.exec(line);
+    if (definition) {
+      flushBlock();
+      const owner = ensureScene();
+      note = { label: definition[1], paragraphs: [] };
+      (owner.notes ??= []).push(note);
+      if (definition[2].trim()) block.push(definition[2].trimStart()); // (trailing spaces may be a hard break)
+      continue;
+    }
+    if (note) {
+      if (block.length) {
+        block.push(line.replace(NOTE_INDENT, "")); // the next line of the same paragraph of the note
+        continue;
+      }
+      if (IS_INDENTED.test(line)) {
+        block.push(line.replace(NOTE_INDENT, "")); // a new paragraph of the note
+        continue;
+      }
+      note = null; // not indented: the note is over, this is the text of the scene again
+    }
+    block.push(line);
   }
   flushBlock();
+  for (const s of scenes) {
+    if (s.kind === "asterism") continue;
+    const notes = withNotesForCalls(s.paragraphs, s.notes);
+    if (notes.length) s.notes = notes;
+    else delete s.notes;
+  }
   return { name: name ?? DEFAULT_TITLE, scenes };
 }

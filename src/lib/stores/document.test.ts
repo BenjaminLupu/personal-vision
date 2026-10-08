@@ -114,9 +114,15 @@ describe("the signs of a chapter", () => {
     expect(signsOf({ scenes: [] })).toBe(0);
   });
 
+  it("count the digits of the numbers of the footnotes, which follow the calls before the chapter", () => {
+    const scenes = [{ id: "a", title: "Un", paragraphs: ["Ab[^x]", "Cd[^y]"] }];
+    expect(signsOf({ scenes })).toBe(4 + 1 + 1); // notes 1 and 2
+    expect(signsOf({ scenes }, 8)).toBe(4 + 1 + 2); // notes 9 and 10
+  });
+
   it("add up to the total of the novel", () => {
     open();
-    expect(doc.signCount).toBe(doc.chapters.reduce((n, c) => n + signsOf(c), 0));
+    expect(doc.signCount).toBe(doc.chapters.reduce((n, c) => n + doc.signsOfChapter(c), 0));
   });
 
   it("the counter option is off by default, and is kept apart from the others", () => {

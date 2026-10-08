@@ -3,7 +3,7 @@
   import { tick } from "svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import Icon from "$lib/components/Icon.svelte";
-  import { doc, signsOf } from "$lib/stores/document.svelte";
+  import { doc } from "$lib/stores/document.svelte";
   import { settings } from "$lib/stores/settings.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
@@ -256,7 +256,7 @@
         {/if}
         {#if doc.chapterCounter && !c.unloaded}
           <!-- the signs of the chapter (option of the project): small and grey, not part of the title -->
-          <span class="chapter-signs" contenteditable="false">{tn(signsOf(c), "{n} character (incl. spaces)", "{n} characters (incl. spaces)", { n: signsOf(c).toLocaleString(settings.language === "en" ? "en-US" : "fr-FR") })}</span>
+          <span class="chapter-signs" contenteditable="false">{tn(doc.signsOfChapter(c), "{n} character (incl. spaces)", "{n} characters (incl. spaces)", { n: doc.signsOfChapter(c).toLocaleString(settings.language === "en" ? "en-US" : "fr-FR") })}</span>
         {/if}
       </h1>
       {/if}

@@ -9,6 +9,7 @@ import { DEFAULT_TITLE } from "./markdown";
 import type { Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
 import { countScenes, isAsterism } from "./scenes";
+import { callLabels, noteLines, relabel, splitNotes } from "./notes";
 
 export type Op =
   | { kind: "insert-chapter"; target: string | null; where: "before" | "after" } // null target: at the end
@@ -83,7 +84,12 @@ export function fileSafe(title: string): string {
   return s || DEFAULT_TITLE;
 }
 
-export const sceneHasText = (s: Scene) => s.paragraphs.some((p) => p.trim() !== "");
+export const sceneHasText = (s: Scene) =>
+  s.paragraphs.some((p) => p.trim() !== "") || (s.notes ?? []).some((n) => n.paragraphs.some((p) => p.trim() !== ""));
+
+/** Every footnote label used in the drafts: a copy takes labels that none of them has. */
+const labelsIn = (drafts: PlannedChapter[]): string[] =>
+  drafts.flatMap((d) => d.scenes.flatMap((s) => [...callLabels(s.paragraphs), ...(s.notes ?? []).map((n) => n.label)]));
 
 const oneLine = (title: string) => title.replace(/\s*\n\s*/g, " ").trim() || DEFAULT_TITLE;
 
@@ -206,8 +212,9 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     } else {
       // in the middle of the text: the scene is cut in two with the asterism between. The first
       // part keeps the scene (title, identity); its editor starts again from the new text
-      const head: Scene = { ...scene, paragraphs: op.before, rev: (scene.rev ?? 0) + 1 };
-      const next: Scene = { id: newId("s"), title: DEFAULT_TITLE, paragraphs: op.after };
+      const { head: headNotes, tail: nextNotes } = splitNotes(scene.notes, op.before, op.after);
+      const head: Scene = { ...scene, paragraphs: op.before, notes: headNotes, rev: (scene.rev ?? 0) + 1 };
+      const next: Scene = { id: newId("s"), title: DEFAULT_TITLE, paragraphs: op.after, notes: nextNotes };
       draft.scenes = [...draft.scenes.slice(0, k), head, star(), next, ...draft.scenes.slice(k + 1)];
       focusId = next.id;
     }
@@ -216,7 +223,12 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     const at = drafts.findIndex((d) => d.chapter.id === op.target);
     if (!src || at < 0) return { error: t("Chapter not found.") };
     if (src.chapter.unloaded || src.chapter.note) return { error: unavailable(src.chapter) };
-    const scenes = src.scenes.map((s): Scene => ({ id: newId("s"), kind: s.kind, title: s.title, paragraphs: [...s.paragraphs] }));
+    const taken = labelsIn(drafts);
+    const scenes = src.scenes.map((s): Scene => {
+      const text = relabel(s.paragraphs, s.notes, taken);
+      taken.push(...callLabels(text.paragraphs), ...text.notes.map((n) => n.label));
+      return { id: newId("s"), kind: s.kind, title: s.title, paragraphs: text.paragraphs, notes: text.notes };
+    });
     const chapter: Chapter = { id: newId("c"), name: `${src.chapter.name}${COPY_SUFFIX}`, unloaded: false, mounted: false, scenes, version: 0 };
     drafts.splice(at + 1, 0, { chapter, scenes, isNew: true, from: src.chapter.filename });
     createdId = chapter.id;
@@ -226,11 +238,13 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     if (!src || !dest) return { error: t("Place not found.") };
     for (const { chapter } of [src, dest]) if (chapter.unloaded || chapter.note) return { error: unavailable(chapter) };
     const original = src.scenes.find((s) => s.id === op.id)!;
+    const text = relabel(original.paragraphs, original.notes, labelsIn(drafts)); // the copy has labels of its own
     const copy: Scene = {
       id: newId("s"),
       kind: original.kind,
       title: isAsterism(original) ? original.title : `${original.title}${COPY_SUFFIX}`,
-      paragraphs: [...original.paragraphs]
+      paragraphs: text.paragraphs,
+      notes: text.notes
     };
     const list = dest.scenes.slice();
     list.splice(op.where === "into" ? list.length : list.findIndex((s) => s.id === op.target) + 1, 0, copy);
@@ -282,7 +296,11 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       const scene = draft.scenes[at];
       if (ctx.real && sceneHasText(scene)) {
         const body = scene.paragraphs.map((p) => p.replace(/\n/g, "  \n")).join("\n\n");
-        archive.push({ name: `${when} - ${ctx.words?.scene ?? "scène"} - ${fileSafe(scene.title)}.md`, text: `## ${oneLine(scene.title)}\n\n${body}\n` });
+        const notes = noteLines(scene.notes).join("\n");
+        archive.push({
+          name: `${when} - ${ctx.words?.scene ?? "scène"} - ${fileSafe(scene.title)}.md`,
+          text: `## ${oneLine(scene.title)}\n\n${body}\n` + (notes ? `\n${notes}`.replace(/\n+$/, "\n") : "")
+        });
       }
       removedIds.push(scene.id);
       const scenes = draft.scenes.slice();

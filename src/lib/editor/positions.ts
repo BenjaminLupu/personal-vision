@@ -10,10 +10,14 @@ export function positionIn(block: PMNode, offset: number, end: boolean): number 
   let left = offset;
   for (let i = 0; i < block.childCount; i++) {
     const child = block.child(i);
-    const length = child.isText ? child.text!.length : 1;
+    // the call of a footnote has no text (it counts for nothing in a search), though it takes one position
+    const length = child.isText ? child.text!.length : child.type.name === "footnote_ref" ? 0 : 1;
     if (end ? left <= length : left < length) return pos + (child.isText ? left : Math.min(left, 1));
     left -= length;
     pos += child.nodeSize;
   }
   return pos;
 }
+
+/** The text of a textblock as a search sees it: a hard break is "\n", the call of a footnote nothing (see `positionIn`). */
+export const leafTextOf = (node: PMNode): string => (node.type.name === "hard_break" ? "\n" : "");

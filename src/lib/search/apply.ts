@@ -2,6 +2,7 @@
 // of them after a confirmation, with a command to undo the last global replacement.
 // The new text goes into the document like any typing, so the usual save writes
 // the files; the editors of the scenes that changed are built again from it.
+// The footnotes (B11) are part of the text: they are replaced like the rest.
 import { t, tn } from "$lib/i18n";
 import { doc } from "$lib/stores/document.svelte";
 import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
@@ -9,11 +10,15 @@ import { search } from "$lib/stores/search.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import * as api from "$lib/project/api";
-import { blockText, makeReplacer } from "./engine";
+import { callLabels } from "$lib/project/notes";
+import { blockText, makeReplacer, type Hit } from "./engine";
 import { replaceInScene } from "./replace";
 import { reveal } from "./reveal";
 
-type SceneChange = { sceneId: string; before: string[]; after: string[] };
+type NoteChange = { label: string; before: string[]; after: string[] };
+type SceneChange = { sceneId: string; before: string[]; after: string[]; notes: NoteChange[] };
+
+const same = (a: string[], b: string[]) => a.join("\n") === b.join("\n");
 
 /** The last global replacement, kept so it can be undone (until the project is closed). */
 let lastGlobal: SceneChange[] = [];
@@ -44,6 +49,10 @@ export async function replaceCurrent() {
   const run = replacer();
   if (!hit || !run) return;
   activeEditor.flushAll();
+  if (hit.note) {
+    await replaceCurrentInNote(hit, run);
+    return;
+  }
   const scene = doc.findScene(hit.sceneId);
   if (!scene) return;
   const done = replaceInScene(scene.paragraphs, run, { block: hit.block, start: hit.start });
@@ -52,7 +61,20 @@ export async function replaceCurrent() {
   const emptied = done.paragraphs.length < scene.paragraphs.length; // the block had nothing left and went
   setParagraphs(hit.sceneId, done.paragraphs);
   // next: the first occurrence after what was just written (which may itself match the search)
-  search.selectAfter(hit.sceneId, hit.block, emptied ? 0 : hit.start + written.length);
+  search.selectAfter(hit.sceneId, hit.part, hit.block, emptied ? 0 : hit.start + written.length);
+  await reveal(search.current);
+}
+
+/** Valider on an occurrence in a footnote (the text of a note is read without calls in it). */
+async function replaceCurrentInNote(hit: Hit, run: NonNullable<ReturnType<typeof replacer>>) {
+  const note = doc.findScene(hit.sceneId)?.notes?.find((n) => n.label === hit.note);
+  if (!note) return;
+  const done = replaceInScene(note.paragraphs, run, { block: hit.block, start: hit.start }, false);
+  if (!done.count) return;
+  const written = run(blockText(note.paragraphs[hit.block], { notes: false })).find((r) => r.start === hit.start)?.text ?? "";
+  const emptied = done.paragraphs.length < note.paragraphs.length;
+  doc.replaceNoteText(hit.sceneId, note.label, done.paragraphs);
+  search.selectAfter(hit.sceneId, hit.part, hit.block, emptied ? 0 : hit.start + written.length);
   await reveal(search.current);
 }
 
@@ -69,10 +91,20 @@ export async function replaceAll() {
     if (chapter.unloaded) continue;
     for (const scene of chapter.scenes) {
       const done = replaceInScene(scene.paragraphs, run);
-      if (!done.count) continue;
+      // the notes that have a call are part of the novel too
+      const called = new Set(callLabels(scene.paragraphs));
+      const notes: NoteChange[] = [];
+      for (const note of scene.notes ?? []) {
+        if (!called.has(note.label)) continue;
+        const inNote = replaceInScene(note.paragraphs, run, undefined, false);
+        if (!inNote.count) continue;
+        total += inNote.count;
+        notes.push({ label: note.label, before: [...note.paragraphs], after: inNote.paragraphs });
+      }
+      if (!done.count && !notes.length) continue;
       total += done.count;
       chapters.add(chapter.id);
-      changes.push({ sceneId: scene.id, before: [...scene.paragraphs], after: done.paragraphs });
+      changes.push({ sceneId: scene.id, before: [...scene.paragraphs], after: done.paragraphs, notes });
     }
   }
   if (!total) {
@@ -85,8 +117,15 @@ export async function replaceAll() {
     t("You will be able to undo the last global replacement.");
   if (!(await api.confirmReplaceAll(message))) return;
   activeEditor.flushAll(); // typing during the question
-  const fresh = changes.filter((c) => doc.findScene(c.sceneId)?.paragraphs.join("\n") === c.before.join("\n"));
-  for (const change of fresh) setParagraphs(change.sceneId, change.after);
+  const noteText = (c: SceneChange, n: NoteChange) => doc.findScene(c.sceneId)?.notes?.find((x) => x.label === n.label)?.paragraphs ?? [];
+  const fresh = changes.filter((c) => {
+    const scene = doc.findScene(c.sceneId);
+    return !!scene && same(scene.paragraphs, c.before) && c.notes.every((n) => same(noteText(c, n), n.before));
+  });
+  for (const change of fresh) {
+    if (!same(change.before, change.after)) setParagraphs(change.sceneId, change.after);
+    for (const n of change.notes) doc.replaceNoteText(change.sceneId, n.label, n.after);
+  }
   lastGlobal = fresh;
   search.hasGlobalUndo = fresh.length > 0;
   toast.show(t("{done} in {chapters}.", { done: tn(total, "{n} replacement made", "{n} replacements made"), chapters: tn(chapters.size, "{n} chapter", "{n} chapters") }));
@@ -102,8 +141,10 @@ export function undoGlobal() {
   let kept = 0;
   for (const change of lastGlobal) {
     const scene = doc.findScene(change.sceneId);
-    if (scene && scene.paragraphs.join("\n") === change.after.join("\n")) {
-      setParagraphs(change.sceneId, change.before);
+    const untouched = (n: NoteChange) => same(scene?.notes?.find((x) => x.label === n.label)?.paragraphs ?? [], n.after);
+    if (scene && same(scene.paragraphs, change.after) && change.notes.every(untouched)) {
+      if (!same(change.before, change.after)) setParagraphs(change.sceneId, change.before);
+      for (const n of change.notes) doc.replaceNoteText(change.sceneId, n.label, n.before);
       restored++;
     } else kept++;
   }

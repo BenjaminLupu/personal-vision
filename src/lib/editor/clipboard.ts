@@ -3,12 +3,13 @@
 // state of an editor and say what to do, so the menu and the tests read the same rules.
 import type { EditorState, Transaction } from "prosemirror-state";
 import { textToSlice } from "./convert";
+import { leafTextOf } from "./positions";
 
 /** What a copy puts in the clipboard: the selected text, paragraphs apart by a blank line; no styles. */
 export function selectedPlainText(state: EditorState): string {
   if (state.selection.empty) return "";
   const { content } = state.selection.content();
-  return content.textBetween(0, content.size, "\n\n", "\n");
+  return content.textBetween(0, content.size, "\n\n", leafTextOf);
 }
 
 /** Cut: the selection is removed (what is copied is `selectedPlainText`). Null when nothing is selected. */

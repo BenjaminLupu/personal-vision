@@ -7,6 +7,19 @@ import { toggleMark } from "prosemirror-commands";
 import { schema } from "$lib/editor/schema";
 import { docToBlocks } from "$lib/editor/convert";
 import { cutTransaction, pasteTransaction, selectedPlainText } from "$lib/editor/clipboard";
+import { doc as document } from "$lib/stores/document.svelte";
+import { callLabels, newLabel, withoutCall } from "$lib/project/notes";
+import { notesPane } from "$lib/stores/notesPane.svelte";
+
+/** Where the call of a note is in an editor's document (its position), or -1. */
+function callPos(view: EditorView, label: string): number {
+  let found = -1;
+  view.state.doc.descendants((node, pos) => {
+    if (found < 0 && node.type === schema.nodes.footnote_ref && node.attrs.label === label) found = pos;
+    return found < 0;
+  });
+  return found;
+}
 
 function markActive(state: EditorState, type: MarkType): boolean {
   // (not destructured: `$from` as a variable name is reserved by Svelte in this file type)
@@ -40,6 +53,7 @@ class ActiveEditor {
    * closing must not leave out that last moment. */
   flushAll() {
     for (const flush of this.flushers.values()) flush();
+    notesPane.flush();
   }
   /** The editor of a scene, if it is on the page (not folded, its chapter mounted). */
   viewOf(sceneId: string): EditorView | undefined {
@@ -114,6 +128,54 @@ class ActiveEditor {
   refresh(state: EditorState) {
     this.strong = markActive(state, schema.marks.strong);
     this.em = markActive(state, schema.marks.em);
+  }
+  /** Note: puts the call of a new footnote at the end of the selection (B11). Its note is made, empty, when the scene is reported to the document. */
+  insertNote(): boolean {
+    const view = this.view;
+    if (!view) return false;
+    const sceneId = [...this.views].find(([, v]) => v === view)?.[0];
+    if (!sceneId) return false;
+    const taken = [...callLabels(docToBlocks(view.state.doc)), ...(document.findScene(sceneId)?.notes ?? []).map((n) => n.label)];
+    const label = newLabel(taken);
+    const call = schema.nodes.footnote_ref.create({ label });
+    const at = view.state.selection.to;
+    const tr = view.state.tr.insert(at, call);
+    tr.setSelection(Selection.near(tr.doc.resolve(at + call.nodeSize)));
+    view.dispatch(tr.scrollIntoView());
+    this.flushers.get(sceneId)?.(); // the document makes the (empty) note of the new call
+    notesPane.show({ sceneId, label }); // and the pane opens on it, ready to be written in
+    return true;
+  }
+
+  /** Puts the cursor right after the call of a note and gives the focus to the text (the pane is closed with Esc). */
+  focusCall(sceneId: string, label: string): boolean {
+    const view = this.views.get(sceneId);
+    const pos = view ? callPos(view, label) : -1;
+    if (!view || pos < 0) return false;
+    view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(pos + 1))));
+    view.focus();
+    return true;
+  }
+
+  /** Where the call of a note is on the page, if its scene is in the paper. */
+  callElement(sceneId: string, label: string): Element | null {
+    const view = this.views.get(sceneId);
+    const pos = view ? callPos(view, label) : -1;
+    return view && pos >= 0 ? (view.nodeDOM(pos) as Element | null) : null;
+  }
+
+  /** Deletes a note with its call (B11). A scene that is not in the paper is changed in the document directly. */
+  deleteNote(sceneId: string, label: string) {
+    const view = this.views.get(sceneId);
+    const pos = view ? callPos(view, label) : -1;
+    if (view && pos >= 0) {
+      view.dispatch(view.state.tr.delete(pos, pos + 1));
+      this.flushers.get(sceneId)?.();
+    } else {
+      const scene = document.findScene(sceneId);
+      if (scene) document.replaceSceneBlocks(sceneId, withoutCall(scene.paragraphs, label));
+    }
+    document.deleteNote(sceneId, label);
   }
   toggle(kind: "strong" | "em"): boolean {
     const view = this.view;

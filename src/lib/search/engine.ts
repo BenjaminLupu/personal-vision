@@ -3,6 +3,7 @@
 // editors that highlight, and the replacement all read the same matches. The
 // query is always taken literally: there are no regular expressions.
 import { plainText } from "$lib/project/inline";
+import { callLabels } from "$lib/project/notes";
 
 export type SearchOptions = {
   caseSensitive: boolean;
@@ -19,9 +20,9 @@ const HEADING_BLOCK = /^#{3,6}[ \t]+(.*)$/;
 
 /** What the reader sees of a block of a scene: its text without the Markdown marks, hard
  * breaks as "\n". It is also what a ProseMirror textblock holds, so ranges mean the same in both. */
-export function blockText(markdown: string): string {
+export function blockText(markdown: string, options: { notes?: boolean } = {}): string {
   const heading = HEADING_BLOCK.exec(markdown);
-  return plainText(heading ? heading[1] : markdown);
+  return plainText(heading ? heading[1] : markdown, options);
 }
 
 /** Text without accents, and for each character of the result the index it had in the original. */
@@ -84,18 +85,26 @@ export function makeReplacer(query: string, options: SearchOptions, replacement:
 export type Hit = {
   chapterId: string;
   sceneId: string;
-  /** Position among the occurrences of its scene, in reading order. */
+  /** Position among the occurrences of its text (the scene's, or the note's), in reading order. */
   ordinal: number;
-  /** The block of the scene (index in its `paragraphs`) and the range inside its text. */
+  /** The block of the text (index in the `paragraphs` of the scene, or of the note) and the range inside its text. */
   block: number;
   start: number;
   end: number;
+  /** Footnotes (B11): the label of the note when the occurrence is in a note, not in the text of the scene. */
+  note?: string;
+  /** Reading order inside the scene: 0 is the text of the scene, then 1, 2… its notes. */
+  part: number;
 };
 
-type ChapterLike = { id: string; unloaded: boolean; scenes: { id: string; paragraphs: string[] }[] };
+type ChapterLike = {
+  id: string;
+  unloaded: boolean;
+  scenes: { id: string; paragraphs: string[]; notes?: { label: string; paragraphs: string[] }[] }[];
+};
 
-/** Every occurrence in the loaded chapters, in reading order. A chapter that is only online
- * has no text here, so it has no occurrence. */
+/** Every occurrence in the loaded chapters, in reading order: the text of each scene, then its notes. A chapter
+ * that is only online has no text here, so it has no occurrence. */
 export function searchChapters(chapters: ChapterLike[], matcher: Matcher | null): Hit[] {
   if (!matcher) return [];
   const hits: Hit[] = [];
@@ -105,8 +114,19 @@ export function searchChapters(chapters: ChapterLike[], matcher: Matcher | null)
       let ordinal = 0;
       scene.paragraphs.forEach((paragraph, block) => {
         for (const [start, end] of matcher(blockText(paragraph))) {
-          hits.push({ chapterId: chapter.id, sceneId: scene.id, ordinal: ordinal++, block, start, end });
+          hits.push({ chapterId: chapter.id, sceneId: scene.id, ordinal: ordinal++, block, start, end, part: 0 });
         }
+      });
+      // the notes that have a call: the others are not in the novel
+      const called = new Set(callLabels(scene.paragraphs));
+      (scene.notes ?? []).forEach((note, at) => {
+        if (!called.has(note.label)) return;
+        let inNote = 0;
+        note.paragraphs.forEach((paragraph, block) => {
+          for (const [start, end] of matcher(blockText(paragraph, { notes: false }))) {
+            hits.push({ chapterId: chapter.id, sceneId: scene.id, ordinal: inNote++, block, start, end, note: note.label, part: 1 + at });
+          }
+        });
       });
     }
   }

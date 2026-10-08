@@ -31,6 +31,19 @@ export const schema = new Schema({
       selectable: false,
       parseDOM: [{ tag: "br" }],
       toDOM: () => ["br"]
+    },
+    // The call of a footnote (B11): an atom with no text of its own. The number that the reader sees comes from the order
+    // of the calls in the whole novel; the notes plugin puts it in `data-n` and the style writes it.
+    footnote_ref: {
+      inline: true,
+      group: "inline",
+      atom: true,
+      selectable: true,
+      marks: "",
+      attrs: { label: { default: "" } },
+      leafText: () => "",
+      parseDOM: [{ tag: "span.fn-ref", getAttrs: (dom) => ({ label: (dom as HTMLElement).getAttribute("data-label") ?? "" }) }],
+      toDOM: (node) => ["span", { class: "fn-ref", "data-label": node.attrs.label }]
     }
   },
   marks: {

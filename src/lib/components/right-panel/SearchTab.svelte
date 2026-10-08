@@ -6,12 +6,16 @@
   import { doc } from "$lib/stores/document.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
   import { reveal } from "$lib/search/reveal";
+  import { notesPane } from "$lib/stores/notesPane.svelte";
   import { replaceAll, replaceCurrent, undoGlobal } from "$lib/search/apply";
 
   let queryEl: HTMLInputElement | undefined = $state();
 
   const chapterCount = $derived(search.perChapter.size);
   const total = $derived(search.hits.length);
+  // the occurrences in footnotes are told apart from those in the text (B11)
+  const inNotes = $derived(search.hits.filter((h) => h.note).length);
+  const currentNote = $derived(search.current?.note ? notesPane.numberOf({ sceneId: search.current.sceneId, label: search.current.note }) : 0);
   /** Valider, Refuser and Tout remplacer wait for a replacement text: an empty field is "not replacing yet". */
   const canReplace = $derived(total > 0 && search.replacement !== "" && !exchange.locked);
   /** With a single occurrence there is nothing to skip to and nothing more to replace than Valider does. */
@@ -109,6 +113,10 @@
       <Icon name="right" size={16} />
     </button>
   </div>
+  {#if inNotes}
+    <!-- the occurrences in footnotes are told apart from those in the text -->
+    <div class="notes-line">{t("{n} in the footnotes", { n: inNotes })}{#if currentNote} · <b>{t("in note {n}", { n: currentNote })}</b>{/if}</div>
+  {/if}
   <div class="round-actions">
     <button class="round-btn accept" title={t("Accept (replaces and moves to the next)")} aria-label={t("Accept")} disabled={!canReplace} onclick={() => void replaceCurrent()}>
       <Icon name="check" size={16} />
@@ -177,6 +185,15 @@
   }
   .nav-count .count {
     flex: none;
+  }
+  .notes-line {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .notes-line :global(b) {
+    color: var(--text);
   }
   .round-actions {
     display: flex;

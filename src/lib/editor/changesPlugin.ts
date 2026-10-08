@@ -4,7 +4,7 @@
 // meta) when the proposals change. Nothing here touches the text.
 import { Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { positionIn } from "./positions";
+import { leafTextOf, positionIn } from "./positions";
 import { exchange } from "$lib/stores/exchange.svelte";
 import { parseInline, plainText } from "$lib/project/inline";
 
@@ -48,7 +48,7 @@ export function changesPlugin(sceneId: string): Plugin {
           const block = blocks[place!.block];
           if (!block?.node.isTextblock) continue;
           // typing not yet reported to the document: the places are those of the text before it, so wait
-          const text = block.node.textBetween(0, block.node.content.size, "\n", "\n");
+          const text = block.node.textBetween(0, block.node.content.size, "\n", leafTextOf);
           if (text.slice(place!.start, place!.end) !== plainText(change.before)) continue;
           const from = block.offset + 1 + positionIn(block.node, place!.start, false);
           const to = block.offset + 1 + positionIn(block.node, place!.end, true);

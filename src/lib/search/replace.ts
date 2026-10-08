@@ -10,9 +10,9 @@ import { blockText, type Replacement, type Replacer } from "./engine";
 
 /** One block, with the replacements applied (ranges are in the block's text). An empty
  * result (everything replaced by nothing) is no block at all. */
-export function replaceInBlock(markdown: string, replacements: Replacement[]): string[] {
+export function replaceInBlock(markdown: string, replacements: Replacement[], notes = true): string[] {
   if (!replacements.length) return [markdown];
-  const doc = blocksToDoc([markdown]);
+  const doc = blocksToDoc([markdown], { notes });
   const block = doc.child(0);
   let tr = EditorState.create({ doc }).tr;
   // from the end, so the positions of the ones before do not move
@@ -28,15 +28,15 @@ export function replaceInBlock(markdown: string, replacements: Replacement[]): s
 /** `only`: replace just the occurrence that starts there (a block and an offset in its text). */
 export type Only = { block: number; start: number };
 
-/** The blocks of a scene after replacing all its occurrences, or just one; with how many were replaced. */
-export function replaceInScene(paragraphs: string[], replacer: Replacer, only?: Only): { paragraphs: string[]; count: number } {
+/** The blocks of a scene (or of a note, with `notes` off: no calls in it) after replacing all its occurrences, or just one; with how many were replaced. */
+export function replaceInScene(paragraphs: string[], replacer: Replacer, only?: Only, notes = true): { paragraphs: string[]; count: number } {
   const out: string[] = [];
   let count = 0;
   paragraphs.forEach((markdown, block) => {
-    let found = replacer(blockText(markdown));
+    let found = replacer(blockText(markdown, { notes }));
     if (only) found = block === only.block ? found.filter((r) => r.start === only.start) : [];
     count += found.length;
-    out.push(...replaceInBlock(markdown, found));
+    out.push(...replaceInBlock(markdown, found, notes));
   });
   return { paragraphs: out, count };
 }
