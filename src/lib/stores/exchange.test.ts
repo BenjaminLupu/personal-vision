@@ -65,7 +65,6 @@ function openProject() {
       {
         id: "s1",
         title: "La tempête",
-        collapsed: false,
         paragraphs: ["Aldric sentit la mer, comme une bête qui se réveille, et il serra la barre.", "Les vagues montaient déjà plus haut que le pont."]
       }
     ]

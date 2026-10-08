@@ -109,17 +109,12 @@
   // trigger the loading of the previous chapter, whose scroll correction would
   // pull the page back — and lowered once the jump has settled.
   /** A click puts the text cursor at the start of the scene — or, for a chapter, of
-   * its first scene — unfolding the scene if it was folded, since a folded scene
-   * has no editor to hold a cursor. An empty chapter has no scene: no cursor. */
+   * its first scene. An empty chapter has no scene: no cursor. */
   async function placeCursor(id: string) {
     const chapter = doc.chapters.find((c) => c.id === id);
     const sceneId = chapter ? chapter.scenes[0]?.id : id;
     const scene = sceneId ? doc.findScene(sceneId) : undefined;
     if (!sceneId || !scene) return;
-    if (scene.collapsed) {
-      scene.collapsed = false;
-      await tick();
-    }
     activeEditor.focusStart(sceneId);
   }
 

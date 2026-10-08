@@ -202,9 +202,6 @@ msgstr "Fermer cet onglet"
 msgid "Closing cancelled: some changes could not be saved."
 msgstr "Fermeture annulée : des modifications n’ont pas pu être enregistrées."
 
-msgid "Collapse the scene"
-msgstr "Plier la scène"
-
 msgid "Copy"
 msgstr "Copier"
 
@@ -257,9 +254,6 @@ msgstr "Valider"
 
 msgid "Each chapter can have a title, after its number."
 msgstr "Chaque chapitre peut avoir un titre, après son numéro."
-
-msgid "Expand the scene"
-msgstr "Déplier la scène"
 
 msgid "Export"
 msgstr "Exporter"

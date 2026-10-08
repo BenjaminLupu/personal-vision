@@ -67,14 +67,9 @@
   }
 
   /** Enter in a title: the cursor goes to the start of the scene's text — or, for
-   * a chapter, of its first scene — unfolding the scene if it was folded. */
-  async function enterText(sceneId: string | undefined) {
-    const scene = sceneId ? doc.findScene(sceneId) : undefined;
-    if (!sceneId || !scene) return;
-    if (scene.collapsed) {
-      scene.collapsed = false;
-      await tick();
-    }
+   * a chapter, of its first scene. */
+  function enterText(sceneId: string | undefined) {
+    if (!sceneId || !doc.findScene(sceneId)) return;
     activeEditor.focusStart(sceneId);
   }
 
@@ -275,14 +270,7 @@
             </button>
           </div>
         {:else}
-        <h2 id="sc-{s.id}" class:collapsed={s.collapsed}>
-          <button
-            class="fold"
-            title={s.collapsed ? t("Expand the scene") : t("Collapse the scene")}
-            onclick={() => (s.collapsed = !s.collapsed)}
-          >
-            <Icon name="down" class="chev" size={14} />
-          </button>
+        <h2 id="sc-{s.id}">
           <span class="scene-num">{doc.sceneNumber(s.id)}</span><EditableTitle
             value={s.title}
             readonly={exchange.locked}
@@ -291,13 +279,10 @@
             onenter={() => enterText(s.id)}
           />
         </h2>
-        <!-- a folded scene shows its title only and needs no editor (GUIDE.md, B3);
-             the key rebuilds the editors when the chapter is replaced from disk -->
-        {#if !s.collapsed}
-          {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}`}
-            <div class="body"><SceneEditor sceneId={s.id} blocks={s.paragraphs} /></div>
-          {/key}
-        {/if}
+        <!-- the key rebuilds the editor when the chapter is replaced from disk -->
+        {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}`}
+          <div class="body"><SceneEditor sceneId={s.id} blocks={s.paragraphs} /></div>
+        {/key}
         {/if}
       {/each}
     {/each}
@@ -458,26 +443,6 @@
     font-weight: 400;
     color: var(--faint);
     margin: 30px 0 10px;
-  }
-  .paper h2 .fold {
-    position: absolute;
-    left: -28px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--faint);
-    font-family: var(--ui-font);
-    opacity: 0;
-    transition: opacity 0.12s;
-  }
-  .paper h2:hover .fold,
-  .paper h2 .fold:focus-visible {
-    opacity: 1;
-  }
-  .paper h2 .fold:hover {
-    color: var(--accent);
-  }
-  .paper h2.collapsed :global(.chev) {
-    transform: rotate(-90deg);
   }
   .scene-num {
     display: inline-flex;

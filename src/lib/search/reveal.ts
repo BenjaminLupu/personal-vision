@@ -14,7 +14,6 @@ export async function reveal(hit: Hit | null) {
   const mine = ++seq;
   doc.navigating = true; // nothing else may move the scroll position meanwhile
   try {
-    if (scene.collapsed) scene.collapsed = false;
     doc.mountAround(hit.chapterId);
     await tick();
     await new Promise((r) => requestAnimationFrame(r)); // the editors have laid out

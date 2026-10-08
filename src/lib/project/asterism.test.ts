@@ -49,9 +49,9 @@ const chapter = (): Chapter => ({
   mounted: false,
   savedText: "on disk",
   scenes: [
-    { id: "s1", title: "Une", collapsed: false, paragraphs: ["avant", "après"] },
-    { id: "star", kind: "asterism", title: "*", collapsed: false, paragraphs: [] },
-    { id: "s2", title: "Deux", collapsed: false, paragraphs: ["texte"] }
+    { id: "s1", title: "Une", paragraphs: ["avant", "après"] },
+    { id: "star", kind: "asterism", title: "*", paragraphs: [] },
+    { id: "s2", title: "Deux", paragraphs: ["texte"] }
   ]
 });
 const ctx = { numbering: DEFAULT_NUMBERING, real: true, now: new Date(2026, 9, 3, 14, 32) };
@@ -132,8 +132,8 @@ describe("adding an asterism from the navigation", () => {
 describe("the asterism button, depending on where the cursor is", () => {
   const kinds = (p: Plan) => p.chapters[0].scenes.map((s) => s.kind ?? s.id);
   const only = (scenes: Chapter["scenes"]): Chapter[] => [{ ...chapter(), scenes }];
-  const scene = (id: string, paragraphs = ["texte"]) => ({ id, title: id, collapsed: false, paragraphs });
-  const star = { id: "star", kind: "asterism" as const, title: "*", collapsed: false, paragraphs: [] };
+  const scene = (id: string, paragraphs = ["texte"]) => ({ id, title: id, paragraphs });
+  const star = { id: "star", kind: "asterism" as const, title: "*", paragraphs: [] };
 
   it("at the end of a scene that another scene follows: just the asterism, no new scene", () => {
     const p = plan([chapter()].map((c) => ({ ...c, scenes: [scene("s1"), scene("s2")] })), { kind: "insert-asterism", id: "s1", before: ["texte"], after: [] });
@@ -179,8 +179,8 @@ describe("the asterism button, depending on where the cursor is", () => {
 
 describe("an asterism before the first scene of a chapter", () => {
   const two = (): Chapter[] => [
-    { ...chapter(), id: "c1", filename: "01-a.md", scenes: [{ id: "a1", title: "A1", collapsed: false, paragraphs: ["x"] }] },
-    { ...chapter(), id: "c2", filename: "02-b.md", name: "B", scenes: [{ id: "b1", title: "B1", collapsed: false, paragraphs: ["y"] }] }
+    { ...chapter(), id: "c1", filename: "01-a.md", scenes: [{ id: "a1", title: "A1", paragraphs: ["x"] }] },
+    { ...chapter(), id: "c2", filename: "02-b.md", name: "B", scenes: [{ id: "b1", title: "B1", paragraphs: ["y"] }] }
   ];
   const ids = (p: Plan, i: number) => p.chapters[i].scenes.map((s) => s.kind ?? s.id);
 
@@ -205,7 +205,7 @@ describe("an asterism before the first scene of a chapter", () => {
 
   it("is refused where the chapter before already ends with one, or cannot be rewritten", () => {
     const withStar = two();
-    withStar[0].scenes.push({ id: "star", kind: "asterism", title: "*", collapsed: false, paragraphs: [] });
+    withStar[0].scenes.push({ id: "star", kind: "asterism", title: "*", paragraphs: [] });
     expect(planStructure(withStar, { kind: "insert-asterism", id: "b1", before: [], after: ["y"] }, ctx)).toEqual({ error: "Il y a déjà un astérisme ici." });
     const unavailable = two();
     unavailable[0].note = "illisible";

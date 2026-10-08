@@ -26,9 +26,8 @@ function nameFromFilename(filename: string): string {
   return filename.replace(/\.md$/i, "").replace(/^\d+[-_ ]*/, "").replace(/[-_]+/g, " ") || "…";
 }
 
-/** `collapsedBefore`: which scenes were folded, by rank, when the chapter is read again. */
-function scenesOf(parsed: ParsedChapter, collapsedBefore?: boolean[]): Scene[] {
-  return parsed.scenes.map((s, i) => ({ id: newId("s"), kind: s.kind, title: s.title, collapsed: collapsedBefore?.[i] ?? false, paragraphs: s.paragraphs }));
+function scenesOf(parsed: ParsedChapter): Scene[] {
+  return parsed.scenes.map((s) => ({ id: newId("s"), kind: s.kind, title: s.title, paragraphs: s.paragraphs }));
 }
 
 async function readOne(file: api.ChapterFile, numbering: Numbering): Promise<Chapter> {
@@ -204,9 +203,8 @@ async function syncExternal(paths: string[]) {
         continue;
       }
     }
-    const collapsed = chapter.scenes.map((s) => s.collapsed);
     const parsed = parseChapter(text, doc.numbering);
-    doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed, collapsed), text);
+    doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), text);
     toast.show(t("“{file}” reloaded: changed outside the application.", { file: chapter.filename ?? "" }));
   }
 }

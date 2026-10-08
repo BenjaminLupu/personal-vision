@@ -19,7 +19,6 @@ export type Scene = {
   kind?: "asterism"; // an asterism is not a scene: no title, no text, no number (see project/scenes.ts)
   rev?: number; // bumped when its text is replaced from outside its editor (search and replace), so the editor is built again
   title: string;
-  collapsed: boolean;
   paragraphs: string[];
 };
 
@@ -53,13 +52,11 @@ function initialChapters(): Chapter[] {
         {
           id: "s1",
           title: "Le port au matin",
-          collapsed: false,
           paragraphs: ["Le quai sentait le goudron et le poisson. Aldric posa son sac et chercha des yeux le bateau qui devait le mener de l’autre côté."]
         },
         {
           id: "s2",
           title: "La lettre scellée",
-          collapsed: false,
           paragraphs: [
             "Il retourna longtemps l’enveloppe entre ses doigts avant de se décider à l’ouvrir, comme si le sceau de cire pouvait encore changer d’avis."
           ]
@@ -72,11 +69,10 @@ function initialChapters(): Chapter[] {
       unloaded: false,
       mounted: true,
       scenes: [
-        { id: "s3", title: "Départ à l’aube", collapsed: true, paragraphs: ["…"] },
+        { id: "s3", title: "Départ à l’aube", paragraphs: ["…"] },
         {
           id: "s4",
           title: "La tempête",
-          collapsed: false,
           paragraphs: [
             "Le vent tourna avant midi. Aldric sentit la mer changer sous la coque, comme une bête qui se réveille, et il serra la barre à s’en blanchir les doigts.",
             "« Reste près du mât », cria le pilote. Les vagues montaient déjà plus haut que le pont, et la mer avalait l’horizon par pans entiers. Personne à bord n’avait jamais vu un ciel pareil, noir comme de l’encre renversée.",
@@ -86,7 +82,6 @@ function initialChapters(): Chapter[] {
         {
           id: "s5",
           title: "Le naufragé",
-          collapsed: false,
           paragraphs: ["À l’aube, on repêcha un homme accroché à un morceau de mât. Il ne dit pas son nom."]
         }
       ]

@@ -8,7 +8,7 @@ const chapter = (n: number, scenes: number): Chapter => ({
   name: `Ch ${n}`,
   unloaded: false,
   mounted: false,
-  scenes: Array.from({ length: scenes }, (_, i) => ({ id: `0${n}.md#${i}`, title: `S ${i}`, collapsed: false, paragraphs: ["x"] }))
+  scenes: Array.from({ length: scenes }, (_, i) => ({ id: `0${n}.md#${i}`, title: `S ${i}`, paragraphs: ["x"] }))
 });
 
 let projects = 0;
@@ -106,9 +106,9 @@ describe("which chapters are mounted", () => {
 describe("the signs of a chapter", () => {
   it("are those of its paragraphs, spaces included, without the marks of Markdown, titles and numbers", () => {
     const scenes = [
-      { id: "a", title: "Un titre", collapsed: false, paragraphs: ["Il dit *non*.", "Deux."] },
-      { id: "b", kind: "asterism" as const, title: "*", collapsed: false, paragraphs: [] },
-      { id: "c", title: "Autre", collapsed: false, paragraphs: ["**Gras** et fin."] }
+      { id: "a", title: "Un titre", paragraphs: ["Il dit *non*.", "Deux."] },
+      { id: "b", kind: "asterism" as const, title: "*", paragraphs: [] },
+      { id: "c", title: "Autre", paragraphs: ["**Gras** et fin."] }
     ];
     expect(signsOf({ scenes })).toBe("Il dit non.".length + "Deux.".length + "Gras et fin.".length);
     expect(signsOf({ scenes: [] })).toBe(0);

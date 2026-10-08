@@ -131,7 +131,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
 
   if (op.kind === "insert-chapter") {
     // a new chapter comes with a default scene (it may later lose it and be empty)
-    const scene: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: [] };
+    const scene: Scene = { id: newId("s"), title: DEFAULT_TITLE, paragraphs: [] };
     const chapter: Chapter = { id: newId("c"), name: DEFAULT_TITLE, unloaded: false, mounted: false, scenes: [scene], version: 0 };
     let at = drafts.length;
     if (op.target !== null) {
@@ -146,7 +146,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     const draft = drafts.find((d) => (byChapter ? d.chapter.id === op.target : d.scenes.some((s) => s.id === op.target)));
     if (!draft) return { error: t("Place not found.") };
     if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
-    const scene: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: [] };
+    const scene: Scene = { id: newId("s"), title: DEFAULT_TITLE, paragraphs: [] };
     const scenes = draft.scenes.slice();
     const at = byChapter ? scenes.length : scenes.findIndex((s) => s.id === op.target) + (op.where === "after" ? 1 : 0);
     scenes.splice(at, 0, scene);
@@ -156,7 +156,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     const draft = drafts.find((d) => d.scenes.some((s) => s.id === op.target));
     if (!draft) return { error: t("Place not found.") };
     if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
-    const asterism: Scene = { id: newId("s"), kind: "asterism", title: "*", collapsed: false, paragraphs: [] };
+    const asterism: Scene = { id: newId("s"), kind: "asterism", title: "*", paragraphs: [] };
     const scenes = draft.scenes.slice();
     const at = scenes.findIndex((s) => s.id === op.target) + (op.where === "after" ? 1 : 0);
     // two asterisms side by side would mean nothing
@@ -179,7 +179,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     if (isAsterism(scene)) return { error: t("Put the cursor in the text of a scene.") };
     const previous = draft.scenes[k - 1];
     const following = draft.scenes[k + 1];
-    const star = (): Scene => ({ id: newId("s"), kind: "asterism", title: "*", collapsed: false, paragraphs: [] });
+    const star = (): Scene => ({ id: newId("s"), kind: "asterism", title: "*", paragraphs: [] });
     const atStart = op.before.length === 0 && op.after.length > 0;
     const atEnd = op.after.length === 0; // (an empty scene counts as its end)
     if (atStart) {
@@ -199,7 +199,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
         focusId = following.id;
       } else {
         // at the end of the last scene: nothing follows, so an empty scene is made to carry on writing in
-        const next: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: [] };
+        const next: Scene = { id: newId("s"), title: DEFAULT_TITLE, paragraphs: [] };
         draft.scenes = [...draft.scenes, star(), next];
         focusId = next.id;
       }
@@ -207,7 +207,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       // in the middle of the text: the scene is cut in two with the asterism between. The first
       // part keeps the scene (title, identity); its editor starts again from the new text
       const head: Scene = { ...scene, paragraphs: op.before, rev: (scene.rev ?? 0) + 1 };
-      const next: Scene = { id: newId("s"), title: DEFAULT_TITLE, collapsed: false, paragraphs: op.after };
+      const next: Scene = { id: newId("s"), title: DEFAULT_TITLE, paragraphs: op.after };
       draft.scenes = [...draft.scenes.slice(0, k), head, star(), next, ...draft.scenes.slice(k + 1)];
       focusId = next.id;
     }
@@ -216,7 +216,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     const at = drafts.findIndex((d) => d.chapter.id === op.target);
     if (!src || at < 0) return { error: t("Chapter not found.") };
     if (src.chapter.unloaded || src.chapter.note) return { error: unavailable(src.chapter) };
-    const scenes = src.scenes.map((s): Scene => ({ id: newId("s"), kind: s.kind, title: s.title, collapsed: false, paragraphs: [...s.paragraphs] }));
+    const scenes = src.scenes.map((s): Scene => ({ id: newId("s"), kind: s.kind, title: s.title, paragraphs: [...s.paragraphs] }));
     const chapter: Chapter = { id: newId("c"), name: `${src.chapter.name}${COPY_SUFFIX}`, unloaded: false, mounted: false, scenes, version: 0 };
     drafts.splice(at + 1, 0, { chapter, scenes, isNew: true, from: src.chapter.filename });
     createdId = chapter.id;
@@ -230,7 +230,6 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       id: newId("s"),
       kind: original.kind,
       title: isAsterism(original) ? original.title : `${original.title}${COPY_SUFFIX}`,
-      collapsed: false,
       paragraphs: [...original.paragraphs]
     };
     const list = dest.scenes.slice();

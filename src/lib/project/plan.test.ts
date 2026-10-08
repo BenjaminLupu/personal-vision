@@ -11,7 +11,7 @@ const chapter = (file: string, name: string, scenes: number): Chapter => ({
   unloaded: false,
   mounted: false,
   savedText: "on disk",
-  scenes: Array.from({ length: scenes }, (_, i) => ({ id: `${file}/s${i}`, title: `S ${name} ${i}`, collapsed: false, paragraphs: [`texte ${name} ${i}`] }))
+  scenes: Array.from({ length: scenes }, (_, i) => ({ id: `${file}/s${i}`, title: `S ${name} ${i}`, paragraphs: [`texte ${name} ${i}`] }))
 });
 const project = () => [chapter("01-alpha.md", "A", 2), chapter("02-beta.md", "B", 2), chapter("03-gamma.md", "C", 1)];
 const ctx = { numbering: DEFAULT_NUMBERING, real: true, now: new Date(2026, 9, 3, 14, 32) };

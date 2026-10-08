@@ -4,7 +4,7 @@ import { neighbourScene } from "./scenes";
 const chapters = [
   { unloaded: false, scenes: [{ id: "a" }, { id: "x1", kind: "asterism" }, { id: "b" }] },
   { unloaded: true, scenes: [] },
-  { unloaded: false, scenes: [{ id: "c", collapsed: true }, { id: "d" }] },
+  { unloaded: false, scenes: [{ id: "d" }] },
   { unloaded: false, scenes: [{ id: "e" }] }
 ];
 
@@ -19,7 +19,7 @@ describe("the scene the arrow keys lead to", () => {
     expect(neighbourScene(chapters, "b", -1)).toEqual({ chapterIndex: 0, sceneId: "a" });
   });
 
-  it("goes on into the next chapter, over a chapter that is only online and a folded scene", () => {
+  it("goes on into the next chapter, over a chapter that is only online", () => {
     expect(neighbourScene(chapters, "b", 1)).toEqual({ chapterIndex: 2, sceneId: "d" });
     expect(neighbourScene(chapters, "d", -1)).toEqual({ chapterIndex: 0, sceneId: "b" });
     expect(neighbourScene(chapters, "d", 1)).toEqual({ chapterIndex: 3, sceneId: "e" });
@@ -31,7 +31,7 @@ describe("the scene the arrow keys lead to", () => {
     expect(neighbourScene(chapters, "nope", 1)).toBeNull();
   });
 
-  it("is none when only asterisms or folded scenes remain", () => {
-    expect(neighbourScene([{ unloaded: false, scenes: [{ id: "a" }, { id: "x", kind: "asterism" }, { id: "f", collapsed: true }] }], "a", 1)).toBeNull();
+  it("is none when only asterisms remain", () => {
+    expect(neighbourScene([{ unloaded: false, scenes: [{ id: "a" }, { id: "x", kind: "asterism" }] }], "a", 1)).toBeNull();
   });
 });
