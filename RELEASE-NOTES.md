@@ -1,5 +1,40 @@
 # PersonalVision — release notes
 
+## 0.1.5 — test build (9 October 2026)
+
+Sixth test build of the portable program, delivered as **`PersonalVision - 0.1.5.exe`** (Windows). This one brings **footnotes**, **raw texts**, **bulleted lists**, the **empty paragraph** and the **import of a Word document**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.1.4
+
+- **Footnotes** (Formatting tab › **¹** button):
+  - A footnote call is a small violet number; the numbers are automatic and run through the whole novel. Hovering a number shows a round bubble that is easier to click.
+  - A click opens the note in a **pane at the foot of the editor**, where it is edited like text (bold, italic with Ctrl+B / Ctrl+I, several paragraphs). The pane has previous / next, delete and close (or Esc); the page follows the note, and the call of the open note is marked in the text.
+  - The text of the notes counts in the signs, and is found and replaced by the search. In the file a note is written `[^label]` and `[^label]: text`.
+  - Project tab: **"Footnote count per scene"** shows in the navigation how many notes each scene holds (off by default).
+  - **Not yet**: footnotes are **not written in the exported Word file**, and Claude does not know them.
+- **Raw text**: text that is in no chapter and no scene, without a title or a number, in a dashed rounded frame. It can be moved, deleted, turned into a scene or a chapter, or cut at the cursor with the **Sc** and **Ch** buttons. It counts in the signs and is exported without a title. In the file it starts with `<!-- raw -->`.
+- **Empty paragraph**: a single empty paragraph is kept (an author's short ellipse). Several in a row become one; one at the start or the end of a scene is removed. In the file it is a line `&nbsp;`; in Word it is a real empty paragraph.
+- **Bulleted lists** (Formatting tab › list button): one level, in scenes and raw texts. Nothing turns into a list by itself when you type "-". Enter makes a new bullet; Enter on an empty bullet ends the list. A bullet counts for one sign and is not searched. Real bullets in the exported Word file.
+- **Import of a Word document** (eye menu › **Import…**, or the **Import** button of the empty screen): a window asks for the `.docx`, an optional **file of correspondence** of styles (YAML, remembered from one time to the next) and an **empty folder**; the result is always a **new project**.
+  - By default "Title" is the title of the project, "Heading 1" a chapter, "Heading 2" a scene; what is outside a chapter becomes a raw text. The footnotes, the bold and italic, and the bullets are kept. A report of the import is shown and saved as `resources/import.md`.
+  - A sample file of correspondence is in the docs (`poissons-rouges.yaml`).
+- **Project tab**: a **Project folder** section shows the path of the project, with buttons to open the folder and to copy the path.
+- **Empty screen**: the buttons are now **New**, **Open**, **Import**, in that order.
+
+### Good to know
+
+- **To re-import**: **the skill has changed** (empty paragraph, raw text and list items): save it again from the Claude tab and import it again in Claude Desktop.
+- An existing file in which a dialogue starts with "- " (a short dash) is read as a list. Files written by PersonalVision protect such lines.
+- Footnotes pasted into a scene are plain text, as any paste is.
+
+### Known limits
+
+- **Not yet checked by hand in this build**: the exported Word file with bullets and empty paragraphs was not opened in Word; the Backspace key at the start of a bullet; the import of a very long document (a whole novel in one raw text).
+- A replacement that covers the call of a note removes the call and leaves the note without a place.
+- A chapter that is "online only" (OneDrive) is not recognized as a raw text until it is downloaded.
+- Not imported from Word: comments, tracked suggestions (the final text is taken), images, tables, numbered lists (the text stays). A prologue becomes "Chapter 1 – Prologue".
+- The limits listed under 0.1.1 to 0.1.4 still apply, except those that were lifted (empty paragraphs).
+
 ## 0.1.4 — test build (7 October 2026)
 
 Fifth test build of the portable program, now delivered as **`PersonalVision - 0.1.4.exe`** (Windows). This one is about **languages**: the interface follows the language of the system, a project has a language of its own, Claude works in the language of the author, and there is a spell checker. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
