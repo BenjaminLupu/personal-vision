@@ -1,0 +1,563 @@
+//! Reading a `.docx` (BACKLOG.md, B28). The interface decides what the document means — which paragraphs are titles,
+//! which are the text; this only reads the file: the paragraphs of the body with the names of their styles, their
+//! text with its bold and italic, and a count of what the import leaves aside (images, tables, comments, notes,
+//! tracked changes…). The text is the text as it reads once the tracked changes are accepted: what was inserted is
+//! there, what was deleted is not.
+
+use crate::error::AppError;
+use quick_xml::events::{BytesStart, Event};
+use quick_xml::XmlVersion;
+use quick_xml::name::QName;
+use quick_xml::Reader;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::Read;
+use std::path::Path;
+
+/// A piece of text of a paragraph with the same emphasis.
+#[derive(Debug, Serialize, Default, Clone, PartialEq, Eq)]
+pub struct Run {
+    pub text: String,
+    pub em: bool,
+    pub strong: bool,
+}
+
+/// A paragraph of the body.
+#[derive(Debug, Serialize, Default, Clone)]
+pub struct Para {
+    /// The names of its style, then of the style it is based on, and so on (`["Prologue/Épilogue", "heading 2", "Normal"]`).
+    pub styles: Vec<String>,
+    pub runs: Vec<Run>,
+}
+
+/// What the import does not take, counted.
+#[derive(Debug, Serialize, Default, Clone)]
+pub struct Ignored {
+    pub images: usize,
+    pub tables: usize,
+    /// Paragraphs of a list (the text is kept, the bullet or the number is not).
+    pub list_paragraphs: usize,
+    /// Paragraphs of a table of contents.
+    pub toc_paragraphs: usize,
+    pub comments: usize,
+    pub footnotes: usize,
+    pub endnotes: usize,
+    pub insertions: usize,
+    pub deletions: usize,
+    pub headers_and_footers: usize,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct StyleCount {
+    pub name: String,
+    pub count: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DocxModel {
+    /// The language of the document (`fr-FR`), when it says one.
+    pub language: Option<String>,
+    pub paragraphs: Vec<Para>,
+    /// The styles the paragraphs use, with how many paragraphs each has (the more used first).
+    pub styles: Vec<StyleCount>,
+    pub ignored: Ignored,
+}
+
+#[derive(Debug, Default, Clone)]
+struct Style {
+    name: String,
+    based_on: Option<String>,
+    bold: Option<bool>,
+    italic: Option<bool>,
+}
+
+type Styles = HashMap<String, Style>;
+
+fn local(name: QName) -> String {
+    name.local_name().as_ref().to_string()
+}
+
+/// The value of an attribute (`w:val`), by its local name.
+fn attr(e: &BytesStart, key: &str) -> Option<String> {
+    e.attributes().flatten().find(|a| a.key.local_name().as_ref() == key).and_then(|a| a.normalized_value(XmlVersion::Implicit1_0).ok().map(|v| v.into_owned()))
+}
+
+/// An on/off property (`<w:b/>`, `<w:b w:val="0"/>`): on unless it says it is off.
+fn on(e: &BytesStart) -> bool {
+    !matches!(attr(e, "val").as_deref(), Some("0" | "false" | "off"))
+}
+
+fn read_part(zip: &mut zip::ZipArchive<File>, name: &str) -> Option<String> {
+    let mut file = zip.by_name(name).ok()?;
+    let mut text = String::new();
+    file.read_to_string(&mut text).ok()?;
+    Some(text)
+}
+
+/// The styles of `word/styles.xml`, and the language of its defaults.
+fn read_styles(xml: &str) -> (Styles, Option<String>) {
+    let mut styles = Styles::new();
+    let mut language = None;
+    let mut reader = Reader::from_str(xml);
+    let mut current: Option<(String, Style)> = None;
+    let mut in_ppr = false;
+    let mut in_defaults = false;
+    while let Ok(event) = reader.read_event() {
+        match event {
+            Event::Start(ref e) | Event::Empty(ref e) => match local(e.name()).as_str() {
+                "style" => current = Some((attr(e, "styleId").unwrap_or_default(), Style::default())),
+                "docDefaults" => in_defaults = true,
+                "pPr" => in_ppr = true,
+                "name" => {
+                    if let Some((_, s)) = current.as_mut() {
+                        s.name = attr(e, "val").unwrap_or_default();
+                    }
+                }
+                "basedOn" => {
+                    if let Some((_, s)) = current.as_mut() {
+                        s.based_on = attr(e, "val");
+                    }
+                }
+                "b" if !in_ppr => {
+                    if let Some((_, s)) = current.as_mut() {
+                        s.bold = Some(on(e));
+                    }
+                }
+                "i" if !in_ppr => {
+                    if let Some((_, s)) = current.as_mut() {
+                        s.italic = Some(on(e));
+                    }
+                }
+                "lang" if in_defaults && language.is_none() => language = attr(e, "val"),
+                _ => {}
+            },
+            Event::End(ref e) => match local(e.name()).as_str() {
+                "style" => {
+                    if let Some((id, s)) = current.take() {
+                        styles.insert(id, s);
+                    }
+                }
+                "docDefaults" => in_defaults = false,
+                "pPr" => in_ppr = false,
+                _ => {}
+            },
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    (styles, language)
+}
+
+/// The names of a style and of those it is based on.
+fn chain(styles: &Styles, id: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut next = Some(id.to_string());
+    while let Some(id) = next {
+        let Some(style) = styles.get(&id) else { break };
+        if names.len() > 12 {
+            break; // (a style that is based on itself)
+        }
+        names.push(if style.name.is_empty() { id.clone() } else { style.name.clone() });
+        next = style.based_on.clone();
+    }
+    names
+}
+
+/// Bold or italic from a style, looking in the styles it is based on when it does not say.
+fn inherited(styles: &Styles, id: &str, pick: fn(&Style) -> Option<bool>) -> Option<bool> {
+    let mut next = Some(id.to_string());
+    for _ in 0..12 {
+        let id = next?;
+        let style = styles.get(&id)?;
+        if let Some(v) = pick(style) {
+            return Some(v);
+        }
+        next = style.based_on.clone();
+    }
+    None
+}
+
+#[derive(Default)]
+struct RunState {
+    text: String,
+    bold: Option<bool>,
+    italic: Option<bool>,
+    style: Option<String>,
+    hidden: bool,
+}
+
+#[derive(Default)]
+struct ParaState {
+    style: Option<String>,
+    list: bool,
+    runs: Vec<Run>,
+}
+
+fn is_toc(names: &[String]) -> bool {
+    names.first().is_some_and(|n| {
+        let n = n.to_lowercase();
+        n.starts_with("toc ") || n == "toc heading" || n == "table of contents" || n == "table of figures"
+    })
+}
+
+fn push_run(runs: &mut Vec<Run>, run: Run) {
+    if run.text.is_empty() {
+        return;
+    }
+    match runs.last_mut() {
+        Some(last) if last.em == run.em && last.strong == run.strong => last.text.push_str(&run.text),
+        _ => runs.push(run),
+    }
+}
+
+/// Reads the paragraph properties until their end: the style, and whether the paragraph is in a list.
+fn read_ppr(reader: &mut Reader<&[u8]>, para: &mut ParaState) {
+    let mut depth = 1;
+    while let Ok(event) = reader.read_event() {
+        match event {
+            Event::Start(ref e) | Event::Empty(ref e) => {
+                match local(e.name()).as_str() {
+                    "pStyle" => para.style = attr(e, "val"),
+                    "numPr" => para.list = true,
+                    _ => {}
+                }
+                if matches!(event, Event::Start(_)) {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => {
+                depth -= 1;
+                if depth == 0 {
+                    return;
+                }
+            }
+            Event::Eof => return,
+            _ => {}
+        }
+    }
+}
+
+/// Reads the properties of a run until their end.
+fn read_rpr(reader: &mut Reader<&[u8]>, run: &mut RunState) {
+    let mut depth = 1;
+    while let Ok(event) = reader.read_event() {
+        match event {
+            Event::Start(ref e) | Event::Empty(ref e) => {
+                match local(e.name()).as_str() {
+                    "b" => run.bold = Some(on(e)),
+                    "i" => run.italic = Some(on(e)),
+                    "rStyle" => run.style = attr(e, "val"),
+                    "vanish" => run.hidden = on(e),
+                    _ => {}
+                }
+                if matches!(event, Event::Start(_)) {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => {
+                depth -= 1;
+                if depth == 0 {
+                    return;
+                }
+            }
+            Event::Eof => return,
+            _ => {}
+        }
+    }
+}
+
+fn read_body(xml: &str, styles: &Styles, ignored: &mut Ignored) -> Vec<Para> {
+    let mut reader = Reader::from_str(xml);
+    let mut paragraphs: Vec<Para> = Vec::new();
+    let mut para: Option<ParaState> = None;
+    let mut run: Option<RunState> = None;
+    let mut in_text = false;
+
+    let finish_run = |run: RunState, para: &mut ParaState| {
+        if run.hidden {
+            return;
+        }
+        let para_style = para.style.as_deref();
+        let resolve = |own: Option<bool>, pick: fn(&Style) -> Option<bool>| {
+            own.or_else(|| run.style.as_deref().and_then(|s| inherited(styles, s, pick))).or_else(|| para_style.and_then(|s| inherited(styles, s, pick))).unwrap_or(false)
+        };
+        let strong = resolve(run.bold, |s| s.bold);
+        let em = resolve(run.italic, |s| s.italic);
+        push_run(&mut para.runs, Run { text: run.text, em, strong });
+    };
+    let finish_para = |para: ParaState, paragraphs: &mut Vec<Para>, ignored: &mut Ignored| {
+        let names = para.style.as_deref().map(|s| chain(styles, s)).unwrap_or_default();
+        if is_toc(&names) {
+            ignored.toc_paragraphs += 1;
+            return;
+        }
+        let heading_like = names.iter().any(|n| {
+            let n = n.to_lowercase();
+            n.starts_with("heading") || n == "title"
+        });
+        if para.list && !heading_like {
+            ignored.list_paragraphs += 1;
+        }
+        paragraphs.push(Para { styles: names, runs: para.runs });
+    };
+
+    while let Ok(event) = reader.read_event() {
+        match event {
+            Event::Start(ref e) | Event::Empty(ref e) => {
+                let start = matches!(event, Event::Start(_));
+                let name = local(e.name());
+                match name.as_str() {
+                    // what the import leaves aside: counted, and not read
+                    "tbl" | "drawing" | "pict" | "object" | "AlternateContent" | "sectPr" | "del" | "moveFrom" | "txbxContent" => {
+                        match name.as_str() {
+                            "tbl" => ignored.tables += 1,
+                            "drawing" | "pict" | "object" | "AlternateContent" => ignored.images += 1,
+                            "del" | "moveFrom" => ignored.deletions += 1,
+                            _ => {}
+                        }
+                        if start {
+                            let end = e.name().as_ref().to_string();
+                            let _ = reader.read_to_end(QName(&end));
+                        }
+                    }
+                    "ins" | "moveTo" => ignored.insertions += 1,
+                    "p" => {
+                        if start {
+                            para = Some(ParaState::default());
+                        } else {
+                            paragraphs.push(Para::default());
+                        }
+                    }
+                    "pPr" if start => {
+                        if let Some(p) = para.as_mut() {
+                            read_ppr(&mut reader, p);
+                        }
+                    }
+                    "r" if start => run = Some(RunState::default()),
+                    "rPr" if start => {
+                        if let Some(r) = run.as_mut() {
+                            read_rpr(&mut reader, r);
+                        }
+                    }
+                    "t" if start => in_text = true,
+                    "tab" | "cr" => {
+                        if let Some(r) = run.as_mut() {
+                            r.text.push(' ');
+                        }
+                    }
+                    "br" => {
+                        // a line break inside a paragraph becomes a space; a page or column break is nothing
+                        if let Some(r) = run.as_mut() {
+                            if !matches!(attr(e, "type").as_deref(), Some("page" | "column")) {
+                                r.text.push(' ');
+                            }
+                        }
+                    }
+                    "noBreakHyphen" => {
+                        if let Some(r) = run.as_mut() {
+                            r.text.push('\u{2011}');
+                        }
+                    }
+                    "footnoteReference" => ignored.footnotes += 1,
+                    "endnoteReference" => ignored.endnotes += 1,
+                    "commentReference" => ignored.comments += 1,
+                    _ => {}
+                }
+            }
+            Event::End(ref e) => match local(e.name()).as_str() {
+                "t" => in_text = false,
+                "r" => {
+                    if let (Some(r), Some(p)) = (run.take(), para.as_mut()) {
+                        finish_run(r, p);
+                    }
+                }
+                "p" => {
+                    if let Some(p) = para.take() {
+                        finish_para(p, &mut paragraphs, ignored);
+                    }
+                }
+                _ => {}
+            },
+            Event::Text(ref t) if in_text => {
+                if let Some(r) = run.as_mut() {
+                    r.text.push_str(&t.xml10_content());
+                }
+            }
+            Event::CData(ref t) if in_text => {
+                if let Some(r) = run.as_mut() {
+                    r.text.push_str(t);
+                }
+            }
+            Event::GeneralRef(ref r) if in_text => {
+                let text = match r.resolve_char_ref() {
+                    Ok(Some(c)) => Some(c.to_string()),
+                    _ => match r.as_ref() {
+                        "amp" => Some("&".into()),
+                        "lt" => Some("<".into()),
+                        "gt" => Some(">".into()),
+                        "quot" => Some("\"".into()),
+                        "apos" => Some("'".into()),
+                        _ => None,
+                    },
+                };
+                if let (Some(text), Some(run)) = (text, run.as_mut()) {
+                    run.text.push_str(&text);
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    paragraphs
+}
+
+/// Reads a small UTF-8 text file (a file of correspondence of styles, B29): no more than a megabyte, without its byte order mark.
+pub fn read_text_file(path: &Path) -> Result<String, AppError> {
+    let bytes = std::fs::read(path)?;
+    if bytes.len() > 1_000_000 {
+        return Err(AppError::new("too-big", "This file is too big to be a file of correspondence of styles."));
+    }
+    let text = String::from_utf8(bytes).map_err(|_| AppError::new("not-utf8", "This file is not a UTF-8 text file."))?;
+    Ok(text.strip_prefix('\u{feff}').map(str::to_string).unwrap_or(text))
+}
+
+/// Reads a `.docx`: its paragraphs, their styles and their text.
+pub fn read_docx(path: &Path) -> Result<DocxModel, AppError> {
+    let file = File::open(path)?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|_| AppError::new("not-docx", "This file is not a Word document (.docx). An older .doc file must be saved as .docx first."))?;
+    let document = read_part(&mut zip, "word/document.xml").ok_or_else(|| AppError::new("not-docx", "This file is not a Word document (.docx): it has no text."))?;
+    let (styles, language) = read_styles(&read_part(&mut zip, "word/styles.xml").unwrap_or_default());
+
+    let mut ignored = Ignored::default();
+    ignored.headers_and_footers = zip.file_names().filter(|n| (n.starts_with("word/header") || n.starts_with("word/footer")) && n.ends_with(".xml")).count();
+    let paragraphs = read_body(&document, &styles, &mut ignored);
+
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for p in &paragraphs {
+        *counts.entry(p.styles.first().cloned().unwrap_or_else(|| "Normal".into())).or_default() += 1;
+    }
+    let mut styles: Vec<StyleCount> = counts.into_iter().map(|(name, count)| StyleCount { name, count }).collect();
+    styles.sort_by(|a, b| b.count.cmp(&a.count).then(a.name.cmp(&b.name)));
+    Ok(DocxModel { language, paragraphs, styles, ignored })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use tempfile::tempdir;
+    use zip::write::SimpleFileOptions;
+
+    const STYLES: &str = r#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+<w:style w:type="paragraph" w:styleId="Titre2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:rPr><w:b/></w:rPr></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="Prologue"><w:name w:val="Prologue/Épilogue"/><w:basedOn w:val="Titre2"/></w:style>
+<w:style w:type="paragraph" w:styleId="Ecrits"><w:name w:val="Écrits tiers"/><w:basedOn w:val="Normal"/><w:rPr><w:i/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="TM1"><w:name w:val="toc 1"/><w:basedOn w:val="Normal"/></w:style>
+<w:style w:type="character" w:styleId="Fort"><w:name w:val="Strong"/><w:rPr><w:b/></w:rPr></w:style>
+</w:styles>"#;
+
+    fn docx(body: &str) -> (tempfile::TempDir, std::path::PathBuf) {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("test.docx");
+        let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+        let options = SimpleFileOptions::default();
+        zip.start_file("word/document.xml", options).unwrap();
+        write!(zip, r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="x"><w:body>{body}</w:body></w:document>"#).unwrap();
+        zip.start_file("word/styles.xml", options).unwrap();
+        zip.write_all(STYLES.as_bytes()).unwrap();
+        zip.start_file("word/header1.xml", options).unwrap();
+        zip.write_all(b"<w:hdr/>").unwrap();
+        zip.finish().unwrap();
+        (dir, path)
+    }
+
+    fn p(style: Option<&str>, runs: &str) -> String {
+        let ppr = style.map(|s| format!(r#"<w:pPr><w:pStyle w:val="{s}"/></w:pPr>"#)).unwrap_or_default();
+        format!("<w:p>{ppr}{runs}</w:p>")
+    }
+
+    #[test]
+    fn it_reads_the_paragraphs_with_the_names_of_their_styles_and_the_language() {
+        let (_dir, path) = docx(&(p(Some("Prologue"), "<w:r><w:t>Prologue</w:t></w:r>") + &p(None, "<w:r><w:t>Un texte.</w:t></w:r>")));
+        let model = read_docx(&path).unwrap();
+        assert_eq!(model.language.as_deref(), Some("fr-FR"));
+        assert_eq!(model.paragraphs[0].styles, ["Prologue/Épilogue", "heading 2", "Normal"]);
+        assert!(model.paragraphs[1].styles.is_empty());
+        assert_eq!(model.paragraphs[1].runs, [Run { text: "Un texte.".into(), em: false, strong: false }]);
+        assert_eq!(model.styles.iter().map(|s| (s.name.as_str(), s.count)).collect::<Vec<_>>(), [("Normal", 1), ("Prologue/Épilogue", 1)]);
+        assert_eq!(model.ignored.headers_and_footers, 1);
+    }
+
+    #[test]
+    fn it_keeps_bold_and_italic_from_the_run_the_character_style_and_the_paragraph_style() {
+        let runs = r#"<w:r><w:t xml:space="preserve">a </w:t></w:r><w:r><w:rPr><w:b/><w:i/></w:rPr><w:t>b</w:t></w:r><w:r><w:rPr><w:rStyle w:val="Fort"/></w:rPr><w:t> c</w:t></w:r><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t> d</w:t></w:r>"#;
+        let (_dir, path) = docx(&(p(None, runs) + &p(Some("Ecrits"), "<w:r><w:t>lettre</w:t></w:r>")));
+        let model = read_docx(&path).unwrap();
+        let flags = |i: usize| model.paragraphs[i].runs.iter().map(|r| (r.text.as_str(), r.em, r.strong)).collect::<Vec<_>>();
+        assert_eq!(flags(0), [("a ", false, false), ("b", true, true), (" c", false, true), (" d", false, false)]);
+        assert_eq!(flags(1), [("lettre", true, false)]); // italic by the style of the paragraph
+    }
+
+    #[test]
+    fn it_takes_the_text_as_it_reads_with_the_tracked_changes_accepted() {
+        let runs = r#"<w:r><w:t>Avant </w:t></w:r><w:ins w:id="1"><w:r><w:t>ajout</w:t></w:r></w:ins><w:del w:id="2"><w:r><w:delText> supprimé</w:delText></w:r></w:del><w:r><w:t> fin</w:t></w:r>"#;
+        let (_dir, path) = docx(&p(None, runs));
+        let model = read_docx(&path).unwrap();
+        assert_eq!(model.paragraphs[0].runs[0].text, "Avant ajout fin");
+        assert_eq!((model.ignored.insertions, model.ignored.deletions), (1, 1));
+    }
+
+    #[test]
+    fn a_tab_and_a_line_break_become_a_space_and_a_page_break_nothing() {
+        let runs = r#"<w:r><w:tab/><w:t>a</w:t><w:br/><w:t>b</w:t><w:br w:type="page"/><w:t>c &amp; d</w:t></w:r>"#;
+        let (_dir, path) = docx(&p(None, runs));
+        assert_eq!(read_docx(&path).unwrap().paragraphs[0].runs[0].text, " a bc & d");
+    }
+
+    #[test]
+    fn it_leaves_aside_tables_images_lists_contents_and_notes_and_counts_them() {
+        let body = p(Some("TM1"), "<w:r><w:t>Chapitre 1 .... 3</w:t></w:r>")
+            + "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>cellule</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+            + &p(None, r#"<w:r><w:drawing><wp:inline xmlns:wp="x"/></w:drawing></w:r><w:r><w:t>Avec image</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:commentReference w:id="0"/></w:r>"#)
+            + r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="3"/></w:numPr></w:pPr><w:r><w:t>Une puce</w:t></w:r></w:p>"#;
+        let (_dir, path) = docx(&body);
+        let model = read_docx(&path).unwrap();
+        let texts: Vec<String> = model.paragraphs.iter().map(|p| p.runs.iter().map(|r| r.text.clone()).collect()).collect();
+        assert_eq!(texts, ["Avec image", "Une puce"]);
+        let i = &model.ignored;
+        assert_eq!((i.toc_paragraphs, i.tables, i.images, i.footnotes, i.comments, i.list_paragraphs), (1, 1, 1, 1, 1, 1));
+    }
+
+    /// A real document, to see what is read from it: `PV_DOCX=C:\…\book.docx cargo test --lib reads_a_real_document -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn reads_a_real_document() {
+        let Ok(path) = std::env::var("PV_DOCX") else { return };
+        let model = read_docx(Path::new(&path)).unwrap();
+        println!("language {:?}, {} paragraphs, ignored {:?}", model.language, model.paragraphs.len(), model.ignored);
+        for s in model.styles.iter().take(12) {
+            println!("  {:>5}  {}", s.count, s.name);
+        }
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_docx_is_refused() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("x.docx");
+        std::fs::write(&path, "pas un zip").unwrap();
+        assert_eq!(read_docx(&path).unwrap_err().code, "not-docx");
+    }
+
+    #[test]
+    fn a_file_of_correspondence_is_read_without_its_byte_order_mark_and_only_as_utf8() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("styles.yaml");
+        std::fs::write(&path, "\u{feff}chapter: [\"Titre 2\"]\n").unwrap();
+        assert_eq!(read_text_file(&path).unwrap(), "chapter: [\"Titre 2\"]\n");
+        std::fs::write(&path, [0xff, 0xfe, 0x41]).unwrap();
+        assert_eq!(read_text_file(&path).unwrap_err().code, "not-utf8");
+    }
+}

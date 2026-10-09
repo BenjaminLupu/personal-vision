@@ -13,6 +13,8 @@ import { settings } from "$lib/stores/settings.svelte";
 import { DEFAULT_TITLE, parseChapter, type ParsedChapter } from "./markdown";
 import { newChapterSlug, numberingFor, parseNumbering, stylesFor, type Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
+import { buildImport, DEFAULT_STYLE_MAP, type StyleMap } from "$lib/import/docx";
+import { parseStyleMap } from "$lib/import/styleMap";
 import { parseProjectMeta, serializeProjectMeta, type TextLanguage } from "./meta";
 import { filenameFor } from "./plan";
 import { clearGlobalUndo } from "$lib/search/apply";
@@ -120,6 +122,93 @@ export async function newProject() {
     return;
   }
   await openProject(path);
+}
+
+const STYLE_MAP_KEY = "pv-import-style-map";
+const lastStyleMap = (): string | undefined => {
+  try {
+    return localStorage.getItem(STYLE_MAP_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+};
+const rememberStyleMap = (path: string) => {
+  try {
+    localStorage.setItem(STYLE_MAP_KEY, path);
+  } catch {
+    /* unavailable: it will not be remembered */
+  }
+};
+
+/** The styles of the document that mean a title, a chapter, a scene, an asterism: asked for at each import (BACKLOG.md, B29).
+ * Null when the import is given up; the styles of Word when the author has no file of correspondence. */
+async function chooseStyleMap(): Promise<{ map: StyleMap; problems: string[] } | null> {
+  const message =
+    t("Do you have a file of correspondence of the styles for this document?") +
+    "\n\n" +
+    t("Without one, the styles of Word are used: “Title” for the title of the book, “Heading 1” for the chapters, “Heading 2” for the scenes.");
+  if (!(await api.askBetween(message, t("Import"), t("Choose a file…"), t("No: the styles of Word")))) return { map: DEFAULT_STYLE_MAP, problems: [] };
+  const file = await api.pickStyleMapFile(lastStyleMap());
+  if (!file) return null;
+  try {
+    const parsed = parseStyleMap(await api.readTextFile(file));
+    rememberStyleMap(file);
+    return parsed;
+  } catch (e) {
+    toast.show(t("File of correspondence: {error}", { error: api.describeError(e) }));
+    return null;
+  }
+}
+
+/** Importer: a Word document becomes a new project (BACKLOG.md, B28), in an empty folder chosen in the native box. Nothing
+ * existing is touched: what is open is saved and replaced, as for a new project. */
+export async function importWord() {
+  if (!api.inTauri()) {
+    toast.show(t("Importing a document needs the application (not the browser)."));
+    return;
+  }
+  if (!(await confirmLeaving(t("Change project")))) return;
+  const file = await api.pickDocxFile();
+  if (!file) return;
+  const styles = await chooseStyleMap();
+  if (!styles) return;
+  const path = await api.pickProjectFolder(t("Import: choose an empty folder for the new project"));
+  if (!path) return;
+  if (doc.hasUnsaved && !(await save.saveAll())) {
+    toast.show(t("Import cancelled: some changes could not be saved."));
+    return;
+  }
+  let result;
+  try {
+    result = buildImport(await api.importDocx(file), { interfaceLanguage: settings.language, styleMap: styles.map });
+  } catch (e) {
+    toast.show(api.describeError(e));
+    return;
+  }
+  if (!result) {
+    toast.show(t("There is no text to import in this document."));
+    return;
+  }
+  try {
+    const [first, ...more] = result.files;
+    await api.createProject(path, first.filename, first.text, result.meta, result.styles, more);
+  } catch (e) {
+    toast.show(api.describeError(e));
+    return;
+  }
+  if (!(await openProject(path))) return;
+  const { chapters, scenes, rawTexts } = result.counts;
+  const said = t("Imported: {chapters}, {scenes}, {raw}.", {
+    chapters: tn(chapters, "{n} chapter", "{n} chapters"),
+    scenes: tn(scenes, "{n} scene", "{n} scenes"),
+    raw: tn(rawTexts, "{n} raw text", "{n} raw texts")
+  });
+  // what in the file of correspondence did not fit: a style that the document does not have, a word that is not a role
+  const warnings = [
+    ...(result.notFound.length ? [t("Styles not found in the document: {names}.", { names: result.notFound.map((n) => `“${n}”`).join(", ") })] : []),
+    ...styles.problems.map((p) => p + ".")
+  ];
+  toast.show([said, ...warnings].join(" "));
 }
 
 /** Fermer: the project is closed, the editor stays and goes back to its empty state. What was typed

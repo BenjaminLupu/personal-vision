@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
+import type { DocxModel } from "$lib/import/docx";
 
 export type FileState = "local" | "online-only";
 export type ChapterFile = { filename: string; state: FileState };
@@ -87,6 +88,12 @@ export async function confirmAction(message: string, title: string, okLabel: str
   return ask(message, { title, kind: "warning", okLabel, cancelLabel: t("Cancel") });
 }
 
+/** A question with two answers of its own (neither is "Cancel"); a plain browser confirm outside the app. */
+export async function askBetween(message: string, title: string, okLabel: string, cancelLabel: string): Promise<boolean> {
+  if (!inTauri()) return window.confirm(message);
+  return ask(message, { title, kind: "info", okLabel, cancelLabel });
+}
+
 /** Asks before a global replacement; a plain browser confirm outside the app. */
 export async function confirmReplaceAll(message: string): Promise<boolean> {
   if (!inTauri()) return window.confirm(message);
@@ -94,8 +101,23 @@ export async function confirmReplaceAll(message: string): Promise<boolean> {
 }
 
 /** Writes the first chapter of a new project into an empty folder (the folder is then opened). */
-export const createProject = (path: string, filename: string, text: string, meta: string | null = null, styles: string | null = null) =>
-  invoke<void>("create_project", { path, filename, text, meta, styles });
+export const createProject = (path: string, filename: string, text: string, meta: string | null = null, styles: string | null = null, more: { filename: string; text: string }[] = []) =>
+  invoke<void>("create_project", { path, filename, text, meta, styles, more });
+
+/** Reads a Word document: its paragraphs, their styles and their text (see src-tauri/src/import.rs). */
+export const importDocx = (path: string) => invoke<DocxModel>("import_docx", { path });
+/** A small text file chosen by the author (a file of correspondence of styles). */
+export const readTextFile = (path: string) => invoke<string>("read_text_file", { path });
+/** The native box to pick the file of correspondence of an import; it opens where the last one was. */
+export async function pickStyleMapFile(defaultPath?: string): Promise<string | null> {
+  const picked = await open({ multiple: false, directory: false, title: t("Choose the file of correspondence of the styles"), defaultPath, filters: [{ name: t("File of correspondence"), extensions: ["yaml", "yml", "txt"] }] });
+  return typeof picked === "string" ? picked : null;
+}
+/** The native box to pick the Word document to import. */
+export async function pickDocxFile(): Promise<string | null> {
+  const picked = await open({ multiple: false, directory: false, title: t("Import a Word document"), filters: [{ name: t("Word document"), extensions: ["docx"] }] });
+  return typeof picked === "string" ? picked : null;
+}
 
 /** The native folder box (it lets the user create a folder, which is how a new project gets its place). */
 export async function pickProjectFolder(title = t("Open a project")): Promise<string | null> {

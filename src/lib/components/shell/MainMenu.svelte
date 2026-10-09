@@ -4,7 +4,7 @@
   import { mainMenu } from "$lib/stores/mainMenu.svelte";
   import { panels } from "$lib/stores/panels.svelte";
   import { rightTabs, TAB_ICONS, TAB_NAMES, tabTitle, type TabName } from "$lib/stores/rightTabs.svelte";
-  import { closeProject, newProject, openProject, openProjectFromDialog } from "$lib/project/session";
+  import { closeProject, importWord, newProject, openProject, openProjectFromDialog } from "$lib/project/session";
   import { recent } from "$lib/stores/recent.svelte";
   import { splitPath } from "$lib/project/recent";
   import { doc } from "$lib/stores/document.svelte";
@@ -128,6 +128,13 @@
     >
       {t("Recent projects")}<span class="kbd"><Icon name="right" size={14} /></span>
     </button>
+    <button
+      class="item"
+      onclick={() => {
+        mainMenu.close();
+        void importWord();
+      }}>{t("Import")}</button
+    >
     <button
       class="item"
       class:disabled={!doc.project}

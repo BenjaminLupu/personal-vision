@@ -111,6 +111,13 @@ function protectBlockStart(md: string): string {
   return md.replace(/^(\d+)([.)])(\s)/, "$1\\$2$3");
 }
 
+/** A paragraph from outside (an imported Word document) as Markdown: its bold and italic kept, the characters that mean
+ * something in Markdown escaped, the start of the paragraph protected. An empty paragraph is the empty string. */
+export function runsToMarkdown(runs: { text: string; em: boolean; strong: boolean }[]): string {
+  const text = serializeSegs(runs.map((r) => ({ text: r.text, em: r.em, strong: r.strong }))).trim();
+  return text ? protectBlockStart(text) : "";
+}
+
 /** Blocks of a scene as Markdown. An empty paragraph is a block of its own, the empty string (B26): one at a time, none
  * at either end (see `tidyEmpties`). With `empty: false` they are dropped: the text of a note, and the one paragraph
  * of a replacement, where a paragraph left empty is no paragraph at all. */

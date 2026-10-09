@@ -2676,6 +2676,7 @@ version = "0.1.4"
 dependencies = [
  "chrono",
  "notify",
+ "quick-xml 0.42.0",
  "serde",
  "serde_json",
  "serde_yaml",

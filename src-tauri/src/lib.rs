@@ -2,6 +2,7 @@ mod cli;
 mod docx;
 mod error;
 mod exchange;
+mod import;
 mod instance_lock;
 mod project;
 mod skill;
@@ -108,10 +109,35 @@ fn write_chapter(filename: String, text: String, state: State<AppState>) -> Resu
     project::write_chapter(&open.root, &filename, &text)
 }
 
+/// Reads a Word document (B28): its paragraphs, their styles and their text; the interface works out the rest.
+#[tauri::command]
+async fn import_docx(path: String) -> Result<import::DocxModel, AppError> {
+    import::read_docx(std::path::Path::new(&path))
+}
+
+/// Reads a small text file chosen by the author (a file of correspondence for an import, B29).
+#[tauri::command]
+fn read_text_file(path: String) -> Result<String, AppError> {
+    import::read_text_file(std::path::Path::new(&path))
+}
+
 /// Creates the first chapter of a new project in an empty folder (the interface then opens it).
 #[tauri::command]
-fn create_project(path: String, filename: String, text: String, meta: Option<String>, styles: Option<String>) -> Result<(), AppError> {
-    project::create_project(std::path::Path::new(&path), &filename, &text, meta.as_deref(), styles.as_deref())
+fn create_project(path: String, filename: String, text: String, meta: Option<String>, styles: Option<String>, more: Option<Vec<ChapterOut>>) -> Result<(), AppError> {
+    let root = std::path::Path::new(&path);
+    project::create_project(root, &filename, &text, meta.as_deref(), styles.as_deref())?;
+    // the other chapter files of a project made from a Word document (B28)
+    for chapter in more.unwrap_or_default() {
+        project::write_chapter(root, &chapter.filename, &chapter.text)?;
+    }
+    Ok(())
+}
+
+/// A chapter file to write when a project is created.
+#[derive(serde::Deserialize)]
+struct ChapterOut {
+    filename: String,
+    text: String,
 }
 
 #[tauri::command]
@@ -205,7 +231,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, export_skill, export_docx, open_project_folder, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, export_skill, export_docx, import_docx, read_text_file, open_project_folder, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

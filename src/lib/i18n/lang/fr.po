@@ -1046,3 +1046,58 @@ msgstr "Sc"
 
 msgid "Ch"
 msgstr "Cp"
+
+msgid "Import"
+msgstr "Importer"
+
+msgid "Import a Word document"
+msgstr "Importer un document Word"
+
+msgid "Importing a document needs the application (not the browser)."
+msgstr "Importer un document demande l’application (pas le navigateur)."
+
+msgid "Import: choose an empty folder for the new project"
+msgstr "Importer : choisissez un dossier vide pour le nouveau projet"
+
+msgid "Import cancelled: some changes could not be saved."
+msgstr "Import annulé : des modifications n’ont pas pu être enregistrées."
+
+msgid "There is no text to import in this document."
+msgstr "Ce document ne contient pas de texte à importer."
+
+msgid "Imported: {chapters}, {scenes}, {raw}."
+msgstr "Importé : {chapters}, {scenes}, {raw}."
+
+msgid "{n} scene"
+msgid_plural "{n} scenes"
+msgstr[0] "{n} scène"
+msgstr[1] "{n} scènes"
+
+msgid "{n} raw text"
+msgid_plural "{n} raw texts"
+msgstr[0] "{n} texte brut"
+msgstr[1] "{n} textes bruts"
+
+msgid "Do you have a file of correspondence of the styles for this document?"
+msgstr "Avez-vous un fichier de correspondance des styles pour ce document ?"
+
+msgid "Without one, the styles of Word are used: “Title” for the title of the book, “Heading 1” for the chapters, “Heading 2” for the scenes."
+msgstr "Sans fichier, on utilise les styles de Word : « Titre » pour le titre du livre, « Titre 1 » pour les chapitres, « Titre 2 » pour les scènes."
+
+msgid "Choose a file…"
+msgstr "Choisir un fichier…"
+
+msgid "No: the styles of Word"
+msgstr "Non : les styles de Word"
+
+msgid "File of correspondence: {error}"
+msgstr "Fichier de correspondance : {error}"
+
+msgid "Styles not found in the document: {names}."
+msgstr "Styles introuvables dans le document : {names}."
+
+msgid "Choose the file of correspondence of the styles"
+msgstr "Choisissez le fichier de correspondance des styles"
+
+msgid "File of correspondence"
+msgstr "Fichier de correspondance"

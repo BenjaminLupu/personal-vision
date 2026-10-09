@@ -1,0 +1,258 @@
+// Importing a Word document (BACKLOG.md, B28): from the paragraphs that the backend reads in a `.docx` — each with the
+// names of its styles and its text — to the files of a new project. Pure: it takes the model and says what the files
+// hold; the session writes them. A new project is always made; nothing existing is touched.
+//
+// What a paragraph is comes from its style: the title of the book, a chapter, a scene, an asterism, or text. The
+// default (no file of correspondence) is Word's own: "Title", "Heading 1" is a chapter, "Heading 2" a scene, the
+// other headings are text. A style based on one of these counts as it (a "Prologue" made from "Heading 2" is a scene).
+// What is not in a chapter or a scene is a raw text (B27), to be put in order afterwards.
+import { runsToMarkdown } from "$lib/editor/convert";
+import { DEFAULT_STYLE_MAP, canonicalStyle, type StyleMap } from "./styleMap";
+import { DEFAULT_TITLE } from "$lib/project/markdown";
+import { serializeProjectMeta, type TextLanguage } from "$lib/project/meta";
+import { tidyEmpties } from "$lib/project/paragraphs";
+import { filenameFor } from "$lib/project/plan";
+import { countScenes } from "$lib/project/scenes";
+import { serializeChapter } from "$lib/project/serialize";
+import { newChapterSlug, numberingFor, stylesFor } from "$lib/project/styles";
+
+export type DocxRun = { text: string; em: boolean; strong: boolean };
+export type DocxPara = { styles: string[]; runs: DocxRun[] };
+export type DocxModel = {
+  language: string | null;
+  paragraphs: DocxPara[];
+  styles: { name: string; count: number }[];
+  ignored: {
+    images: number;
+    tables: number;
+    list_paragraphs: number;
+    toc_paragraphs: number;
+    comments: number;
+    footnotes: number;
+    endnotes: number;
+    insertions: number;
+    deletions: number;
+    headers_and_footers: number;
+  };
+};
+
+export { DEFAULT_STYLE_MAP, type StyleMap };
+
+type Role = "title" | "chapter" | "scene" | "asterism";
+const norm = canonicalStyle;
+
+/** The role of a paragraph: the first of its styles — its own, then those it is based on — that a role names. */
+function roleOf(styles: string[], map: StyleMap): Role | null {
+  for (const style of styles) {
+    for (const role of ["title", "chapter", "scene", "asterism"] as Role[]) {
+      if (map[role].some((n) => norm(n) === norm(style))) return role;
+    }
+  }
+  return null;
+}
+
+// ---------- the text of a paragraph ----------
+
+/** The runs of a paragraph without the stray spaces: no double space, none at either end. */
+export function tidyRuns(runs: DocxRun[]): DocxRun[] {
+  const out: DocxRun[] = [];
+  let previousEndsWithSpace = true; // (nothing before the first run: its leading spaces go)
+  for (const run of runs) {
+    let text = run.text.replace(/ {2,}/g, " ");
+    if (previousEndsWithSpace) text = text.replace(/^ +/, "");
+    if (!text) continue;
+    previousEndsWithSpace = text.endsWith(" ");
+    out.push({ ...run, text });
+  }
+  const last = out[out.length - 1];
+  if (last) {
+    last.text = last.text.replace(/ +$/, "");
+    if (!last.text) out.pop();
+  }
+  return out;
+}
+
+const plainOf = (runs: DocxRun[]) => tidyRuns(runs).map((r) => r.text).join("");
+
+const ROMAN = /^M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
+
+/** A title without the number written in it ("Chapitre 3 – Le port", "III. Le port", "-3- Le port"): the application numbers by itself. */
+export function stripImportedNumber(title: string): string {
+  let t = title.trim();
+  const worded = /^(?:chapitre|chapter|chap\.?|partie|part|sc[èe]ne|sc\.?|acte|act)\s+(\d{1,3}|[ivxlcdm]{1,8})\b\s*[-–—:.)]*\s*/i.exec(t);
+  if (worded) return t.slice(worded[0].length).trim();
+  const own = /^-\d{1,3}-\s*/.exec(t); // the numbering of a scene of the application
+  if (own) return t.slice(own[0].length).trim();
+  const bare = /^(\d{1,3}|[IVXLCDM]{2,8})\s*(?:[.)]|[-–—:])\s+/.exec(t);
+  if (bare && (/^\d/.test(bare[1]) || ROMAN.test(bare[1]))) t = t.slice(bare[0].length);
+  return t.trim();
+}
+
+const slugify = (title: string) =>
+  title
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/g, "");
+
+// ---------- from paragraphs to files ----------
+
+type Item = { role: Role | "text"; title: string; markdown: string };
+type OutScene = { title: string; paragraphs: string[]; kind?: "asterism" | "raw" };
+type OutFile = { raw: boolean; name: string; scenes: OutScene[] };
+
+export type ImportOptions = {
+  /** The language of the interface: the language of the text when the document does not say French or English. */
+  interfaceLanguage: TextLanguage;
+  styleMap?: StyleMap;
+};
+
+export type ImportResult = {
+  /** Styles of the file of correspondence that the document does not have (a typing mistake, most likely). */
+  notFound: string[];
+  files: { filename: string; text: string }[];
+  /** The text of `resources/project.yaml` and of `resources/styles.yaml` (null: none). */
+  meta: string;
+  styles: string | null;
+  language: TextLanguage;
+  projectTitle: string;
+  counts: { chapters: number; scenes: number; rawTexts: number };
+};
+
+/** The language of the text: the one the document declares when it is French or English, else the interface's. */
+export function languageOf(declared: string | null, interfaceLanguage: TextLanguage): TextLanguage {
+  const code = (declared ?? "").toLowerCase();
+  if (code.startsWith("fr")) return "fr";
+  if (code.startsWith("en")) return "en";
+  return interfaceLanguage;
+}
+
+const isBlank = (md: string) => md === "";
+
+/** The project that a Word document makes, as files; null when there is no text in it. */
+export function buildImport(model: DocxModel, options: ImportOptions): ImportResult | null {
+  const map = options.styleMap ?? DEFAULT_STYLE_MAP;
+  const language = languageOf(model.language, options.interfaceLanguage);
+
+  // 1. what each paragraph is
+  let projectTitle = "";
+  const items: Item[] = [];
+  for (const para of model.paragraphs) {
+    const role = roleOf(para.styles, map);
+    const plain = plainOf(para.runs);
+    if (role === "title" && !projectTitle && plain) {
+      projectTitle = plain;
+      continue;
+    }
+    if (role === "chapter" || role === "scene") {
+      items.push({ role, title: stripImportedNumber(plain) || DEFAULT_TITLE, markdown: plain });
+      continue;
+    }
+    if (role === "asterism" && /^[*\s]*$/.test(plain)) {
+      items.push({ role: "asterism", title: "*", markdown: "" });
+      continue;
+    }
+    items.push({ role: "text", title: "", markdown: runsToMarkdown(tidyRuns(para.runs)) });
+  }
+
+  // 2. how they are laid out: chapters, scenes only (a project without chapters), or no structure at all
+  const hasChapters = items.some((i) => i.role === "chapter");
+  const hasScenes = items.some((i) => i.role === "scene");
+  const files: OutFile[] = [];
+  const plainParagraph = (item: Item): string => (item.role === "asterism" || item.role === "chapter" || item.role === "scene" ? runsToMarkdown([{ text: item.role === "asterism" ? "*" : item.markdown, em: false, strong: false }]) : item.markdown);
+
+  if (!hasChapters && !hasScenes) {
+    files.push({ raw: true, name: DEFAULT_TITLE, scenes: [{ kind: "raw", title: "", paragraphs: items.map(plainParagraph) }] });
+  } else {
+    // text outside a chapter (before the first one): a raw text of its own, headings of scenes included, as text
+    let chapter: OutFile | null = null;
+    let scene: OutScene | null = null;
+    let afterAsterism = false; // what follows an asterism is a scene of its own, as when the application reads its own files
+    const lead: string[] = [];
+    // in a project without chapters the scenes are in one chapter that holds everything
+    const single: OutFile | null = hasChapters ? null : { raw: false, name: DEFAULT_TITLE, scenes: [] };
+    if (single) {
+      chapter = single;
+      files.push(single);
+    }
+    const rawIn = (c: OutFile): OutScene => {
+      const last = c.scenes[c.scenes.length - 1];
+      if (last && last.kind === "raw") return last;
+      const raw: OutScene = { kind: "raw", title: "", paragraphs: [] };
+      c.scenes.push(raw);
+      return raw;
+    };
+    for (const item of items) {
+      if (item.role === "chapter") {
+        chapter = { raw: false, name: item.title, scenes: [] };
+        scene = null;
+        afterAsterism = false;
+        files.push(chapter);
+      } else if (!chapter) {
+        lead.push(plainParagraph(item)); // before the first chapter
+      } else if (item.role === "scene") {
+        scene = { title: item.title, paragraphs: [] };
+        chapter.scenes.push(scene);
+        afterAsterism = false;
+      } else if (item.role === "asterism") {
+        chapter.scenes.push({ kind: "asterism", title: "*", paragraphs: [] });
+        scene = null;
+        afterAsterism = true;
+      } else {
+        if (!scene && afterAsterism) {
+          scene = { title: DEFAULT_TITLE, paragraphs: [] };
+          chapter.scenes.push(scene);
+        }
+        (scene ?? rawIn(chapter)).paragraphs.push(item.markdown);
+      }
+    }
+    // (an asterism at the start of a chapter, or twice in a row, would mean nothing)
+    for (const f of files) {
+      f.scenes = f.scenes.filter((s, i) => !(s.kind === "asterism" && (i === 0 || f.scenes[i - 1].kind === "asterism")));
+    }
+    if (tidyEmpties(lead).length) files.unshift({ raw: true, name: DEFAULT_TITLE, scenes: [{ kind: "raw", title: "", paragraphs: lead }] });
+  }
+
+  // tidy: one empty paragraph at most, none at either end; a raw text with nothing in it is no raw text
+  for (const f of files) {
+    for (const s of f.scenes) if (s.kind !== "asterism") s.paragraphs = tidyEmpties(s.paragraphs);
+    f.scenes = f.scenes.filter((s) => !(s.kind === "raw" && s.paragraphs.length === 0));
+  }
+  const kept = files.filter((f) => !(f.raw && f.scenes.length === 0));
+  if (!kept.some((f) => f.scenes.some((s) => s.paragraphs.some((p) => !isBlank(p)))) && !hasChapters && !hasScenes) return null;
+  if (kept.length === 0) return null;
+
+  // 3. the files, numbered by their place; the numbers inside them follow the places of chapters and scenes
+  const numbering = numberingFor(language);
+  const width = Math.max(2, String(kept.length).length);
+  const rawSlug = language === "en" ? "raw-text" : "texte-brut";
+  let chapterNumber = 0;
+  let firstScene = 1;
+  const out = kept.map((f, i) => {
+    const slug = f.raw ? rawSlug : (f.name !== DEFAULT_TITLE && slugify(f.name)) || newChapterSlug(language);
+    if (!f.raw) chapterNumber++;
+    const text = serializeChapter({ name: f.name, scenes: f.scenes, raw: f.raw }, numbering, chapterNumber, firstScene);
+    firstScene += countScenes(f.scenes);
+    return { filename: filenameFor(i + 1, width, undefined, slug), text };
+  });
+
+  const noChapters = !hasChapters && hasScenes;
+  const present = new Set(model.paragraphs.flatMap((p) => p.styles.map(norm)));
+  const notFound = options.styleMap ? Object.values(options.styleMap).flat().filter((n, i, all) => !present.has(norm(n)) && all.findIndex((m) => norm(m) === norm(n)) === i) : [];
+  return {
+    notFound,
+    files: out,
+    meta: serializeProjectMeta({ title: projectTitle, chapterTitles: false, noChapters, language }),
+    styles: stylesFor(language),
+    language,
+    projectTitle,
+    counts: {
+      chapters: kept.filter((f) => !f.raw).length,
+      scenes: kept.reduce((n, f) => n + countScenes(f.scenes), 0),
+      rawTexts: kept.reduce((n, f) => n + f.scenes.filter((s) => s.kind === "raw").length, 0)
+    }
+  };
+}
