@@ -210,6 +210,19 @@
   .scene-editor :global(.chg-ins) {
     color: var(--ins-text);
   }
+  /* the call of a note that a change puts in (B41): a small round mark, in green */
+  .scene-editor :global(.call-new) {
+    display: inline-block;
+    margin-left: 1px;
+    padding: 0 0.35em;
+    text-indent: 0; /* (the first line of the paragraph is indented: not this mark) */
+    border-radius: 999px;
+    font-size: 0.7em;
+    font-weight: 700;
+    line-height: 1.4;
+    vertical-align: super;
+    background: color-mix(in srgb, var(--ins-text) 16%, transparent);
+  }
   /* whole paragraphs added by a change (B36): green, like the new text of a passage */
   .scene-editor :global(.chg-ins-block) {
     color: var(--ins-text);

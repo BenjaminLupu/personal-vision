@@ -3,7 +3,8 @@
 // say and what the author decided; the panels, the banner and the editors read it.
 import { t, tn } from "$lib/i18n";
 import * as api from "$lib/project/api";
-import { applyChange, locate, type Place } from "$lib/exchange/locate";
+import { applyChange, blocksOf, insertCall, locate, type Place } from "$lib/exchange/locate";
+import { callLabels, newLabel, withoutCall } from "$lib/project/notes";
 import {
   decisionKey,
   lockHeld,
@@ -85,7 +86,7 @@ class ExchangeStore {
       for (const change of batch.changes) {
         const key = decisionKey(batch.name, change.id);
         if (this.decisions[key]) continue;
-        const found = locate(doc.chapters, change);
+        const found = locate(doc.chapters, change, { projectTitle: doc.projectTitle });
         if (found.ok) {
           const { place } = found;
           // the notes of a scene come after its text, in the order of the notes
@@ -124,8 +125,8 @@ class ExchangeStore {
   }
 
   /** The title change waiting for a scene or a chapter (to show it on the title); a chapter is named by the id of the chapter. */
-  titleChange(kind: "chapter" | "scene", id: string): PendingChange | null {
-    return this.placed.find((c) => c.place?.title === kind && (kind === "scene" ? c.place.sceneId === id : c.chapterId === id)) ?? null;
+  titleChange(kind: "chapter" | "scene" | "project", id: string): PendingChange | null {
+    return this.placed.find((c) => c.place?.title === kind && (kind === "project" ? true : kind === "scene" ? c.place.sceneId === id : c.chapterId === id)) ?? null;
   }
 
   select(key: string) {
@@ -272,12 +273,25 @@ class ExchangeStore {
           continue;
         }
         if (item.place.title) {
-          // the title of a scene or of a chapter (B37)
+          // the title of a scene, of a chapter or of the project (B37, B41)
           if (item.place.title === "scene") doc.setSceneTitle(scene.id, item.change.after);
+          else if (item.place.title === "project") doc.setProjectTitle(item.change.after.trim());
           else {
             const owner = doc.chapterOf(scene.id);
             if (owner) doc.setChapterName(owner.id, item.change.after);
           }
+        } else if (item.change.call === "remove" && item.place.call) {
+          // the call of a note is taken out, and the note with it (B41)
+          doc.replaceSceneBlocks(scene.id, withoutCall(scene.paragraphs, item.place.call));
+          doc.deleteNote(scene.id, item.place.call);
+        } else if (item.change.call === "add") {
+          // a call is put in, with a note that has the text of the proposal (B41)
+          const taken = [...callLabels(scene.paragraphs), ...(scene.notes ?? []).map((n) => n.label)];
+          const label = newLabel(taken);
+          const blocks = [...scene.paragraphs];
+          blocks[item.place.block] = insertCall(blocks[item.place.block], item.place.start, label);
+          doc.replaceSceneBlocks(scene.id, blocks);
+          doc.replaceNoteText(scene.id, label, blocksOf(item.change.after));
         } else if (item.place.note) {
           const note = scene.notes?.find((n) => n.label === item.place!.note);
           if (!note) {

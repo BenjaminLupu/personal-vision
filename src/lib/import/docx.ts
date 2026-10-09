@@ -23,7 +23,7 @@ export type DocxRun = { text: string; em: boolean; strong: boolean; note?: strin
 /** A tracked change of review mode: the run was inserted (`ins`) or deleted (`del`) by `author`, on `date`. Only when the revisions are read. */
 export type DocxRev = { kind: "ins" | "del"; author: string; date: string };
 /** `bullet`: the paragraph is an item of a list of bullets. `mark_rev`: the mark that ends the paragraph was inserted or deleted (paragraphs split, merged or added). */
-export type DocxPara = { styles: string[]; runs: DocxRun[]; bullet?: boolean; mark_rev?: "ins" | "del" };
+export type DocxPara = { styles: string[]; runs: DocxRun[]; bullet?: boolean; mark_rev?: "ins" | "del"; mark_by?: string; mark_at?: string };
 export type DocxModel = {
   language: string | null;
   paragraphs: DocxPara[];

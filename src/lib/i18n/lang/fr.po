@@ -1399,10 +1399,6 @@ msgid_plural "{n} paragraphs whose text was modified since the exported document
 msgstr[0] "{n} paragraphe dont le texte a été modifié depuis l’export qui a été révisé"
 msgstr[1] "{n} paragraphes dont le texte a été modifié depuis l’export qui a été révisé"
 
-msgid "{n} paragraph split in two or joined with another"
-msgid_plural "{n} paragraphs split in two or joined with others"
-msgstr[0] "{n} paragraphe coupé en deux ou fusionné avec un autre"
-msgstr[1] "{n} paragraphes coupés en deux ou fusionnés avec d’autres"
 
 msgid "the chapter has no scene"
 msgstr "le chapitre n’a pas de scène"
@@ -1414,4 +1410,24 @@ msgstr "le titre a changé depuis la proposition"
 
 msgid "the raw text {n} no longer exists"
 msgstr "le texte brut {n} n’existe plus"
+
+msgid "{n} change of paragraphs that is not read"
+msgid_plural "{n} changes of paragraphs that are not read"
+msgstr[0] "{n} changement de paragraphes qui n’est pas repris"
+msgstr[1] "{n} changements de paragraphes qui ne sont pas repris"
+
+msgid "Title of the project"
+msgstr "Titre du projet"
+
+
+msgid "New footnote"
+msgstr "Nouvelle note"
+
+
+msgid "Footnote removed"
+msgstr "Note supprimée"
+
+
+msgid "(the call of a footnote)"
+msgstr "(l’appel d’une note)"
 

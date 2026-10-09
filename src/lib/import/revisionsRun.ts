@@ -28,7 +28,7 @@ export function reportText(file: string, imported: number, r: RevisionReport, kn
   ];
   if (known) lines.push(tn(known, "{n} change was already waiting or already dealt with: it is not brought back.", "{n} changes were already waiting or already dealt with: they are not brought back."));
   const left: string[] = [];
-  if (r.structural) left.push(tn(r.structural, "{n} paragraph split in two or joined with another", "{n} paragraphs split in two or joined with others"));
+  if (r.structural) left.push(tn(r.structural, "{n} change of paragraphs that is not read", "{n} changes of paragraphs that are not read"));
   if (r.inTitles) left.push(tn(r.inTitles, "{n} paragraph in a title", "{n} paragraphs in titles"));
   if (r.inRawTexts) left.push(tn(r.inRawTexts, "{n} paragraph in a raw text", "{n} paragraphs in raw texts"));
   if (r.withNotes) left.push(tn(r.withNotes, "{n} change of a footnote call", "{n} changes of footnote calls"));
@@ -83,7 +83,7 @@ export async function importRevisions(given?: string) {
     }
     const model = await api.importDocxRevisions(path);
     const built = buildExport({ projectTitle: doc.projectTitle, chapters: exported, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters });
-    const built2 = buildRevisions(model, built, chapters);
+    const built2 = buildRevisions(model, built, chapters, doc.projectTitle);
     // what is already waiting in a batch, or was accepted or refused before, is not brought back (the same document can be imported again)
     const here = new Set([...exchange.batches.flatMap((b) => b.changes.map((c) => c.id)), ...exchange.wordHandled]);
     const changes = built2.changes.filter((c) => !here.has(c.id));

@@ -49,6 +49,11 @@ pub struct Para {
     /// The mark that ends the paragraph was inserted (`ins`) or deleted (`del`) in review mode: paragraphs were split, merged or added.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mark_rev: Option<String>,
+    /// Who made that change of the mark, and when.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mark_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mark_at: Option<String>,
 }
 
 /// What the import does not take, counted.
@@ -236,6 +241,8 @@ struct ParaState {
     ilvl: Option<String>,
     runs: Vec<Run>,
     mark_rev: Option<String>,
+    mark_by: Option<String>,
+    mark_at: Option<String>,
     format_changed: bool,
 }
 
@@ -337,8 +344,11 @@ fn read_ppr(reader: &mut Reader<&[u8]>, para: &mut ParaState) {
                         "numId" => para.num_id = attr(e, "val"),
                         "ilvl" => para.ilvl = attr(e, "val"),
                         // (the mark of the paragraph was inserted or deleted: `<w:rPr><w:ins/></w:rPr>`)
-                        "ins" => para.mark_rev = Some("ins".into()),
-                        "del" => para.mark_rev = Some("del".into()),
+                        "ins" | "del" => {
+                            para.mark_rev = Some(name.clone());
+                            para.mark_by = attr(e, "author");
+                            para.mark_at = attr(e, "date");
+                        }
                         _ => {}
                     }
                 }
@@ -453,7 +463,7 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
         if para.format_changed {
             ignored.format_changes += 1;
         }
-        paragraphs.push(Para { styles: names, runs: para.runs, bullet, mark_rev: para.mark_rev });
+        paragraphs.push(Para { styles: names, runs: para.runs, bullet, mark_rev: para.mark_rev, mark_by: para.mark_by, mark_at: para.mark_at });
     };
 
     while let Ok(event) = reader.read_event() {
@@ -753,6 +763,8 @@ mod tests {
         assert_eq!(seen, [("Avant ", false, None), ("vieux", false, Some("del".into())), ("neuf", true, Some("ins".into())), (" fin", false, None)]);
         assert_eq!(model.paragraphs[0].runs[1].rev, rev("del"));
         assert_eq!(model.paragraphs[1].mark_rev.as_deref(), Some("ins"));
+        assert_eq!(model.paragraphs[1].mark_by.as_deref(), Some("Marie"));
+        assert_eq!(model.paragraphs[1].mark_at.as_deref(), Some("2026-10-01T10:00:00Z"));
         // the old properties of a change of formatting are not the paragraph's, nor the run's; the change is counted
         assert_eq!(model.paragraphs[2].styles.first().map(String::as_str), Some("heading 2"));
         assert!(model.paragraphs[2].runs[0].strong && !model.paragraphs[2].runs[0].em);

@@ -25,7 +25,7 @@ export type Run = { text: string; em?: boolean; strong?: boolean; br?: boolean; 
 /** `at`: where a block of text comes from in the novel (chapter, scene and paragraph, by their index): what lets the tracked changes of a returned Word document be put back (BACKLOG.md). */
 export type BlockAt = { chapter: number; scene: number; paragraph: number };
 /** A heading of a chapter or of a scene: what it is, and the numbering prefix that comes before its title (it is not part of it). */
-export type HeadingAt = { kind: "chapter" | "scene"; chapter: number; scene?: number; prefix: string };
+export type HeadingAt = { kind: "project" | "chapter" | "scene"; chapter: number; scene?: number; prefix: string };
 export type Block = { style: string; center?: boolean; pageBreakBefore?: boolean; bullet?: boolean; runs: Run[]; at?: BlockAt; heading?: HeadingAt };
 /** A footnote: `id` is its number in the novel (the notes run through the whole of it), its text some paragraphs of runs. */
 export type ExportNote = { id: number; paragraphs: Run[][]; /** the scene that calls it (by index) and its label there */ at?: { chapter: number; scene: number; label: string } };
@@ -76,7 +76,7 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
   };
 
   if (title) {
-    push({ style: "Title", runs: plain(title) });
+    push({ style: "Title", runs: plain(title), heading: { kind: "project", chapter: 0, prefix: "" } });
     breakNext = true;
   }
 

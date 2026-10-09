@@ -17,10 +17,10 @@ import { escapeMarkdown, inlineMarkdown, runsToMarkdown } from "$lib/editor/conv
 import { LIST_MARK } from "$lib/project/paragraphs";
 import { locate } from "$lib/exchange/locate";
 import { isAsterism } from "$lib/project/scenes";
-import { rawLabel } from "$lib/exchange/locate";
+import { callsOf, rawLabel } from "$lib/exchange/locate";
 import type { Note } from "$lib/project/notes";
 import type { Change } from "$lib/exchange/format";
-import type { ExportDoc, HeadingAt } from "$lib/export/docx";
+import type { ExportDoc, ExportNote, HeadingAt } from "$lib/export/docx";
 import type { DocxModel, DocxRun } from "./docx";
 
 /** A chapter of the project as the search sees it (see `exchange/locate.ts`); `scenes` are those of the export, in the same order. */
@@ -149,16 +149,18 @@ const emptyReport = (): RevisionReport => ({ deletions: 0, additions: 0, modific
  * - `carry`: a paragraph of the project that stays, with the changes inside it;
  * - `del`: a paragraph of the project that is deleted whole;
  * - `ins`: a paragraph that is added whole;
- * - `barrier`: paragraphs split or merged in a way that is not read (counted).
+ * Paragraphs that are cut in two or joined with another (B40) are a `del` for each paragraph of the original and an `ins` for each
+ * paragraph of the final text: they are replaced, as whole paragraphs, by the paragraphs they became.
  */
-type Unit = { kind: "carry"; segs: Seg[]; bullet: boolean } | { kind: "del"; text: string; by: string; at: string } | { kind: "ins"; segs: Seg[]; bullet: boolean } | { kind: "barrier" };
+type Unit = { kind: "carry"; segs: Seg[]; bullet: boolean } | { kind: "del"; text: string; by: string; at: string } | { kind: "ins"; segs: Seg[]; bullet: boolean };
 
 /**
  * The units of the document, from its paragraphs and the marks that end them. A mark that was inserted is a break that
  * the original did not have, one that was deleted a break that is gone: the paragraphs of the original (the text as it was,
  * deletions kept) and those of the final text (the changes accepted) are read side by side, and the ones that share some
  * text that was kept are the same paragraph. Two paragraphs that share a break and no text are the same paragraph too.
- * A paragraph that is cut in two or joined with another is a `barrier`: it is counted, and not read.
+ * A paragraph that is cut in two or joined with another is read as the paragraphs of the original that are deleted and the
+ * paragraphs of the final text that are added (the text they share is in the new paragraphs).
  */
 function unitsOf(model: DocxModel, report: RevisionReport): Unit[] {
   type Run = { seg: Seg; o: number; f: number };
@@ -168,6 +170,7 @@ function unitsOf(model: DocxModel, report: RevisionReport): Unit[] {
   const links: { o: Set<number>[]; f: Set<number>[] } = { o: [new Set()], f: [new Set()] };
   const markLinks: [number, number][] = [];
   const bullets: boolean[] = [false];
+  const markBy = new Map<string, { by: string; at: string }>(); // (who changed the mark that ends an original `o:n` or a final `f:n`)
   const order: ["o" | "f", number][] = [];
   const seen = { o: new Set<number>(), f: new Set<number>() };
   const touch = (side: "o" | "f", n: number) => {
@@ -210,6 +213,7 @@ function unitsOf(model: DocxModel, report: RevisionReport): Unit[] {
     grow();
     if (p.bullet) bullets[f] = true;
     const mark = p.mark_rev;
+    if (mark && p.mark_by) markBy.set(`${mark === "del" ? "o" : "f"}:${mark === "del" ? o : f}`, { by: p.mark_by, at: p.mark_at ?? "" });
     if (mark !== "ins") touch("o", o); // (the paragraph ends in the original: it exists, empty or not)
     if (mark !== "del") touch("f", f);
     if (!mark) markLinks.push([o, f]); // (it ends in both: the same paragraph, if nothing else says so)
@@ -248,15 +252,27 @@ function unitsOf(model: DocxModel, report: RevisionReport): Unit[] {
     const x = side === "o" ? n : [...links.f[n]][0];
     const y = side === "f" ? n : [...links.o[n]][0];
     if (links.o[x].size !== 1 || links.f[y].size !== 1) {
-      // cut in two, or joined with another: not read; everything that is tied to them is done with
+      // cut in two, or joined with another: the paragraphs of the original and those of the final text that are tied to them
       const owners = new Set<number>([x]);
       const finals = new Set<number>(links.o[x]);
-      for (const g of [...finals]) for (const h of links.f[g]) owners.add(h);
-      for (const h of [...owners]) for (const g of links.o[h]) finals.add(g);
+      for (let again = true; again; ) {
+        again = false;
+        for (const g of [...finals]) for (const h of links.f[g]) if (!owners.has(h)) (owners.add(h), (again = true));
+        for (const h of [...owners]) for (const g of links.o[h]) if (!finals.has(g)) (finals.add(g), (again = true));
+      }
       owners.forEach((h) => done.o.add(h));
       finals.forEach((g) => done.f.add(g));
-      report.structural++;
-      units.push({ kind: "barrier" });
+      const ownersOrdered = [...owners].sort((p, q) => p - q);
+      const finalsOrdered = [...finals].sort((p, q) => p - q);
+      // who: the first change of the text in them, or of a mark
+      const first =
+        [...ownersOrdered.flatMap((h) => origRuns[h]), ...finalsOrdered.flatMap((g) => finalRuns[g])].map((i) => runs[i].seg).find((q) => q.kind !== "keep") ??
+        undefined;
+      const marker = [...ownersOrdered.map((h) => markBy.get(`o:${h}`)), ...finalsOrdered.map((g) => markBy.get(`f:${g}`))].find((m) => m);
+      const by = first?.by || marker?.by || "";
+      const at = first?.at || marker?.at || "";
+      for (const h of ownersOrdered) units.push({ kind: "del", text: textOf(origRuns[h]), by, at });
+      for (const g of finalsOrdered) units.push({ kind: "ins", segs: finalRuns[g].map((i) => runs[i].seg), bullet: bullets[g] });
       continue;
     }
     done.o.add(x);
@@ -285,9 +301,27 @@ function editBounds(segs: Seg[]): { first: number; last: number } | null {
  * know where they come from) and `chapters` the project, as the search sees it: the document that came back is the one
  * that was exported, so its paragraphs are put beside those blocks.
  */
-export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: ProjectChapter[]): { changes: Revision[]; report: RevisionReport } {
+export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: ProjectChapter[], projectTitle = ""): { changes: Revision[]; report: RevisionReport } {
   const report = emptyReport();
   report.formatting = model.ignored.format_changes ?? 0;
+
+  // The notes of the document, by the order of their calls in the text as it was before the changes (a note added or taken
+  // out by the reader moves the numbers of the ones after it): the nth call of the original is the nth note of the export.
+  const refs: string[] = [];
+  const deletedRefs = new Set<string>();
+  for (const p of model.paragraphs)
+    for (const r of p.runs) {
+      if (r.note === undefined) continue;
+      if (r.rev?.kind !== "ins") refs.push(r.note);
+      if (r.rev?.kind === "del") deletedRefs.add(r.note);
+    }
+  const wordIdOf = new Map<number, string>(); // note of the export -> note of the document
+  const exportOfWord = new Map<string, ExportNote>(); // and back
+  exported.notes.forEach((n, k) => {
+    const id = refs.length === exported.notes.length ? refs[k] : String(n.id);
+    wordIdOf.set(n.id, id);
+    exportOfWord.set(id, n);
+  });
   const units = unitsOf(model, report);
 
   // the paragraphs of the project that the document has (as they were before the changes), put beside the blocks of the export
@@ -316,7 +350,7 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
   function titleChange(segs: Seg[], h: HeadingAt) {
     const chapter = chapters[h.chapter];
     const scene = h.scene !== undefined ? chapter?.scenes[h.scene] : undefined;
-    const title = h.kind === "chapter" ? chapter?.name : scene?.title;
+    const title = h.kind === "project" ? projectTitle : h.kind === "chapter" ? chapter?.name : scene?.title;
     if (title === undefined) {
       report.unmatched++;
       return;
@@ -340,8 +374,8 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
     const first = segs.find((x) => x.kind !== "keep");
     const change: Change = {
       id: "",
-      file: chapter.filename,
-      scene: h.kind === "chapter" ? "[chapter]" : sceneLabel(chapters, h.chapter, h.scene!),
+      file: (h.kind === "project" ? chapters.find((c) => c.filename)?.filename : chapter.filename) ?? "",
+      scene: h.kind === "project" ? "[project]" : h.kind === "chapter" ? "[chapter]" : sceneLabel(chapters, h.chapter, h.scene!),
       aroundBefore: "",
       before: title,
       after,
@@ -351,8 +385,75 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
       title: h.kind
     };
     if (first?.at) change.at = first.at;
-    if (locate(chapters, change).ok) add(change, "modification");
+    if (locate(chapters, change, { projectTitle }).ok) add(change, "modification");
     else report.ambiguous++;
+  }
+
+  /**
+   * The call of a footnote that the reader put in or took out, alone in its change (B41): a proposal to put in a call with the
+   * text of its note, or to take out the call that stands between the words around it. Resolves to false when it is not read.
+   */
+  function callEdit(seg: Seg, start: number, lo: number, hi: number, dest: { chapter: number; scene: number; paragraph: number }, text: string): boolean {
+    const scene = chapters[dest.chapter].scenes[dest.scene];
+    const markdown = scene.paragraphs[dest.paragraph] ?? "";
+    const calls = callsOf(markdown);
+    const file = chapters[dest.chapter].filename;
+    const label = sceneLabel(chapters, dest.chapter, dest.scene);
+    const base = (): Change => {
+      const change: Change = { id: "", file, scene: label, aroundBefore: "", before: "", after: "", aroundAfter: "", why: "", by: seg.by || "Word" };
+      if (seg.at) change.at = seg.at;
+      return change;
+    };
+    if (seg.kind === "del") {
+      const wanted = exportOfWord.get(seg.note!)?.at;
+      if (!wanted || wanted.chapter !== dest.chapter || wanted.scene !== dest.scene) return false;
+      const here = calls.filter((c) => c.offset === start);
+      if (here.length !== 1 || here[0].label !== wanted.label) {
+        report.differs++;
+        return true;
+      }
+      // the words around it must not hold another call: the words are looked for as they are, with the call between
+      const others = calls.map((c) => c.offset).filter((o) => o !== start);
+      const floor = Math.max(lo, ...others.filter((o) => o < start));
+      const ceiling = Math.min(hi, ...others.filter((o) => o > start));
+      for (const L of CONTEXTS) {
+        const change = { ...base(), aroundBefore: escapeMarkdown(text.slice(Math.max(floor, start - L), start)), aroundAfter: escapeMarkdown(text.slice(start, Math.min(ceiling, start + L))), call: "remove" as const };
+        const found = locate(chapters, change);
+        if (found.ok && found.place.call === wanted.label && found.place.block === dest.paragraph) {
+          add(change, "deletion");
+          return true;
+        }
+      }
+      report.ambiguous++;
+      return true;
+    }
+    // a call put in: the text of its note is in the document
+    const paragraphs = model.notes[seg.note!] ?? [];
+    const blocks: string[] = [];
+    let nested = false;
+    paragraphs.forEach((p, i) => {
+      let part = segsOf(p.runs).filter((x) => x.kind !== "del");
+      if (i === 0 && part[0]?.text.startsWith(" ")) part = [{ ...part[0], text: part[0].text.slice(1) }, ...part.slice(1)];
+      if (part.some((x) => x.note !== undefined)) nested = true;
+      const md = runsToMarkdown(part);
+      if (md.trim()) blocks.push(md);
+    });
+    if (nested) return false;
+    const after = blocks.join("\n\n");
+    if (after.length > MAX_PARAGRAPHS) {
+      report.tooLong++;
+      return true;
+    }
+    for (const L of CONTEXTS) {
+      const change = { ...base(), after, aroundBefore: escapeMarkdown(text.slice(Math.max(lo, start - L), start)), aroundAfter: escapeMarkdown(text.slice(start, Math.min(hi, start + L))), call: "add" as const };
+      const found = locate(chapters, change);
+      if (found.ok && found.place.block === dest.paragraph && found.place.start === start && !found.place.call) {
+        add(change, "addition");
+        return true;
+      }
+    }
+    report.ambiguous++;
+    return true;
   }
 
   /** The changes inside one paragraph (of the text of a scene or of a note) that stays: `segs` are its runs, `text` its text in the project. */
@@ -382,8 +483,11 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
     for (let k = 0; k < edits.length; k++) {
       const first = edits[k][0];
       let last = edits[k][1];
-      if (segs.slice(first, last + 1).some((s) => s.note !== undefined)) {
-        report.withNotes++;
+      const range = segs.slice(first, last + 1);
+      if (range.some((s) => s.note !== undefined)) {
+        // the call of a note put in or taken out, alone (B41); anything more mixed than that is not read
+        const nextAt = k + 1 < edits.length ? starts[edits[k + 1][0]] : text.length;
+        if (!(range.length === 1 && dest.note === undefined && callEdit(range[0], starts[first], lastEnd, nextAt, dest, text))) report.withNotes++;
         continue;
       }
       let placed = false;
@@ -475,7 +579,8 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
   // ---- the text of the footnotes: the note of the document is the one that the export numbered the same way
   for (const note of exported.notes) {
     const at = note.at;
-    const wordParas = at ? model.notes[String(note.id)] : undefined;
+    const wordId = wordIdOf.get(note.id) ?? String(note.id);
+    const wordParas = at && !deletedRefs.has(wordId) ? model.notes[wordId] : undefined; // (a note whose call is taken out is not read for itself)
     if (!at || !wordParas?.length) continue;
     const wordSegs = wordParas.map((p) => segsOf(p.runs));
     if (!wordSegs.some((segs) => segs.some((x) => x.kind !== "keep"))) continue; // no change in it
@@ -521,7 +626,6 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
     const prev = u > 0 ? u - 1 : null;
     const next = end < units.length ? end : null;
     u = end;
-    if (run.some((x) => x.kind === "barrier")) continue; // (counted when it was found)
     wholeParagraphs(run, prev, next);
   }
 
@@ -571,15 +675,29 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
       }
     }
 
-    // the new paragraphs, as Markdown (an item of a list keeps its bullet, an empty paragraph is `&nbsp;`)
-    if (inss.some((x) => x.segs.some((g) => g.note !== undefined))) {
-      report.withNotes++;
-      return;
+    // the new paragraphs, as Markdown (an item of a list keeps its bullet, an empty paragraph is `&nbsp;`); the call of a
+    // note that is in them is the call of the same note: the one that the export numbered like that, in this scene
+    const labelOf = (id: string) => exported.notes.find((n) => String(n.id) === id && n.at && n.at.chapter === at.chapter && n.at.scene === at.scene)?.at?.label;
+    const newBlocks: string[] = [];
+    for (const x of inss) {
+      const mapped: Seg[] = [];
+      let unknown = false;
+      for (const g of x.segs) {
+        if (g.note === undefined) {
+          mapped.push(g);
+          continue;
+        }
+        const label = labelOf(g.note);
+        if (label) mapped.push({ ...g, note: label });
+        else unknown = true;
+      }
+      if (unknown) {
+        report.withNotes++; // (a note that was added: not read yet)
+        return;
+      }
+      const md = runsToMarkdown(mapped);
+      newBlocks.push(x.bullet && md ? LIST_MARK + md : md);
     }
-    const newBlocks = inss.map((x) => {
-      const md = runsToMarkdown(x.segs);
-      return x.bullet && md ? LIST_MARK + md : md;
-    });
     const token = (b: string) => (b === "" ? "&nbsp;" : b);
     const afterText = newBlocks.map(token).join("\n\n");
     const oldBlocks = scene.paragraphs.slice(s, s + m);

@@ -19,7 +19,7 @@ type SceneLike = { id: string; title: string; kind?: string; paragraphs: string[
 type ChapterLike = { id: string; name?: string; filename?: string; unloaded: boolean; scenes: SceneLike[] };
 
 /** `note`: the label of the footnote the passage is in (B11); without it, the passage is in the text of the scene. */
-export type Place = { sceneId: string; block: number; start: number; end: number; note?: string; count?: number; title?: "chapter" | "scene" };
+export type Place = { sceneId: string; block: number; start: number; end: number; note?: string; count?: number; title?: "chapter" | "scene" | "project"; call?: string };
 // (`count`: a change of whole paragraphs: the paragraphs from `block` on, that many of them, are replaced; 0 for a gap between two.)
 export type Located = { ok: true; place: Place } | { ok: false; reason: string };
 
@@ -46,7 +46,14 @@ function findChapter(chapters: ChapterLike[], file: string): { chapter: ChapterL
 }
 
 /** The place of a change of a title (B37): the title of the scene, or of the chapter (`[chapter]`), as it was proposed. */
-function locateTitle(chapters: ChapterLike[], change: Change): Located {
+function locateTitle(chapters: ChapterLike[], change: Change, projectTitle: string | undefined): Located {
+  if (change.title === "project") {
+    // (the title of the project is not in a scene: the first scene stands for it, for the order and the badges)
+    const first = chapters.find((c) => !c.unloaded && c.scenes.length)?.scenes[0];
+    if (!first) return { ok: false, reason: t("the chapter has no scene") };
+    if ((projectTitle ?? "") !== change.before) return { ok: false, reason: t("the title has changed since the proposal") };
+    return { ok: true, place: { sceneId: first.id, block: -1, start: 0, end: 0, title: "project" } };
+  }
   if (change.title === "chapter") {
     const found = findChapter(chapters, change.file);
     if (!("chapter" in found)) return { ok: false, reason: found.reason };
@@ -132,6 +139,45 @@ function hitsIn(blocks: string[], needle: string, lead: number, length: number):
   return out;
 }
 
+/** The offsets (in the text without calls) at which the calls of a block stand, in reading order, with their labels. */
+export function callsOf(markdown: string): { offset: number; label: string }[] {
+  const out: { offset: number; label: string }[] = [];
+  let offset = 0;
+  for (const span of parseInline(blockBody(markdown))) {
+    if (span.note) out.push({ offset, label: span.note });
+    else offset += span.br ? 1 : span.text.length;
+  }
+  return out;
+}
+
+/** The place of the call to take out: the one that stands exactly between the words around it, found once in the scene (B41). */
+function locateCallToRemove(scene: SceneLike, change: Change): Located {
+  const needle = plainText(change.aroundBefore) + CALL + plainText(change.aroundAfter);
+  if (needle === CALL) return { ok: false, reason: t("there is no text to find the place") };
+  const lead = plainText(change.aroundBefore).length;
+  const hits: Place[] = [];
+  scene.paragraphs.forEach((paragraph, block) => {
+    const marked = textWithCalls(paragraph);
+    for (let at = marked.indexOf(needle); at !== -1; at = marked.indexOf(needle, at + 1)) {
+      // which call it is: the one that stands after as many calls as there are in the text before it
+      const k = [...marked.slice(0, at + lead)].filter((c) => c === CALL).length;
+      const call = callsOf(paragraph)[k];
+      if (call) hits.push({ sceneId: scene.id, block, start: call.offset, end: call.offset, call: call.label });
+    }
+  });
+  if (hits.length === 1) return { ok: true, place: hits[0] };
+  return { ok: false, reason: hits.length ? t("this passage appears several times in the scene") : t("the passage has changed since the proposal") };
+}
+
+/** The Markdown of a block with the call of a note put in at an offset of its text (B41). */
+export function insertCall(markdown: string, offset: number, label: string): string {
+  const doc = blocksToDoc([markdown]);
+  const { node: block, pos: at } = textblocks(doc)[0];
+  const from = at + 1 + positionIn(block, offset, false);
+  const tr = EditorState.create({ doc }).tr.insert(from, schema.nodes.footnote_ref.create({ label }));
+  return docToBlocks(tr.doc, { empty: false })[0] ?? markdown;
+}
+
 /** The paragraphs of a change of whole paragraphs: separated by a blank line, an empty one written `&nbsp;`. */
 export function blocksOf(text: string): string[] {
   if (!text) return [];
@@ -168,12 +214,13 @@ function locateParagraphs(scene: SceneLike, change: Change): Located {
  * the text of its footnotes are looked through together (B11). A passage that crosses the call of a note is refused:
  * the call would be lost.
  */
-export function locate(chapters: ChapterLike[], change: Change): Located {
-  if (change.title) return locateTitle(chapters, change);
+export function locate(chapters: ChapterLike[], change: Change, context: { projectTitle?: string } = {}): Located {
+  if (change.title) return locateTitle(chapters, change, context.projectTitle);
   const found = findScene(chapters, change);
   if (!("scene" in found)) return { ok: false, reason: found.reason };
   const { scene } = found;
   if (change.paragraphs) return locateParagraphs(scene, change);
+  if (change.call === "remove") return locateCallToRemove(scene, change);
   const needle = plainText(change.aroundBefore) + plainText(change.before) + plainText(change.aroundAfter);
   if (!needle) return { ok: false, reason: t("there is no text to find the place") };
   const lead = plainText(change.aroundBefore).length;

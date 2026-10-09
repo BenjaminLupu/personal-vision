@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildRevisions, type ProjectChapter } from "./revisions";
 import { buildExport } from "$lib/export/docx";
-import { applyChange, blocksOf, locate } from "$lib/exchange/locate";
+import { applyChange, blocksOf, insertCall, locate } from "$lib/exchange/locate";
 import { parseBatch, serializeBatch } from "$lib/exchange/format";
 import { blockText } from "$lib/search/engine";
 import { DEFAULT_NUMBERING } from "$lib/project/styles";
@@ -141,12 +141,54 @@ describe("whole paragraphs, added or deleted by a reader", () => {
     expect(acceptAll(chapters, changes)[0][2]).toBe("Un point.");
   });
 
-  it("counts, and leaves alone, a paragraph that is split in two: both halves hold its text", () => {
+  it("reads a paragraph cut in two as the paragraph replaced by the two that it became", () => {
     const chapters = novel();
+    // Enter in the middle of "Le vent tourna." (the first half ends with the mark that was inserted)
     const model = returned(chapters, { "Le vent tourna.": [para([keep("Le vent")], "ins"), para([keep(" tourna.")])] });
     const { changes, report } = buildRevisions(model, exportOf(chapters), chapters);
-    expect(changes).toEqual([]);
-    expect(report.structural).toBe(1);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ kind: "modification", paragraphs: true, before: "Le vent tourna.", scene: "-1- Le port" });
+    expect(blocksOf(changes[0].after)).toEqual(["Le vent", "tourna."]); // (the space at the cut is not a paragraph's)
+    expect(report.structural).toBe(0);
+    expect(acceptAll(chapters, changes)[0]).toEqual(["Il dit non.", "Elle sourit.", "Le vent", "tourna.", "Plus rien."]);
+  });
+
+  it("reads two paragraphs joined as the two replaced by the one they became, with the changes inside", () => {
+    const chapters = novel();
+    // the mark that ends "Il dit non." was deleted: it joins "Elle sourit.", and a word was changed in the second
+    const model = returned(chapters, {
+      "Il dit non.": [para([keep("Il dit non.")], "del")],
+      "Elle sourit.": [para([keep("Elle "), del("sourit"), ins("rit"), keep(".")])]
+    });
+    const { changes } = buildRevisions(model, exportOf(chapters), chapters);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ kind: "modification", paragraphs: true });
+    expect(blocksOf(changes[0].before)).toEqual(["Il dit non.", "Elle sourit."]);
+    expect(blocksOf(changes[0].after)).toEqual(["Il dit non.Elle rit."]);
+    expect(acceptAll(chapters, changes)[0]).toEqual(["Il dit non.Elle rit.", "Le vent tourna.", "Plus rien."]);
+  });
+
+  it("keeps the italics, and the call of a footnote, in the paragraphs that were cut", () => {
+    const chapters: ProjectChapter[] = [
+      { id: "c", filename: "01-a.md", unloaded: false, scenes: [{ id: "s", title: "Un", paragraphs: ["Il dit *non*[^a] puis il partit."], notes: [{ label: "a", paragraphs: ["Une note."] }] }] }
+    ];
+    const model = returned(chapters, {});
+    // the paragraph of the document: the call is the note 1 of the export; it is cut after "non"
+    const at = model.paragraphs.findIndex((p) => p.runs.map((r) => r.text).join("") === "Il dit non puis il partit.");
+    expect(at).toBeGreaterThanOrEqual(0);
+    model.paragraphs.splice(at, 1, para([keep("Il dit "), keep("non", true), { text: "", em: false, strong: false, note: "1" }], "ins"), para([keep(" puis il partit.")]));
+    const { changes, report } = buildRevisions(model, exportOf(chapters), chapters);
+    expect(report.withNotes).toBe(0);
+    expect(changes).toHaveLength(1);
+    expect(blocksOf(changes[0].after)).toEqual(["Il dit *non*[^a]", "puis il partit."]);
+    expect(acceptAll(chapters, changes)[0].length).toBe(2);
+  });
+
+  it("is told by who made it even when only the mark of the paragraph was changed", () => {
+    const chapters = novel();
+    const model = returned(chapters, { "Le vent tourna.": [{ ...para([keep("Le vent")], "ins"), mark_by: "Paul", mark_at: "2026-10-03T08:00:00Z" }, para([keep(" tourna.")])] });
+    const { changes } = buildRevisions(model, exportOf(chapters), chapters);
+    expect(changes[0]).toMatchObject({ by: "Paul", at: "2026-10-03T08:00:00Z" });
   });
 
   it("finds the gap again among repeated paragraphs, by the words above and below", () => {
@@ -291,5 +333,87 @@ describe("the titles of chapters and scenes", () => {
     const { changes } = buildRevisions(model, exportTitled(chapters), chapters);
     const back = parseBatch("lot.yaml", serializeBatch({ session: "word", by: "Word", source: "word", created: "2026-10-09T10:00:00Z", request: "r", changes }));
     expect(back.ok && back.batch.changes[0]).toMatchObject({ title: "scene", before: "La lettre", after: "Le billet" });
+  });
+});
+
+describe("the calls of footnotes put in or taken out, and the title of the project", () => {
+  const ref = (id: string, rev?: "ins" | "del"): DocxRun => ({ text: "", em: false, strong: false, note: id, ...(rev ? { rev: { kind: rev, author: "Paul", date: "2026-10-02T09:00:00Z" } } : {}) });
+  const noted = (): ProjectChapter[] => [
+    { id: "c", filename: "01-a.md", unloaded: false, scenes: [{ id: "s", title: "Un", paragraphs: ["Il dit non.[^a] Puis il partit.[^b]"], notes: [{ label: "a", paragraphs: ["Première note."] }, { label: "b", paragraphs: ["Seconde."] }] }] }
+  ];
+  const withRuns = (chapters: ProjectChapter[], runs: DocxRun[]): DocxModel => {
+    const model = returned(chapters, {});
+    const at = model.paragraphs.findIndex((p) => p.runs.map((r) => r.text).join("") === "Il dit non. Puis il partit.");
+    expect(at).toBeGreaterThanOrEqual(0);
+    model.paragraphs[at] = para(runs);
+    return model;
+  };
+
+  it("reads a call that the reader took out, as a proposal to take out that call (and its note)", () => {
+    const chapters = noted();
+    const model = withRuns(chapters, [keep("Il dit non."), ref("1", "del"), keep(" Puis il partit."), ref("2")]);
+    const { changes, report } = buildRevisions(model, exportOf(chapters), chapters);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ call: "remove", before: "", after: "", kind: "deletion", by: "Paul" });
+    expect(locate(chapters, changes[0])).toMatchObject({ ok: true, place: { call: "a", block: 0, start: 11 } });
+    expect(report.withNotes).toBe(0);
+  });
+
+  it("does not take for itself the text of a note whose call was taken out", () => {
+    const chapters = noted();
+    const model = withRuns(chapters, [keep("Il dit non."), ref("1", "del"), keep(" Puis il partit."), ref("2")]);
+    model.notes["1"] = [para([del(" Première note.")])];
+    model.notes["2"] = [para([keep(" Seconde.")])];
+    expect(buildRevisions(model, exportOf(chapters), chapters).changes).toHaveLength(1);
+  });
+
+  it("reads a call that the reader put in, with the text of its note, as a proposal to put in a call", () => {
+    const chapters = noted();
+    // the call is put in after "Puis"; the notes of the document are numbered again (the new one is the second)
+    const model = withRuns(chapters, [keep("Il dit non."), ref("1"), keep(" Puis"), ref("2", "ins"), keep(" il partit."), ref("3")]);
+    model.notes["2"] = [para([ins(" "), ins("Une note ajoutée, "), ins("avec de l’italique", true), ins(".")])];
+    const { changes } = buildRevisions(model, exportOf(chapters), chapters);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ call: "add", kind: "addition", after: "Une note ajoutée, *avec de l’italique*." });
+    const found = locate(chapters, changes[0]);
+    expect(found).toMatchObject({ ok: true, place: { block: 0, start: 16 } });
+    if (found.ok) {
+      // the call is put in at that place of the text
+      expect(insertCall("Il dit non.[^a] Puis il partit.[^b]", found.place.start, "n9")).toBe("Il dit non.[^a] Puis[^n9] il partit.[^b]");
+    }
+  });
+
+  it("still finds the notes by their order when the reader added a note before them", () => {
+    const chapters = noted();
+    // a note put in at the start: the notes of the project are the second and the third of the document
+    const model = withRuns(chapters, [keep("Il "), ref("1", "ins"), keep("dit non."), ref("2"), keep(" Puis il partit."), ref("3")]);
+    model.notes["2"] = [para([keep(" Première "), del("note"), ins("remarque"), keep(".")])];
+    const { changes } = buildRevisions(model, exportOf(chapters), chapters);
+    const note = changes.find((c) => !c.call);
+    expect(note).toMatchObject({ before: "note", after: "remarque" });
+    expect(locate(chapters, note!)).toMatchObject({ ok: true, place: { note: "a" } });
+  });
+
+  it("reads a change in the title of the project", () => {
+    const chapters = novel();
+    const exported = buildExport({ projectTitle: "Le Grand Jeu", numbering: DEFAULT_NUMBERING, chapterTitles: true, noChapters: false, chapters: chapters.map((c) => ({ name: c.id, scenes: c.scenes })) });
+    const model = returned(chapters, {});
+    model.paragraphs.unshift({ styles: ["Title"], runs: [keep("Le "), del("Grand Jeu"), ins("Petit Jeu")] });
+    const { changes } = buildRevisions(model, exported, chapters, "Le Grand Jeu");
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ title: "project", scene: "[project]", before: "Le Grand Jeu", after: "Le Petit Jeu" });
+    expect(locate(chapters, changes[0], { projectTitle: "Le Grand Jeu" })).toMatchObject({ ok: true, place: { title: "project" } });
+    expect(locate(chapters, changes[0], { projectTitle: "Autre" })).toMatchObject({ ok: false });
+  });
+
+  it("is written and read back in a batch (a call put in, a call taken out, the project title)", () => {
+    const chapters = noted();
+    const model = withRuns(chapters, [keep("Il dit non."), ref("1", "del"), keep(" Puis"), ref("9", "ins"), keep(" il partit."), ref("2")]);
+    model.notes["9"] = [para([ins(" Texte.")])];
+    const { changes } = buildRevisions(model, exportOf(chapters), chapters);
+    expect(changes.map((c) => c.call).sort()).toEqual(["add", "remove"]);
+    const back = parseBatch("lot.yaml", serializeBatch({ session: "word", by: "Word", source: "word", created: "2026-10-09T10:00:00Z", request: "r", changes }));
+    expect(back.ok).toBe(true);
+    if (back.ok) expect(back.batch.changes.map((c) => c.call).sort()).toEqual(["add", "remove"]);
   });
 });

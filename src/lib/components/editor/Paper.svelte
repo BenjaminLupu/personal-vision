@@ -235,8 +235,9 @@
     <ChangeGutter />
     <!-- the title of the project (optional), before the first chapter: shown once the first chapter is in the paper -->
     {#if doc.project && !doc.hasUnmountedBefore}
-      <div class="project-title" id="project-title" role="presentation" onclick={titleClick}>
-        <EditableTitle value={doc.projectTitle} placeholder={t("Project title")} allowEmpty readonly={exchange.locked} onchange={(v) => doc.setProjectTitle(v.trim())} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />
+      {@const pt = exchange.titleChange("project", "")}
+      <div class="project-title" class:chg-title={!!pt} data-chg={pt?.key} id="project-title" role="presentation" onclick={titleClick}>
+        <EditableTitle value={doc.projectTitle} placeholder={t("Project title")} allowEmpty readonly={exchange.locked} onchange={(v) => doc.setProjectTitle(v.trim())} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />{#if pt}<span class="chg-ins title-new">{pt.change.after}</span>{/if}
       </div>
     {/if}
     {#each mountedChapters as c, ci (c.id)}
@@ -308,7 +309,8 @@
 <style>
   /* the title of a chapter or of a scene that a proposal changes: the title as it is struck through, the new one after it (B37) */
   :global(h1.chg-title .title-text),
-  :global(h2.chg-title .title-text) {
+  :global(h2.chg-title .title-text),
+  :global(.project-title.chg-title .title-text) {
     color: var(--del-text);
     text-decoration: line-through;
     text-decoration-thickness: 1px;

@@ -29,6 +29,15 @@ function insertion(markdown: string, key: string, classes: string): HTMLElement 
   return root;
 }
 
+/** The call of a note that a proposal puts in: a small green mark at its place. */
+function insertedCall(key: string, classes: string): HTMLElement {
+  const el = document.createElement("sup");
+  el.className = "chg-ins call-new" + classes;
+  el.dataset.chg = key;
+  el.textContent = "+";
+  return el;
+}
+
 /** The new paragraphs of a change of whole paragraphs, one after the other (a bullet for an item of a list). */
 function insertedParagraphs(markdown: string, key: string, classes: string): HTMLElement {
   const root = document.createElement("div");
@@ -85,6 +94,23 @@ export function changesPlugin(sceneId: string, noteLabel?: string): Plugin {
               const last = shown[shown.length - 1] ?? blocks[place!.block - 1];
               const at = last ? last.offset + last.node.nodeSize : (blocks[place!.block]?.offset ?? state.doc.content.size);
               decorations.push(Decoration.widget(at, () => insertedParagraphs(change.after, key, classes0), { side: 1, key: `insb:${key}:${classes0}:${change.after}` }));
+            }
+            continue;
+          }
+          // the call of a footnote (B41): to take out, it is struck through; to put in, a small mark in green
+          if (change.call) {
+            const target = blocks[place!.block];
+            if (!target?.node.isTextblock) continue;
+            if (change.call === "remove") {
+              target.node.forEach((child, offset) => {
+                if (child.type.name === "footnote_ref" && child.attrs.label === place!.call) {
+                  const from = target.offset + 1 + offset;
+                  decorations.push(Decoration.node(from, from + child.nodeSize, { class: "chg-del" + classes0, "data-chg": key }));
+                }
+              });
+            } else {
+              const at = target.offset + 1 + positionIn(target.node, place!.start, false);
+              decorations.push(Decoration.widget(at, () => insertedCall(key, classes0), { side: 1, key: `call:${key}:${classes0}` }));
             }
             continue;
           }
