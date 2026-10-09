@@ -2,6 +2,29 @@
   import { t } from "$lib/i18n";
   import { doc } from "$lib/stores/document.svelte";
   import { TEXT_LANGUAGES } from "$lib/project/meta";
+  import Icon from "$lib/components/Icon.svelte";
+  import { toast } from "$lib/stores/toast.svelte";
+  import * as api from "$lib/project/api";
+  import { splitPath } from "$lib/project/recent";
+
+  // The folder of the project: its name, where it is, and two buttons (show it in the file manager, copy its path).
+  const folder = $derived(doc.project ? splitPath(doc.project.path) : null);
+  async function openFolder() {
+    try {
+      await api.openProjectFolder();
+    } catch (e) {
+      toast.show(api.describeError(e));
+    }
+  }
+  async function copyPath() {
+    if (!doc.project) return;
+    try {
+      await api.clipboardWrite(doc.project.path);
+      toast.show(t("Path copied."));
+    } catch (e) {
+      toast.show(t("Clipboard not available — {error}", { error: api.describeError(e) }));
+    }
+  }
 
   const usable = $derived(doc.project !== null || doc.demo);
   // "Pas de chapitre" can be turned on when the project has a single chapter (it becomes the implicit one);
@@ -9,6 +32,28 @@
   const noChaptersUsable = $derived(usable && (doc.noChapters || doc.canHaveNoChapters));
   const chaptersCount = $derived(doc.chapters.length);
 </script>
+
+<div class="panel-section">
+  <div class="panel-section-label">{t("Project folder")}</div>
+  <div class="folder">
+    {#if folder && doc.project}
+      <div class="folder-text" title={doc.project.path}>
+        <span class="folder-name">{folder.name}</span>
+        {#if folder.where}<span class="folder-where"><bdi>{folder.where}</bdi></span>{/if}
+      </div>
+    {:else}
+      <div class="folder-text"><span class="option-hint">{t("No project open")}</span></div>
+    {/if}
+    <div class="folder-actions">
+      <button class="folder-btn" title={t("Open the project folder")} aria-label={t("Open the project folder")} disabled={!doc.project} onclick={() => void openFolder()}>
+        <Icon name="folder" size={16} />
+      </button>
+      <button class="folder-btn" title={t("Copy the path")} aria-label={t("Copy the path")} disabled={!doc.project} onclick={() => void copyPath()}>
+        <Icon name="copy" size={16} />
+      </button>
+    </div>
+  </div>
+</div>
 
 <div class="panel-section">
   <div class="panel-section-label">{t("General")}</div>
@@ -150,6 +195,63 @@
 </div>
 
 <style>
+  .folder {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .folder-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .folder-name {
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* a long path loses its beginning, not its end: the ellipsis is on the left */
+  .folder-where {
+    color: var(--muted);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    direction: rtl;
+    text-align: left;
+  }
+  .folder-where :global(bdi) {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .folder-actions {
+    flex: none;
+    display: flex;
+    gap: 4px;
+  }
+  .folder-btn {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: var(--radius);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .folder-btn:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--hover);
+  }
+  .folder-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
   .option {
     display: flex;
     align-items: center;

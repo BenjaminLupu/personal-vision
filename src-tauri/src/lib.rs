@@ -17,6 +17,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use sync_provider::SyncProvider;
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_opener::OpenerExt;
 
 /// The project currently open in this window. Dropping it releases the
 /// instance lock and stops the file watcher.
@@ -168,6 +169,18 @@ fn export_skill(path: String) -> Result<(), AppError> {
     skill::write_zip(std::path::Path::new(&path))
 }
 
+/// Shows the folder of the project that is open in the file manager (Explorer, Finder).
+#[tauri::command]
+fn open_project_folder(app: AppHandle, state: State<AppState>) -> Result<(), AppError> {
+    let root = {
+        let guard = state.project.lock().unwrap();
+        guard.as_ref().ok_or_else(no_project)?.root.clone()
+    };
+    app.opener()
+        .open_path(root.to_string_lossy(), None::<&str>)
+        .map_err(|e| AppError::new("open-folder-failed", e.to_string()))
+}
+
 #[tauri::command]
 fn close_project(state: State<AppState>) {
     *state.project.lock().unwrap() = None;
@@ -192,7 +205,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, export_skill, export_docx, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, export_skill, export_docx, open_project_folder, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

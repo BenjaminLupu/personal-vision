@@ -214,6 +214,15 @@ msgstr "Copier"
 msgid "Copy the folder"
 msgstr "Copier le dossier"
 
+msgid "Copy the path"
+msgstr "Copier le chemin"
+
+msgid "Open the project folder"
+msgstr "Ouvrir le dossier du projet"
+
+msgid "Path copied."
+msgstr "Chemin copié."
+
 msgid "Could not save"
 msgstr "Enregistrement impossible"
 

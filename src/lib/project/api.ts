@@ -25,6 +25,8 @@ export const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS
 export const startupProject = () => invoke<string | null>("startup_project");
 export const openProjectAt = (path: string) => invoke<ProjectInfo>("open_project", { path });
 export const closeProject = () => invoke<void>("close_project");
+/** Shows the folder of the open project in the file manager. */
+export const openProjectFolder = () => invoke<void>("open_project_folder");
 
 /** `force` reads an online-only file anyway, which downloads it. */
 export const readChapter = (filename: string, force = false) => invoke<string>("read_chapter", { filename, force });

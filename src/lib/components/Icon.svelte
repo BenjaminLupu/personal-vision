@@ -21,6 +21,8 @@
   import BookOpen from "@lucide/svelte/icons/book-open";
   import Dot from "@lucide/svelte/icons/dot";
   import Trash from "@lucide/svelte/icons/trash-2";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
+  import Copy from "@lucide/svelte/icons/copy";
 
   // Single entry point for icons (see GUIDE.md, Stack technique): every other
   // component asks <Icon name="..."/> for a picto, never a library import
@@ -45,7 +47,9 @@
     diff: FilePenLine,
     book: BookOpen,
     dot: Dot,
-    trash: Trash
+    trash: Trash,
+    folder: FolderOpen,
+    copy: Copy
   } satisfies Record<string, Component<LucideProps>>;
 
   export type IconName = keyof typeof icons;
