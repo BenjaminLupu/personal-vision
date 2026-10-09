@@ -210,6 +210,19 @@
   .scene-editor :global(.chg-ins) {
     color: var(--ins-text);
   }
+  /* whole paragraphs added by a change (B36): green, like the new text of a passage */
+  .scene-editor :global(.chg-ins-block) {
+    color: var(--ins-text);
+  }
+  .scene-editor :global(.chg-ins-block p) {
+    margin: 0;
+    text-indent: 1.5em;
+  }
+  .scene-editor :global(.chg-ins-block.hot) {
+    outline: 1px solid color-mix(in srgb, var(--chg) 45%, transparent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
   .scene-editor :global(.chg-del + .chg-ins) {
     margin-left: 3px;
   }

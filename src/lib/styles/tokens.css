@@ -22,7 +22,7 @@
   --ok: #2e8b57;
   /* proposed modifications (Claude): removed text, added text, and the blue that marks them */
   --del-text: #8f2a1c;
-  --ins-text: #1d5e3a;
+  --ins-text: #12864a;
   --chg: #4a6bc2;
   --chg-soft: #e1e8f8;
   --warn: #a86a12;
@@ -67,7 +67,7 @@
   --hit-text: #fff3c4;
   --ok: #59c08a;
   --del-text: #ffb4a8;
-  --ins-text: #a8e6c0;
+  --ins-text: #4fd88d;
   --chg: #8aa4ee;
   --chg-soft: #2b3552;
   --warn: #e0b45c;

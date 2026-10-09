@@ -8,6 +8,7 @@
   import { doc } from "$lib/stores/document.svelte";
   import { parseInline, plainText } from "$lib/project/inline";
   import { revealChange } from "$lib/exchange/reveal";
+  import { paragraphsText } from "$lib/exchange/locate";
   import * as api from "$lib/project/api";
 
   const placed = $derived(exchange.placed);
@@ -95,9 +96,9 @@
     <button class="where" title={t("Go to this change")} onclick={() => void revealChange(current.key)}>{where}</button>
     <div class="card">
       <div class="side">{t("Before")}</div>
-      <div class="txt before" class:none={!current.change.before}>{current.change.before ? plainText(current.change.before) : t("(nothing: addition)")}</div>
+      <div class="txt before" class:none={!current.change.before}>{current.change.before ? (current.change.paragraphs ? paragraphsText(current.change.before) : plainText(current.change.before)) : t("(nothing: addition)")}</div>
       <div class="side">{t("After")}</div>
-      <div class="txt after" class:none={!current.change.after}>{current.change.after ? text(current.change.after) : t("(removed)")}</div>
+      <div class="txt after" class:none={!current.change.after}>{current.change.after ? (current.change.paragraphs ? paragraphsText(current.change.after) : text(current.change.after)) : t("(removed)")}</div>
     </div>
     {#if current.change.why}<div class="why">{t("Reason: {why}", { why: current.change.why })}</div>{/if}
     <div class="round-actions">
@@ -129,7 +130,7 @@
     <div class="note">{t("The text has changed since they were proposed: they will not be applied.")}</div>
     <ul class="obsolete">
       {#each exchange.obsolete as o (o.key)}
-        <li><span class="quote">« {plainText(o.change.before) || plainText(o.change.after)} »</span> <span class="why">{o.reason}</span></li>
+        <li><span class="quote">« {o.change.paragraphs ? paragraphsText(o.change.before || o.change.after) : plainText(o.change.before) || plainText(o.change.after)} »</span> <span class="why">{o.reason}</span></li>
       {/each}
     </ul>
     <div class="center-actions"><button class="btn" disabled={locked} onclick={() => void exchange.dismissObsolete()}>{t("Ignore them")}</button></div>

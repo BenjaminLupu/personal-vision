@@ -21,6 +21,9 @@ export type Change = {
   /** Who proposes it, when it is not the author of the batch: the reader of a Word document (`by`), and when (`at`, ISO 8601). */
   by?: string;
   at?: string;
+  /** A change of whole paragraphs (BACKLOG.md, B36): `before` and `after` are the paragraphs, separated by a blank line, `&nbsp;`
+   * standing for an empty one; `around_before` is the end of the paragraph above, `around_after` the start of the paragraph below. */
+  paragraphs?: boolean;
 };
 
 /** `source`: where the batch comes from when it is not Claude's own work (`word`: the tracked changes of a Word document). */
@@ -32,6 +35,8 @@ export type Decisions = Record<string, Decision>;
 
 export const MAX_CHANGES_PER_BATCH = 500;
 const MAX_TEXT = 2000;
+/** The paragraphs of a change of whole paragraphs together: a long addition by a co-author. */
+const MAX_PARAGRAPHS_TEXT = 200_000;
 
 function read(text: string | null | undefined): Record<string, unknown> | null {
   if (!text) return null;
@@ -98,9 +103,12 @@ function parseChange(raw: unknown, position: number): Change {
     };
     if (field(o, "by")) change.by = field(o, "by");
     if (field(o, "at")) change.at = field(o, "at");
+    if (o.paragraphs === true) change.paragraphs = true;
     for (const [key, value] of Object.entries({ around_before: change.aroundBefore, before: change.before, after: change.after, around_after: change.aroundAfter })) {
-      if (value.length > MAX_TEXT) throw new Error(t("“{key}” is too long", { key }));
-      if (/\n\s*\n/.test(value)) throw new Error(t("“{key}” runs over several paragraphs: a change stays within one paragraph", { key }));
+      // (the paragraphs of a change of whole paragraphs are the very point of it: they may be many)
+      const whole = change.paragraphs && (key === "before" || key === "after");
+      if (value.length > (whole ? MAX_PARAGRAPHS_TEXT : MAX_TEXT)) throw new Error(t("“{key}” is too long", { key }));
+      if (!whole && /\n\s*\n/.test(value)) throw new Error(t("“{key}” runs over several paragraphs: a change stays within one paragraph", { key }));
     }
     if (change.before === change.after) throw new Error(t("“before” and “after” are the same"));
     if (!change.before && !change.aroundBefore && !change.aroundAfter) throw new Error(t("an addition needs text around it (“around_before” or “around_after”) to find its place"));
@@ -179,6 +187,7 @@ export const serializeBatch = (batch: Omit<Batch, "name">): string =>
       around_after: c.aroundAfter,
       why: c.why,
       ...(c.by ? { by: c.by } : {}),
-      ...(c.at ? { at: c.at } : {})
+      ...(c.at ? { at: c.at } : {}),
+      ...(c.paragraphs ? { paragraphs: true } : {})
     }))
   });

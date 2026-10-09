@@ -28,7 +28,7 @@ export function reportText(file: string, imported: number, r: RevisionReport, kn
   ];
   if (known) lines.push(tn(known, "{n} change was already waiting or already dealt with: it is not brought back.", "{n} changes were already waiting or already dealt with: they are not brought back."));
   const left: string[] = [];
-  if (r.structural) left.push(tn(r.structural, "{n} paragraph added, split or merged", "{n} paragraphs added, split or merged"));
+  if (r.structural) left.push(tn(r.structural, "{n} paragraph split in two or joined with another", "{n} paragraphs split in two or joined with others"));
   if (r.inTitles) left.push(tn(r.inTitles, "{n} paragraph in a title", "{n} paragraphs in titles"));
   if (r.inRawTexts) left.push(tn(r.inRawTexts, "{n} paragraph in a raw text", "{n} paragraphs in raw texts"));
   if (r.withNotes) left.push(tn(r.withNotes, "{n} change of a footnote call", "{n} changes of footnote calls"));

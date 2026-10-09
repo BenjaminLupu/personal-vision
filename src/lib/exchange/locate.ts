@@ -9,7 +9,8 @@ import { blocksToDoc, docToBlocks } from "$lib/editor/convert";
 import { positionIn, textblocks } from "$lib/editor/positions";
 import { schema } from "$lib/editor/schema";
 import { parseInline, plainText } from "$lib/project/inline";
-import { blockBody } from "$lib/search/engine";
+import { blockBody, blockText } from "$lib/search/engine";
+import { tidyEmpties } from "$lib/project/paragraphs";
 import type { Note } from "$lib/project/notes";
 import { isAsterism } from "$lib/project/scenes";
 import type { Change } from "./format";
@@ -18,7 +19,8 @@ type SceneLike = { id: string; title: string; kind?: string; paragraphs: string[
 type ChapterLike = { id: string; filename?: string; unloaded: boolean; scenes: SceneLike[] };
 
 /** `note`: the label of the footnote the passage is in (B11); without it, the passage is in the text of the scene. */
-export type Place = { sceneId: string; block: number; start: number; end: number; note?: string };
+export type Place = { sceneId: string; block: number; start: number; end: number; note?: string; count?: number };
+// (`count`: a change of whole paragraphs: the paragraphs from `block` on, that many of them, are replaced; 0 for a gap between two.)
 export type Located = { ok: true; place: Place } | { ok: false; reason: string };
 
 /** A chapter file without its rank: `02-la-traversee.md` and `03-la-traversee.md` are the same chapter. */
@@ -81,6 +83,37 @@ function hitsIn(blocks: string[], needle: string, lead: number, length: number):
   return out;
 }
 
+/** The paragraphs of a change of whole paragraphs: separated by a blank line, an empty one written `&nbsp;`. */
+export function blocksOf(text: string): string[] {
+  if (!text) return [];
+  return text.split(/\n[ \t]*\n/).map((b) => (b.trim() === "&nbsp;" ? "" : b));
+}
+
+/** What the reader sees of the paragraphs of a change of whole paragraphs, one after the other: for the panel. */
+export const paragraphsText = (text: string): string => blocksOf(text).map((b) => blockText(b)).join("\n\n");
+
+/** The place of a change of whole paragraphs in its scene: the paragraphs to replace, with the end of the one above and the start of the one below, found once. */
+function locateParagraphs(scene: SceneLike, change: Change): Located {
+  const before = blocksOf(change.before);
+  const above = plainText(change.aroundBefore);
+  const below = plainText(change.aroundAfter);
+  if (!before.length && !above && !below) return { ok: false, reason: t("there is no text to find the place") };
+  const blocks = scene.paragraphs;
+  const texts = blocks.map((b) => blockText(b));
+  const wanted = before.map((b) => blockText(b));
+  const m = before.length;
+  const hits: number[] = [];
+  for (let s = 0; s + m <= blocks.length; s++) {
+    if (wanted.some((w, i) => texts[s + i] !== w)) continue;
+    // (no words given for the paragraph above or below: no condition; the other one, or the paragraphs, tell the place)
+    if (above && !(s > 0 && texts[s - 1].endsWith(above))) continue;
+    if (below && !(s + m < blocks.length && texts[s + m].startsWith(below))) continue;
+    hits.push(s);
+  }
+  if (hits.length === 1) return { ok: true, place: { sceneId: scene.id, block: hits[0], start: 0, end: 0, count: m } };
+  return { ok: false, reason: hits.length ? t("this passage appears several times in the scene") : t("the passage has changed since the proposal") };
+}
+
 /**
  * The place of the passage in its scene: the words around it, with it, found exactly once. The text of the scene and
  * the text of its footnotes are looked through together (B11). A passage that crosses the call of a note is refused:
@@ -90,6 +123,7 @@ export function locate(chapters: ChapterLike[], change: Change): Located {
   const found = findScene(chapters, change);
   if (!("scene" in found)) return { ok: false, reason: found.reason };
   const { scene } = found;
+  if (change.paragraphs) return locateParagraphs(scene, change);
   const needle = plainText(change.aroundBefore) + plainText(change.before) + plainText(change.aroundAfter);
   if (!needle) return { ok: false, reason: t("there is no text to find the place") };
   const lead = plainText(change.aroundBefore).length;
@@ -134,6 +168,10 @@ export function replaceRange(markdown: string, start: number, end: number, after
 /** The blocks of a scene once a proposal is accepted. */
 export function applyChange(paragraphs: string[], place: Place, change: Pick<Change, "after">): string[] {
   const out = [...paragraphs];
+  if (place.count !== undefined) {
+    out.splice(place.block, place.count, ...blocksOf(change.after));
+    return tidyEmpties(out);
+  }
   out.splice(place.block, 1, ...replaceRange(paragraphs[place.block], place.start, place.end, change.after));
   return out;
 }

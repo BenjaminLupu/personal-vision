@@ -155,8 +155,8 @@ describe("the tracked changes of a Word document, as proposals", () => {
     );
     model.ignored.format_changes = 2;
     const { changes, report } = buildRevisions(model, exportOf(chapters), chapters);
-    expect(changes.map((c) => c.after)).toEqual(["très "]);
-    expect(report).toMatchObject({ inTitles: 1, structural: 1, formatting: 2, additions: 1 });
+    expect(changes.map((c) => c.after)).toEqual(["très ", "Un paragraphe ajouté."]);
+    expect(report).toMatchObject({ inTitles: 1, structural: 0, formatting: 2, additions: 2 }); // (the paragraph added at the end of the last scene is an addition of whole paragraphs)
     // a paragraph the project does not have
     const stranger = returned(chapters, {});
     stranger.paragraphs.push({ styles: ["Normal"], runs: [keep("Autre "), ins("chose")] });

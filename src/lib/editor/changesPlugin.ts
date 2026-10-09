@@ -7,6 +7,9 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { leafTextOf, positionIn, textblocks } from "./positions";
 import { exchange } from "$lib/stores/exchange.svelte";
 import { parseInline, plainText } from "$lib/project/inline";
+import { isListItem, listItemText } from "$lib/project/paragraphs";
+import { blocksOf } from "$lib/exchange/locate";
+import { blockText } from "$lib/search/engine";
 
 /** The new text as a widget: its emphasis kept, and the key of its proposal so the pointer can find it. */
 function insertion(markdown: string, key: string, classes: string): HTMLElement {
@@ -22,6 +25,31 @@ function insertion(markdown: string, key: string, classes: string): HTMLElement 
     if (s.em) node = wrap("em", node);
     if (s.strong) node = wrap("strong", node);
     root.append(node);
+  }
+  return root;
+}
+
+/** The new paragraphs of a change of whole paragraphs, one after the other (a bullet for an item of a list). */
+function insertedParagraphs(markdown: string, key: string, classes: string): HTMLElement {
+  const root = document.createElement("div");
+  root.className = "chg-ins-block" + classes;
+  root.dataset.chg = key;
+  for (const block of blocksOf(markdown)) {
+    const p = document.createElement("p");
+    const item = isListItem(block);
+    if (item) p.append(document.createTextNode("• "));
+    for (const s of parseInline(item ? listItemText(block) : block)) {
+      if (s.br) {
+        p.append(document.createElement("br"));
+        continue;
+      }
+      let node: Node = document.createTextNode(s.text);
+      if (s.em) node = wrap("em", node);
+      if (s.strong) node = wrap("strong", node);
+      p.append(node);
+    }
+    if (!p.childNodes.length) p.append(document.createElement("br")); // (an empty paragraph keeps its line)
+    root.append(p);
   }
   return root;
 }
@@ -45,6 +73,21 @@ export function changesPlugin(sceneId: string, noteLabel?: string): Plugin {
         const decorations: Decoration[] = [];
         for (const item of items) {
           const { place, change, key } = item;
+          const classes0 = (key === currentKey ? " chg-current" : "") + (key === hotKey ? " hot" : "");
+          // whole paragraphs (B36): the paragraphs to replace struck through, the new ones after them
+          if (place!.count !== undefined) {
+            const gone = blocksOf(change.before);
+            const shown = blocks.slice(place!.block, place!.block + place!.count);
+            // (typing not yet reported to the document: wait, as for a passage)
+            if (shown.length !== gone.length || shown.some((b, i) => b.node.textBetween(0, b.node.content.size, "\n", leafTextOf) !== blockText(gone[i]))) continue;
+            for (const b of shown) decorations.push(Decoration.node(b.offset, b.offset + b.node.nodeSize, { class: "chg-del" + classes0, "data-chg": key }));
+            if (change.after) {
+              const last = shown[shown.length - 1] ?? blocks[place!.block - 1];
+              const at = last ? last.offset + last.node.nodeSize : (blocks[place!.block]?.offset ?? state.doc.content.size);
+              decorations.push(Decoration.widget(at, () => insertedParagraphs(change.after, key, classes0), { side: 1, key: `insb:${key}:${classes0}:${change.after}` }));
+            }
+            continue;
+          }
           const block = blocks[place!.block];
           if (!block?.node.isTextblock) continue;
           // typing not yet reported to the document: the places are those of the text before it, so wait

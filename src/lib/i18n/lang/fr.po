@@ -1348,10 +1348,6 @@ msgid_plural "{n} modifications"
 msgstr[0] "{n} modification"
 msgstr[1] "{n} modifications"
 
-msgid "{n} paragraph added, split or merged"
-msgid_plural "{n} paragraphs added, split or merged"
-msgstr[0] "{n} paragraphe ajouté, coupé ou fusionné"
-msgstr[1] "{n} paragraphes ajoutés, coupés ou fusionnés"
 
 msgid "{n} paragraph in a title"
 msgid_plural "{n} paragraphs in titles"
@@ -1402,3 +1398,8 @@ msgid "{n} paragraph whose text was modified since the exported document that wa
 msgid_plural "{n} paragraphs whose text was modified since the exported document that was revised"
 msgstr[0] "{n} paragraphe dont le texte a été modifié depuis l’export qui a été révisé"
 msgstr[1] "{n} paragraphes dont le texte a été modifié depuis l’export qui a été révisé"
+
+msgid "{n} paragraph split in two or joined with another"
+msgid_plural "{n} paragraphs split in two or joined with others"
+msgstr[0] "{n} paragraphe coupé en deux ou fusionné avec un autre"
+msgstr[1] "{n} paragraphes coupés en deux ou fusionnés avec d’autres"

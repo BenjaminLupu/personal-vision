@@ -7,10 +7,14 @@
 // text, an addition has no old text, and a deletion right next to an insertion is one modification. The words around a
 // change are chosen so that the place is found exactly once in the scene, by the same search as Claude's proposals.
 //
-// Not read yet (counted, for the report): paragraphs added, split or merged; changes in titles, in raw texts, in notes;
+// Whole paragraphs, added or deleted (B36), are changes of paragraphs: the paragraphs to replace (none for an addition,
+// none new for a deletion), found by their text and by the end of the paragraph above and the start of the one below.
+//
+// Not read yet (counted, for the report): paragraphs split or merged; changes in titles, in raw texts, in notes;
 // changes of formatting. Pure: it takes what the backend read and says what the proposals are.
 import { blockText } from "$lib/search/engine";
-import { escapeMarkdown, inlineMarkdown } from "$lib/editor/convert";
+import { escapeMarkdown, inlineMarkdown, runsToMarkdown } from "$lib/editor/convert";
+import { LIST_MARK } from "$lib/project/paragraphs";
 import { locate } from "$lib/exchange/locate";
 import { isAsterism } from "$lib/project/scenes";
 import type { Note } from "$lib/project/notes";
@@ -54,6 +58,8 @@ export type RevisionReport = {
 };
 
 const MAX_TEXT = 2000;
+/** The longest change of whole paragraphs (see `exchange/format.ts`). */
+const MAX_PARAGRAPHS = 200_000;
 /** How many characters of context are tried around a change, from the least to the most (the whole room there is, at the end). */
 const CONTEXTS = [8, 16, 32, 64, 128, Infinity];
 
@@ -130,6 +136,143 @@ function sceneLabel(chapters: ProjectChapter[], chapter: number, scene: number):
 const emptyReport = (): RevisionReport => ({ deletions: 0, additions: 0, modifications: 0, inTitles: 0, inRawTexts: 0, withNotes: 0, structural: 0, formatting: 0, unmatched: 0, differs: 0, ambiguous: 0, tooLong: 0 });
 
 /**
+ * What a paragraph of the returned document is, once the marks of its paragraphs are read (a mark that was inserted is
+ * a break that was not there; one that was deleted, a break that is gone):
+ * - `carry`: a paragraph of the project that stays, with the changes inside it;
+ * - `del`: a paragraph of the project that is deleted whole;
+ * - `ins`: a paragraph that is added whole;
+ * - `barrier`: paragraphs split or merged in a way that is not read (counted).
+ */
+type Unit = { kind: "carry"; segs: Seg[]; bullet: boolean } | { kind: "del"; text: string; by: string; at: string } | { kind: "ins"; segs: Seg[]; bullet: boolean } | { kind: "barrier" };
+
+/**
+ * The units of the document, from its paragraphs and the marks that end them. A mark that was inserted is a break that
+ * the original did not have, one that was deleted a break that is gone: the paragraphs of the original (the text as it was,
+ * deletions kept) and those of the final text (the changes accepted) are read side by side, and the ones that share some
+ * text that was kept are the same paragraph. Two paragraphs that share a break and no text are the same paragraph too.
+ * A paragraph that is cut in two or joined with another is a `barrier`: it is counted, and not read.
+ */
+function unitsOf(model: DocxModel, report: RevisionReport): Unit[] {
+  type Run = { seg: Seg; o: number; f: number };
+  const runs: Run[] = [];
+  const origRuns: number[][] = [[]];
+  const finalRuns: number[][] = [[]];
+  const links: { o: Set<number>[]; f: Set<number>[] } = { o: [new Set()], f: [new Set()] };
+  const markLinks: [number, number][] = [];
+  const bullets: boolean[] = [false];
+  const order: ["o" | "f", number][] = [];
+  const seen = { o: new Set<number>(), f: new Set<number>() };
+  const touch = (side: "o" | "f", n: number) => {
+    if (!seen[side].has(n)) {
+      seen[side].add(n);
+      order.push([side, n]);
+    }
+  };
+  let o = 0;
+  let f = 0;
+  const grow = () => {
+    while (origRuns.length <= o) {
+      origRuns.push([]);
+      links.o.push(new Set());
+    }
+    while (finalRuns.length <= f) {
+      finalRuns.push([]);
+      links.f.push(new Set());
+      bullets.push(false);
+    }
+  };
+  for (const p of model.paragraphs) {
+    for (const seg of segsOf(p.runs)) {
+      grow();
+      const idx = runs.length;
+      runs.push({ seg, o, f });
+      if (seg.kind !== "ins") {
+        origRuns[o].push(idx);
+        touch("o", o);
+      }
+      if (seg.kind !== "del") {
+        finalRuns[f].push(idx);
+        touch("f", f);
+      }
+      if (seg.kind === "keep") {
+        links.o[o].add(f);
+        links.f[f].add(o);
+      }
+    }
+    grow();
+    if (p.bullet) bullets[f] = true;
+    const mark = p.mark_rev;
+    if (mark !== "ins") touch("o", o); // (the paragraph ends in the original: it exists, empty or not)
+    if (mark !== "del") touch("f", f);
+    if (!mark) markLinks.push([o, f]); // (it ends in both: the same paragraph, if nothing else says so)
+    if (mark !== "ins") o++;
+    if (mark !== "del") f++;
+  }
+  grow();
+  // a break shared by two paragraphs that have no text in common makes them one
+  for (const [x, y] of markLinks) {
+    if (links.o[x].size === 0 && links.f[y].size === 0) {
+      links.o[x].add(y);
+      links.f[y].add(x);
+    }
+  }
+
+  const units: Unit[] = [];
+  const done = { o: new Set<number>(), f: new Set<number>() };
+  const textOf = (indexes: number[]) => indexes.map((i) => runs[i].seg.text).join("");
+  for (const [side, n] of order) {
+    if (done[side].has(n)) continue;
+    if (side === "f") {
+      // a paragraph of the final text that no paragraph of the original has: added whole
+      if (links.f[n].size === 0) {
+        done.f.add(n);
+        units.push({ kind: "ins", segs: finalRuns[n].map((i) => runs[i].seg).filter((s) => s.kind === "ins"), bullet: bullets[n] });
+        continue;
+      }
+    } else if (links.o[n].size === 0) {
+      // a paragraph of the original that no paragraph of the final text has: deleted whole
+      done.o.add(n);
+      const first = origRuns[n].map((i) => runs[i].seg)[0];
+      units.push({ kind: "del", text: textOf(origRuns[n]), by: first?.by ?? "", at: first?.at ?? "" });
+      continue;
+    }
+    // the pair: one paragraph of the original and one of the final text, and only those
+    const x = side === "o" ? n : [...links.f[n]][0];
+    const y = side === "f" ? n : [...links.o[n]][0];
+    if (links.o[x].size !== 1 || links.f[y].size !== 1) {
+      // cut in two, or joined with another: not read; everything that is tied to them is done with
+      const owners = new Set<number>([x]);
+      const finals = new Set<number>(links.o[x]);
+      for (const g of [...finals]) for (const h of links.f[g]) owners.add(h);
+      for (const h of [...owners]) for (const g of links.o[h]) finals.add(g);
+      owners.forEach((h) => done.o.add(h));
+      finals.forEach((g) => done.f.add(g));
+      report.structural++;
+      units.push({ kind: "barrier" });
+      continue;
+    }
+    done.o.add(x);
+    done.f.add(y);
+    const indexes = [...new Set([...origRuns[x], ...finalRuns[y]])].sort((a, b) => a - b);
+    units.push({ kind: "carry", segs: indexes.map((i) => runs[i].seg), bullet: bullets[y] });
+  }
+  return units;
+}
+
+/** Where, in the original text of a paragraph, its changes start and end (null when it has none). */
+function editBounds(segs: Seg[]): { first: number; last: number } | null {
+  let offset = 0;
+  let first = -1;
+  let last = 0;
+  for (const s of segs) {
+    if (s.kind !== "keep" && first < 0) first = offset;
+    if (s.kind !== "ins") offset += s.text.length;
+    if (s.kind !== "keep") last = offset;
+  }
+  return first < 0 ? null : { first, last };
+}
+
+/**
  * The proposals for the tracked changes of a Word document. `exported` is the document the project makes now (its blocks
  * know where they come from) and `chapters` the project, as the search sees it: the document that came back is the one
  * that was exported, so its paragraphs are put beside those blocks.
@@ -137,40 +280,36 @@ const emptyReport = (): RevisionReport => ({ deletions: 0, additions: 0, modific
 export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: ProjectChapter[]): { changes: Revision[]; report: RevisionReport } {
   const report = emptyReport();
   report.formatting = model.ignored.format_changes ?? 0;
+  const units = unitsOf(model, report);
 
-  // The paragraphs of the document as they were before the changes: a paragraph whose mark was inserted joins the next one.
-  type Group = { segs: Seg[]; structural: boolean };
-  const groups: Group[] = [];
-  let open: Seg[] = [];
-  let structural = false;
-  for (const p of model.paragraphs) {
-    open.push(...segsOf(p.runs));
-    if (p.mark_rev === "ins") {
-      structural = true;
-      continue;
-    }
-    if (p.mark_rev === "del") report.structural++; // (two paragraphs that become one: the text of each is read, the join is not)
-    groups.push({ segs: open, structural });
-    open = [];
-    structural = false;
-  }
-  if (open.length) groups.push({ segs: open, structural });
-
-  const original = (segs: Seg[]) => segs.filter((s) => s.kind !== "ins").map((s) => s.text).join("");
-  const places = alignParagraphs(
-    groups.map((g) => key(original(g.segs))),
+  // the paragraphs of the project that the document has (as they were before the changes), put beside the blocks of the export
+  const original = (u: Unit): string | null => (u.kind === "carry" ? u.segs.filter((s) => s.kind !== "ins").map((s) => s.text).join("") : u.kind === "del" ? u.text : null);
+  const originals = units.map((u, k) => ({ k, text: original(u) })).filter((o): o is { k: number; text: string } => o.text !== null);
+  const aligned = alignParagraphs(
+    originals.map((o) => key(o.text)),
     exported.blocks.map((b) => key(b.runs.map((r) => r.text).join("")))
   );
+  const blockOf = new Map<number, number>(); // unit -> block of the export
+  originals.forEach((o, n) => {
+    if (aligned[n] >= 0) blockOf.set(o.k, aligned[n]);
+  });
 
   const changes: Revision[] = [];
-  groups.forEach((group, g) => {
-    const { segs } = group;
+  const add = (change: Change, kind: RevisionKind) => {
+    change.id = changeId(change);
+    while (changes.some((c) => c.id === change.id)) change.id += "x"; // (the same change twice in a document)
+    changes.push({ ...change, kind });
+    if (kind === "addition") report.additions++;
+    else if (kind === "deletion") report.deletions++;
+    else report.modifications++;
+  };
+
+  // ---- the changes inside a paragraph that stays
+  units.forEach((unit, u) => {
+    if (unit.kind !== "carry") return;
+    const { segs } = unit;
     if (!segs.some((s) => s.kind !== "keep")) return; // no change in it
-    if (group.structural) {
-      report.structural++;
-      return;
-    }
-    const block = places[g] >= 0 ? exported.blocks[places[g]] : null;
+    const block = blockOf.has(u) ? exported.blocks[blockOf.get(u)!] : null;
     if (!block) {
       report.unmatched++;
       return;
@@ -190,7 +329,7 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
       return;
     }
     const text = blockText(scene.paragraphs[at.paragraph] ?? "");
-    const before = original(segs);
+    const before = original(unit)!;
     if (text.length !== before.length || key(text) !== key(before)) {
       report.differs++;
       return;
@@ -258,15 +397,9 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
           };
           const when = segs[first].at || segs[last].at;
           if (when) change.at = when;
-          change.id = changeId(change);
-          while (changes.some((c) => c.id === change.id)) change.id += "x"; // (the same change twice in a document)
           const found = locate(chapters, change);
           if (found.ok && found.place.note === undefined && found.place.block === at.paragraph && found.place.start === start && found.place.end === end) {
-            const kind: RevisionKind = !oldText ? "addition" : !newPlain ? "deletion" : "modification";
-            changes.push({ ...change, kind });
-            if (kind === "addition") report.additions++;
-            else if (kind === "deletion") report.deletions++;
-            else report.modifications++;
+            add(change, !oldText ? "addition" : !newPlain ? "deletion" : "modification");
             lastEnd = end;
             placed = true;
             break;
@@ -285,5 +418,129 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
       }
     }
   });
+
+  // ---- whole paragraphs, added or deleted: the stretches between two paragraphs that stay
+  let u = 0;
+  while (u < units.length) {
+    if (units[u].kind === "carry") {
+      u++;
+      continue;
+    }
+    let end = u;
+    while (end < units.length && units[end].kind !== "carry") end++;
+    const run = units.slice(u, end);
+    const prev = u > 0 ? u - 1 : null;
+    const next = end < units.length ? end : null;
+    u = end;
+    if (run.some((x) => x.kind === "barrier")) continue; // (counted when it was found)
+    wholeParagraphs(run, prev, next);
+  }
+
+  function wholeParagraphs(run: Unit[], prev: number | null, next: number | null) {
+    const firstUnit = units.indexOf(run[0]);
+    const dels = run.map((x, k) => ({ x, u: firstUnit + k })).filter((e) => e.x.kind === "del");
+    const inss = run.filter((x): x is Extract<Unit, { kind: "ins" }> => x.kind === "ins");
+    const blockAt = (unit: number | null) => (unit !== null && blockOf.has(unit) ? exported.blocks[blockOf.get(unit)!].at : undefined);
+
+    // the scene and the place in it: the paragraphs that are deleted, or the gap between the paragraphs on each side
+    let at: { chapter: number; scene: number };
+    let s: number;
+    const m = dels.length;
+    if (m) {
+      const places = dels.map((e) => blockAt(e.u));
+      const head = places[0];
+      if (places.some((p) => !p) || places.some((p, i) => p!.chapter !== head!.chapter || p!.scene !== head!.scene || p!.paragraph !== head!.paragraph + i)) {
+        report.unmatched++; // (not paragraphs of the project one after the other)
+        return;
+      }
+      at = head!;
+      s = head!.paragraph;
+    } else {
+      const above = blockAt(prev);
+      const below = blockAt(next);
+      const same = above && below && above.chapter === below.chapter && above.scene === below.scene;
+      if (same && below!.paragraph === above!.paragraph + 1) {
+        at = below!;
+        s = below!.paragraph;
+      } else if (above && !below && chapters[above.chapter]?.scenes[above.scene]?.paragraphs.length === above.paragraph + 1) {
+        at = above;
+        s = above.paragraph + 1; // the end of the scene
+      } else if (!above && below && below.paragraph === 0) {
+        at = below;
+        s = 0; // the start of the scene
+      } else {
+        report.structural++;
+        return;
+      }
+    }
+    const scene = chapters[at.chapter].scenes[at.scene];
+    if (scene.kind === "raw") {
+      report.inRawTexts++;
+      return;
+    }
+    for (const e of dels) {
+      const text = blockText(scene.paragraphs[blockAt(e.u)!.paragraph] ?? "");
+      if (key(text) !== key((e.x as Extract<Unit, { kind: "del" }>).text)) {
+        report.differs++;
+        return;
+      }
+    }
+
+    // the new paragraphs, as Markdown (an item of a list keeps its bullet, an empty paragraph is `&nbsp;`)
+    if (inss.some((x) => x.segs.some((g) => g.note !== undefined))) {
+      report.withNotes++;
+      return;
+    }
+    const newBlocks = inss.map((x) => {
+      const md = runsToMarkdown(x.segs);
+      return x.bullet && md ? LIST_MARK + md : md;
+    });
+    const token = (b: string) => (b === "" ? "&nbsp;" : b);
+    const afterText = newBlocks.map(token).join("\n\n");
+    const oldBlocks = scene.paragraphs.slice(s, s + m);
+    const beforeText = oldBlocks.map(token).join("\n\n");
+    if (afterText.length > MAX_PARAGRAPHS || beforeText.length > MAX_PARAGRAPHS) {
+      report.tooLong++;
+      return;
+    }
+    if (beforeText === afterText) return;
+
+    // the words that tell the gap: the end of the paragraph above and the start of the one below, short enough not to be
+    // where a change of the paragraph itself is
+    const above = s > 0 ? blockText(scene.paragraphs[s - 1]) : "";
+    const below = s + m < scene.paragraphs.length ? blockText(scene.paragraphs[s + m]) : "";
+    const prevUnit = prev !== null ? units[prev] : null;
+    const nextUnit = next !== null ? units[next] : null;
+    const lo = prevUnit?.kind === "carry" && blockAt(prev)?.paragraph === s - 1 ? (editBounds(prevUnit.segs)?.last ?? 0) : 0;
+    const hi = nextUnit?.kind === "carry" && blockAt(next)?.paragraph === s + m ? (editBounds(nextUnit.segs)?.first ?? below.length) : below.length;
+    const file = chapters[at.chapter].filename;
+    const label = sceneLabel(chapters, at.chapter, at.scene);
+    const source = (dels[0]?.x as Extract<Unit, { kind: "del" }> | undefined) ?? undefined;
+    const firstIns = inss.flatMap((x) => x.segs)[0];
+    const by = source?.by || firstIns?.by || "Word";
+    const when = source?.at || firstIns?.at;
+    for (const L of CONTEXTS) {
+      const change: Change = {
+        id: "",
+        file,
+        scene: label,
+        aroundBefore: escapeMarkdown(above.slice(Math.max(lo, above.length - L))),
+        before: beforeText,
+        after: afterText,
+        aroundAfter: escapeMarkdown(below.slice(0, Math.min(hi, L))),
+        why: "",
+        by,
+        paragraphs: true
+      };
+      if (when) change.at = when;
+      const found = locate(chapters, change);
+      if (found.ok && found.place.count === m && found.place.block === s) {
+        add(change, !m ? "addition" : !inss.length ? "deletion" : "modification");
+        return;
+      }
+    }
+    report.ambiguous++;
+  }
+
   return { changes, report };
 }
