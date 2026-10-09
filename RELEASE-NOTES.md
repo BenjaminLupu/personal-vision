@@ -1,5 +1,36 @@
 # PersonalVision — release notes
 
+## 0.1.6 — test build (9 October 2026)
+
+Seventh test build of the portable program, delivered as **`PersonalVision - 0.1.6.exe`** (Windows). This one is about **footnotes in Word and with Claude**, and about **the tracked changes of a Word document that a reader sends back**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.1.5
+
+- **Footnotes in the exported Word file**: they are real Word footnotes (the number in superscript, the text at the foot of the page, 10 pt), numbered by Word in the order of the novel. Bold, italic and notes of several paragraphs are kept.
+- **Claude and the footnotes**: Claude can now propose corrections on the **text of a footnote**, the same way as for the text of a scene. The proposal shows in the Changes tab ("Note n") and in the pane of the note, in red and green. Claude never adds, removes or moves a note.
+- **Page numbers** in the exported Word file: the number of the page, centred at the foot of every page.
+- **Import of the tracked changes of a Word document** (menu ☰ › **Import Word revisions**). You export a Word file from your project, a reader (a co-author, an editor) revises it in Word in **Review mode**, and you bring the revisions back **as proposals** in the Changes tab, to accept or refuse one by one, like Claude's, saying that they come from Word, from whom and when ("By Marie (Word) · 8 d ago").
+  - Read: **deletions, additions and modifications** inside a paragraph; paragraphs **added**, **deleted**, **replaced**, **cut in two** or **joined**; changes in **raw texts**, in the text of **footnotes**, in the **titles** of scenes, chapters and of the project; footnote **calls added or taken out** (taking out a call takes the note out too).
+  - How it works: the paragraphs of the returned document are put beside those of the project, so **the text of the project must not change while the Word file is out**. Importing the same document again does not bring back what is already waiting or what you accepted or refused.
+  - Not read, and counted in the report that is shown after the import: **comments**, changes of formatting, titles of chapters when they are hidden, and a change that mixes a text and a footnote call.
+- **Search and replace**: an apostrophe typed on the keyboard (') finds the typographic one of the text (’), and the other way round; a space finds the no-break spaces (before "?", ":"…). "qu'elle" is now found.
+- **Footnote pane**: the **Bold** and **Italic** buttons of the Formatting tab work on the note being written; the other buttons of the Structure section are greyed there.
+- **Feedback messages** (the black pop-up) stay while the pointer is on them. The one of the export names the file as a **link**: a click opens the document in Word.
+- **Additions** of Claude's and Word's proposals are shown in a more vivid green.
+- **Development version**: a small "dev" badge in the title bar tells it apart from this delivered program (the badge is not in the delivered program).
+
+### Good to know
+
+- **To re-import**: **the skill has changed** (footnotes, and the new kinds of proposals are described): save it again from the Claude tab and import it again in Claude Desktop. Claude itself only proposes changes inside one paragraph; the proposals of paragraphs, titles and calls of notes come from Word.
+- **The Word file must come from the project**: the revisions are put back by comparing paragraphs. If the text of the project changed since the export, the report says how many paragraphs are not recognized.
+- **The same footnote after an import**: Word numbers footnotes again when a reader adds or removes one; the application finds the notes by the order of their calls, so they are not mixed up.
+
+### Known limits
+
+- **Not yet checked by hand in this build**: the import of revisions was tried on an export of a real novel with revisions put in the file by a script (and on about ten revisions made in Word by the author), **not on a Word file revised for real by a reader**, nor with several hundred revisions.
+- Comments of a Word document are not imported yet; changes of formatting are ignored.
+- The limits listed under 0.1.1 to 0.1.5 still apply, except those that were lifted (footnotes in Word and for Claude, bold and italic in a note).
+
 ## 0.1.5 — test build (9 October 2026)
 
 Sixth test build of the portable program, delivered as **`PersonalVision - 0.1.5.exe`** (Windows). This one brings **footnotes**, **raw texts**, **bulleted lists**, the **empty paragraph** and the **import of a Word document**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
