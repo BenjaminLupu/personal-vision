@@ -1,12 +1,13 @@
 import { stripPrefix, type Numbering } from "./styles";
-import { ASTERISM_LINE } from "./scenes";
+import { ASTERISM_LINE, RAW_LINE } from "./scenes";
 import { NOTE_DEFINITION, withNotesForCalls, type Note } from "./notes";
 import { EMPTY_LINE, tidyEmpties } from "./paragraphs";
 
 export const DEFAULT_TITLE = "…"; // GUIDE.md, decision 84
 
-export type ParsedScene = { title: string; paragraphs: string[]; kind?: "asterism"; notes?: Note[] };
-export type ParsedChapter = { name: string; scenes: ParsedScene[] };
+export type ParsedScene = { title: string; paragraphs: string[]; kind?: "asterism" | "raw"; notes?: Note[] };
+/** `raw`: the file holds one raw text and nothing else (no chapter title): a raw text outside any chapter (B27). */
+export type ParsedChapter = { name: string; scenes: ParsedScene[]; raw?: boolean };
 
 const HEADING = /^(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
 /** The indentation of the lines of a note after its first one: four spaces, or a tab. */
@@ -22,6 +23,9 @@ const IS_INDENTED = /^(?: {4}|\t)/;
  * A footnote (`[^label]: text`, B11) belongs to the scene it is written in: its first
  * paragraph is the rest of its line, the next paragraphs are indented by four spaces. A
  * call in the text (`[^label]`) that has no note gets an empty one.
+ *
+ * A raw text (B27) starts at a line `<!-- raw -->`: it has no title, and runs to the next scene,
+ * asterism or raw text. A file that holds only one, with no chapter title, is a raw text of its own.
  */
 export function parseChapter(text: string, numbering: Numbering): ParsedChapter {
   let name: string | null = null;
@@ -58,6 +62,13 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
       flushBlock();
       scenes.push({ kind: "asterism", title: "*", paragraphs: [] });
       scene = null;
+      note = null;
+      continue;
+    }
+    if (line.trim() === RAW_LINE) {
+      flushBlock();
+      scene = { kind: "raw", title: "", paragraphs: [] };
+      scenes.push(scene);
       note = null;
       continue;
     }
@@ -113,5 +124,6 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
     if (notes.length) s.notes = notes;
     else delete s.notes;
   }
+  if (name === null && scenes.length === 1 && scenes[0].kind === "raw") return { name: DEFAULT_TITLE, scenes, raw: true };
   return { name: name ?? DEFAULT_TITLE, scenes };
 }

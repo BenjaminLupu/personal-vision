@@ -21,6 +21,7 @@
   import BookOpen from "@lucide/svelte/icons/book-open";
   import Dot from "@lucide/svelte/icons/dot";
   import Trash from "@lucide/svelte/icons/trash-2";
+  import SquareDashed from "@lucide/svelte/icons/square-dashed";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Copy from "@lucide/svelte/icons/copy";
 
@@ -48,6 +49,7 @@
     book: BookOpen,
     dot: Dot,
     trash: Trash,
+    raw: SquareDashed,
     folder: FolderOpen,
     copy: Copy
   } satisfies Record<string, Component<LucideProps>>;

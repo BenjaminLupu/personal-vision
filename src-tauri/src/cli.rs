@@ -127,6 +127,8 @@ pub struct Scene {
     pub number: Option<usize>,
     pub title: String,
     pub asterism: bool,
+    /// A raw text (B27): text without title or number, that proposals cannot be about.
+    pub raw: bool,
     pub paragraphs: Vec<String>,
 }
 
@@ -184,7 +186,7 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
             }
         }
         let idx = *current.get_or_insert_with(|| {
-            scenes.push(Scene { number: None, title: "…".into(), asterism: false, paragraphs: vec![] });
+            scenes.push(Scene { number: None, title: "…".into(), asterism: false, raw: false, paragraphs: vec![] });
             scenes.len() - 1
         });
         scenes[idx].paragraphs.push(joined.trim().to_string());
@@ -192,9 +194,15 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
     }
 
     for line in text.replace("\r\n", "\n").replace('\r', "\n").split('\n') {
+        if line.trim() == "<!-- raw -->" {
+            flush(&mut block, &mut scenes, &mut current);
+            scenes.push(Scene { number: None, title: "[raw text]".into(), asterism: false, raw: true, paragraphs: vec![] });
+            current = Some(scenes.len() - 1);
+            continue;
+        }
         if line.trim() == "* * *" {
             flush(&mut block, &mut scenes, &mut current);
-            scenes.push(Scene { number: None, title: "*".into(), asterism: true, paragraphs: vec![] });
+            scenes.push(Scene { number: None, title: "*".into(), asterism: true, raw: false, paragraphs: vec![] });
             current = None;
             continue;
         }
@@ -209,7 +217,7 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
                     }
                 } else {
                     let title = scene_title(raw);
-                    scenes.push(Scene { number: scene_number(raw), title: if title.is_empty() { "…".into() } else { title }, asterism: false, paragraphs: vec![] });
+                    scenes.push(Scene { number: scene_number(raw), title: if title.is_empty() { "…".into() } else { title }, asterism: false, raw: false, paragraphs: vec![] });
                     current = Some(scenes.len() - 1);
                 }
             }
@@ -342,7 +350,7 @@ fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, S
         .ok_or_else(|| format!("the chapter “{}” does not exist", change.file))?;
     let title = scene_title(&change.scene);
     let number = scene_number(&change.scene);
-    let same: Vec<&Scene> = chapter.scenes.iter().filter(|s| !s.asterism && s.title == title).collect();
+    let same: Vec<&Scene> = chapter.scenes.iter().filter(|s| !s.asterism && !s.raw && s.title == title).collect();
     let scene = match same.len() {
         0 => return Err(format!("the scene “{title}” does not exist in “{}”", chapter.filename)),
         1 => same[0],
@@ -352,7 +360,7 @@ fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, S
             let by_count = || {
                 let mut count = 0;
                 for c in chapters {
-                    for s in c.scenes.iter().filter(|s| !s.asterism) {
+                    for s in c.scenes.iter().filter(|s| !s.asterism && !s.raw) {
                         count += 1;
                         if std::ptr::eq(c, chapter) && Some(count) == number && s.title == title {
                             return Some(s);
@@ -643,7 +651,7 @@ fn cmd_check(a: &Args) -> i32 {
     }
     let mut scenes = 0;
     for c in &chapters {
-        let n = c.scenes.iter().filter(|s| !s.asterism).count();
+        let n = c.scenes.iter().filter(|s| !s.asterism && !s.raw).count();
         scenes += n;
         println!("{}: {} scene{}", c.filename, n, if n == 1 { "" } else { "s" });
     }
@@ -702,6 +710,16 @@ mod tests {
     fn a_line_nbsp_is_an_empty_paragraph() {
         assert_eq!(block_text("&nbsp;"), "");
         assert_eq!(block_text("Texte &nbsp; suite"), "Texte &nbsp; suite"); // only a line of its own is one
+    }
+
+    #[test]
+    fn a_raw_text_is_a_scene_without_title_that_proposals_cannot_be_about() {
+        let scenes = parse_scenes("# C\n\n## -1- Une\n\nTexte.\n\n<!-- raw -->\n\nDu texte à ranger.\n\n## -2- Deux\n\nSuite.\n");
+        assert_eq!(scenes.iter().map(|s| (s.title.as_str(), s.raw)).collect::<Vec<_>>(), [("Une", false), ("[raw text]", true), ("Deux", false)]);
+        assert_eq!(scenes[1].paragraphs, ["Du texte à ranger."]);
+        let alone = parse_scenes("<!-- raw -->\n\nTout le texte.\n");
+        assert_eq!(alone.len(), 1);
+        assert!(alone[0].raw);
     }
 
     fn project() -> tempfile::TempDir {

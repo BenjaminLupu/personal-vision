@@ -11,7 +11,7 @@
   import { rightTabs } from "$lib/stores/rightTabs.svelte";
   import { revealChange } from "$lib/exchange/reveal";
   import { runStructure } from "$lib/project/structure";
-  import { isAsterism } from "$lib/project/scenes";
+  import { excerpt, isAsterism, isRaw } from "$lib/project/scenes";
   import { countCalls } from "$lib/project/notes";
   import type { Op } from "$lib/project/plan";
   import { prefixFor } from "$lib/project/styles";
@@ -168,8 +168,16 @@
     if (res.noop) return;
     const id = res.createdId ?? clip.id;
     const chapter = doc.chapters.find((c) => c.id === id);
-    const label = chapter ? doc.chapterTitle(chapter) : (doc.findScene(id)?.title ?? "");
+    const label = chapter ? doc.chapterTitle(chapter) : doc.sceneLabel(id);
     toast.show(clip.cut ? t("Moved: {label} — numbering updated.", { label }) : t("Pasted: {label} — numbering updated.", { label }));
+  }
+
+  /** A whole raw text becomes a scene or a chapter (B27): the same cut as at the cursor, with everything after it. */
+  async function turnRaw(sceneId: string | undefined, into: "scene" | "chapter") {
+    const scene = sceneId ? doc.findScene(sceneId) : undefined;
+    if (!sceneId || !scene) return;
+    activeEditor.flushAll();
+    await structure({ kind: "split-raw", id: sceneId, before: [], after: doc.findScene(sceneId)?.paragraphs ?? [], into });
   }
 
   function chapterMenu(c: Chapter, e: MouseEvent) {
@@ -178,13 +186,19 @@
     const items: MenuEntry[] = [
       { label: t("Insert a chapter before"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "before" }) },
       { label: t("Insert a chapter after"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "after" }) },
-      { label: t("Add a scene"), action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) },
+      ...(c.raw
+        ? [{ label: t("Turn into a chapter"), action: () => turnRaw(c.scenes[0]?.id, "chapter") }]
+        : [{ label: t("Add a scene"), action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) }]),
+      { sep: true },
+      { label: t("Insert a raw text before"), action: () => structure({ kind: "insert-raw-chapter", target: c.id, where: "before" }) },
+      { label: t("Insert a raw text after"), action: () => structure({ kind: "insert-raw-chapter", target: c.id, where: "after" }) },
+      ...(c.raw ? [] : [{ label: t("Add a raw text"), action: () => structure({ kind: "insert-raw", target: c.id, where: "end" }) }]),
       { sep: true },
       { label: t("Cut"), action: () => onCopy(true, "chapter", c.id) },
       { label: t("Copy"), action: () => onCopy(false, "chapter", c.id) },
       { label: t("Paste"), disabled: !doc.clipboard, action: () => onPaste(c.id) },
       { sep: true },
-      { label: t("Rename"), disabled: !doc.chapterTitles, action: () => rename(c.id) },
+      { label: t("Rename"), disabled: !doc.chapterTitles || c.raw === true, action: () => rename(c.id) },
       { sep: true },
       { label: t("Delete"), danger: true, action: () => structure({ kind: "delete", id: c.id }) }
     ];
@@ -194,9 +208,12 @@
     e.preventDefault();
     doc.select(sceneId);
     const onAsterism = isAsterism(doc.findScene(sceneId) ?? {});
+    const onRaw = isRaw(doc.findScene(sceneId) ?? {});
     const items: MenuEntry[] = [
       { label: t("Insert a scene before"), action: () => structure({ kind: "insert-scene", target: sceneId, where: "before" }) },
       { label: t("Insert a scene after"), action: () => structure({ kind: "insert-scene", target: sceneId, where: "after" }) },
+      { label: t("Insert a raw text before"), action: () => structure({ kind: "insert-raw", target: sceneId, where: "before" }) },
+      { label: t("Insert a raw text after"), action: () => structure({ kind: "insert-raw", target: sceneId, where: "after" }) },
       // an asterism next to an asterism would mean nothing
       ...(onAsterism
         ? []
@@ -204,12 +221,19 @@
             { label: t("Insert an asterism before"), action: () => structure({ kind: "add-asterism", target: sceneId, where: "before" }) },
             { label: t("Insert an asterism after"), action: () => structure({ kind: "add-asterism", target: sceneId, where: "after" }) }
           ]),
+      ...(onRaw
+        ? [
+            { sep: true } as MenuEntry,
+            { label: t("Turn into a scene"), action: () => turnRaw(sceneId, "scene") },
+            { label: t("Turn into a chapter"), action: () => turnRaw(sceneId, "chapter") }
+          ]
+        : []),
       { sep: true },
       { label: t("Cut"), action: () => onCopy(true, "scene", sceneId) },
       { label: t("Copy"), action: () => onCopy(false, "scene", sceneId) },
       { label: t("Paste"), disabled: !doc.clipboard, action: () => onPaste(sceneId) },
       { sep: true },
-      { label: t("Rename"), disabled: isAsterism(doc.findScene(sceneId) ?? {}), action: () => rename(sceneId) },
+      { label: t("Rename"), disabled: onAsterism || onRaw, action: () => rename(sceneId) },
       { sep: true },
       { label: t("Delete"), danger: true, action: () => structure({ kind: "delete", id: sceneId }) }
     ];
@@ -242,7 +266,7 @@
     if (id === doc.dragId) return null;
     if (kind === "chapter") {
       const chapter = doc.chapters.find((c) => c.id === id)!;
-      return chapter.unloaded ? null : { id, pos: "into" };
+      return chapter.unloaded || chapter.raw ? null : { id, pos: "into" };
     }
     const b = el.getBoundingClientRect();
     return { id, pos: e.clientY < b.top + b.height / 2 ? "before" : "after" };
@@ -270,7 +294,7 @@
         ? { kind: "move-chapter", id: dragId, target: over.id, where: over.pos === "before" ? "before" : "after" }
         : { kind: "move-scene", id: dragId, target: over.id, where: over.pos };
     if (!(await runStructure(op))) return;
-    const label = dragKind === "chapter" ? doc.chapterTitle(doc.chapters.find((c) => c.id === dragId)!) : (doc.findScene(dragId)?.title ?? "");
+    const label = dragKind === "chapter" ? doc.chapterTitle(doc.chapters.find((c) => c.id === dragId)!) : doc.sceneLabel(dragId);
     toast.show(t("Moved: {label} — numbering updated.", { label }));
   }
   function onDragEnd() {
@@ -293,15 +317,25 @@
       action: () => structure({ kind: "insert-scene", target: resolveTargetChapterId() ?? doc.currentChapterId, where: "end" })
     };
     // without chapters (a short story) there is only the scene to add
+    const rawText: MenuEntry = {
+      label: t("Raw text"),
+      action: () => {
+        const selected = resolveTargetChapterId() ?? doc.currentChapterId;
+        const chapter = doc.chapters.find((c) => c.id === selected);
+        // a raw text next to a raw text, or in a project without chapters, goes in the chapter or after the selection
+        return structure(chapter && !chapter.raw ? { kind: "insert-raw", target: chapter.id, where: "end" } : { kind: "insert-raw-chapter", target: chapter?.id ?? null, where: "after" });
+      }
+    };
     const items: MenuEntry[] = doc.hideChapters
-      ? [scene]
+      ? [scene, rawText]
       : [
           {
             label: t("Chapter"),
             shortcut: "+",
             action: () => structure({ kind: "insert-chapter", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
           },
-          scene
+          scene,
+          rawText
         ];
     contextMenu.showAt(b.left, b.bottom + 4, frozen(items));
   }
@@ -325,6 +359,7 @@
         class:current={doc.currentChapterId === c.id}
         class:reading={doc.readingId === c.id && !doc.readingPinned}
         class:muted={c.unloaded || c.scenes.length === 0}
+        class:rawtext={c.raw}
         class:selected={doc.selectedId === c.id}
         class:dragging={doc.dragKind === "chapter" && doc.dragId === c.id}
         class:drop-before={dropTarget?.id === c.id && dropTarget.pos === "before"}
@@ -354,7 +389,9 @@
         {:else}
           <span class="name">{doc.chapterTitle(c)}</span>
         {/if}
-        {#if c.unloaded}
+        {#if c.raw}
+          {#if search.perChapter.get(c.id)}<span class="badge">{search.perChapter.get(c.id)}</span>{/if}
+        {:else if c.unloaded}
           <Icon name="cloud-off" size={16} />
         {:else if c.scenes.length === 0}
           <span class="note">{c.note ?? "vide"}</span>
@@ -365,12 +402,13 @@
         <div class="children">
           <div class="row scene"><span class="name note">{t("not loaded — load when the network is back")}</span></div>
         </div>
-      {:else if c.scenes.length}
+      {:else if c.scenes.length && !c.raw}
         <div class="children">
           {#each c.scenes as s (s.id)}
             <div
               class="row scene"
               class:asterism={isAsterism(s)}
+              class:rawtext={isRaw(s)}
               class:current={doc.currentSceneId === s.id}
               class:reading={doc.readingId === s.id && !doc.readingPinned}
               class:selected={doc.selectedId === s.id}
@@ -389,6 +427,10 @@
             >
               {#if isAsterism(s)}
                 <span class="name">*</span>
+              {:else if isRaw(s)}
+                <span class="name">{excerpt(s.paragraphs) || t("Raw text")}</span>
+                {#if doc.noteCounter && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
+                {#if search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
               {:else}
               <span class="scene-num">{doc.sceneNumber(s.id)}</span>{#if renaming === s.id}
                 <input
@@ -470,6 +512,18 @@
     left: -3px;
   }
   /* an asterism between two scenes: a "*", centred, discreet */
+  /* a raw text (B27): no number, the first words of its text, lighter and in italics */
+  .row.rawtext .name {
+    color: var(--faint);
+    font-style: italic;
+  }
+  .row.chapter.rawtext .name {
+    font-weight: 400; /* a raw text between chapters is not a chapter: no chapter weight */
+  }
+  .row.rawtext.current .name,
+  .row.rawtext.selected .name {
+    color: var(--muted);
+  }
   .row.scene.asterism {
     justify-content: center;
     padding-top: 0;

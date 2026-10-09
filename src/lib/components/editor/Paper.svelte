@@ -13,7 +13,7 @@
   import { recent } from "$lib/stores/recent.svelte";
   import { splitPath } from "$lib/project/recent";
   import { runStructure } from "$lib/project/structure";
-  import { isAsterism } from "$lib/project/scenes";
+  import { isAsterism, isRaw } from "$lib/project/scenes";
   import { marginClick } from "$lib/editor/marginClick";
   import { exchange } from "$lib/stores/exchange.svelte";
   import * as api from "$lib/project/api";
@@ -240,7 +240,7 @@
     {/if}
     {#each mountedChapters as c, ci (c.id)}
       {#if ci > 0}<hr class="chapter-break" />{/if}
-      {#if !doc.hideChapters}
+      {#if !doc.hideChapters && !c.raw}
       <h1 id="ch-{c.id}">
         {#if doc.chapterTitles}
           <span class="prefix">{doc.chapterPrefix(c.id)}</span><EditableTitle
@@ -268,6 +268,14 @@
             <button class="asterism-x" disabled={exchange.locked} title={t("Remove the asterism")} aria-label={t("Remove the asterism")} onclick={() => void runStructure({ kind: "delete", id: s.id })}>
               <Icon name="x" size={14} />
             </button>
+          </div>
+        {:else if isRaw(s)}
+          <!-- a raw text (B27): text that is not in a chapter or a scene yet; no title, no number, only a thin rounded line around it -->
+          <div class="raw-box" id="sc-{s.id}">
+            <svg class="raw-frame" aria-hidden="true"><rect /></svg>
+            {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}`}
+              <div class="body"><SceneEditor sceneId={s.id} blocks={s.paragraphs} /></div>
+            {/key}
           </div>
         {:else}
         <h2 id="sc-{s.id}">
@@ -379,6 +387,31 @@
     padding: 8px 0 36px;
     margin-bottom: 44px;
     border-bottom: 1px solid var(--border);
+  }
+  .raw-box {
+    position: relative;
+    margin: 22px 0 14px;
+    padding: 14px 18px 2px;
+  }
+  /* the line is drawn, not made with a border, to choose the length of its dashes: a rounded frame of long dashes */
+  .raw-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .raw-frame rect {
+    x: 0.5px;
+    y: 0.5px;
+    width: calc(100% - 1px);
+    height: calc(100% - 1px);
+    rx: 12px;
+    ry: 12px;
+    fill: none;
+    stroke: color-mix(in srgb, var(--faint) 65%, var(--paper));
+    stroke-width: 1px;
+    stroke-dasharray: 10 6;
   }
   .asterism {
     position: relative;

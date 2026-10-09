@@ -5,6 +5,9 @@
   import { runStructure } from "$lib/project/structure";
   import { exchange } from "$lib/stores/exchange.svelte";
   import { tick } from "svelte";
+  import { doc } from "$lib/stores/document.svelte";
+  import Icon from "$lib/components/Icon.svelte";
+  import { isRaw } from "$lib/project/scenes";
 
   // Astérisme (GUIDE.md, B6): the scene at the cursor is cut in two there, with an asterism between.
   async function asterism() {
@@ -17,6 +20,41 @@
     const res = await runStructure({ kind: "insert-asterism", id: cut.sceneId, before: cut.before, after: cut.after });
     if (res?.focusId) {
       await tick(); // the editors of the two scenes are built
+      activeEditor.focusStart(res.focusId);
+    }
+  }
+
+  // A raw text (B27) is cut at the cursor: what is after becomes a scene, or a chapter that takes the rest of the chapter with it.
+  async function startHere(into: "scene" | "chapter") {
+    activeEditor.flushAll();
+    const cut = activeEditor.splitAtCursor();
+    if (!cut) {
+      toast.show(t("Put the cursor in the text first."));
+      return;
+    }
+    if (!isRaw(doc.findScene(cut.sceneId) ?? {})) {
+      toast.show(t("Put the cursor in a raw text."));
+      return;
+    }
+    const res = await runStructure({ kind: "split-raw", id: cut.sceneId, before: cut.before, after: cut.after, into });
+    if (res?.focusId) {
+      await tick(); // the editors are built
+      activeEditor.focusStart(res.focusId);
+    }
+  }
+
+  // A new, empty raw text after the scene at the cursor (or after the raw text outside any chapter), ready to be written in.
+  async function addRawText() {
+    activeEditor.flushAll();
+    const here = activeEditor.splitAtCursor();
+    if (!here) {
+      toast.show(t("Put the cursor in the text first."));
+      return;
+    }
+    const chapter = doc.chapterOf(here.sceneId);
+    const res = await runStructure(chapter?.raw ? { kind: "insert-raw-chapter", target: chapter.id, where: "after" } : { kind: "insert-raw", target: here.sceneId, where: "after" });
+    if (res?.focusId) {
+      await tick(); // its editor is built
       activeEditor.focusStart(res.focusId);
     }
   }
@@ -75,6 +113,30 @@
         if (!activeEditor.insertNote()) toast.show(t("Put the cursor in the text first."));
       }}>¹</button
     >
+    <button
+      class="format-btn"
+      title={t("Start a scene here")}
+      aria-label={t("Start a scene here")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => void startHere("scene")}>{t("Sc")}</button
+    >
+    <button
+      class="format-btn"
+      title={t("Start a chapter here")}
+      aria-label={t("Start a chapter here")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => void startHere("chapter")}>{t("Ch")}</button
+    >
+    <button
+      class="format-btn"
+      title={t("Add a raw text")}
+      aria-label={t("Add a raw text")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => void addRawText()}><Icon name="raw" size={17} /></button
+    >
   </div>
 </div>
 
@@ -91,6 +153,8 @@
     background: var(--surface);
     color: var(--text);
     font-size: 15px;
+    display: inline-grid;
+    place-items: center;
   }
   .format-btn:hover {
     border-color: var(--accent);

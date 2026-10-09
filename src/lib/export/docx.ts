@@ -3,10 +3,11 @@
 // Normal for the text, an asterism as a centred "*". Pure: it takes the novel and says what the file holds.
 import { parseInline } from "$lib/project/inline";
 import { bareLabel, chapterWord, prefixFor, type Numbering } from "$lib/project/styles";
-import { isAsterism } from "$lib/project/scenes";
+import { isAsterism, isRaw } from "$lib/project/scenes";
 
 export type ExportScene = { kind?: string; title: string; paragraphs: string[] };
-export type ExportChapter = { name: string; scenes: ExportScene[] };
+/** `raw`: a raw text between chapters (B27): no chapter heading, no page break. */
+export type ExportChapter = { name: string; scenes: ExportScene[]; raw?: boolean };
 export type ExportInput = {
   projectTitle: string;
   chapters: ExportChapter[];
@@ -54,10 +55,12 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
   }
 
   let sceneNumber = 0;
+  let chapterNumber = 0;
   input.chapters.forEach((chapter, index) => {
-    if (!input.noChapters) {
-      const prefix = prefixFor(input.numbering.chapter, index + 1);
-      const heading = input.chapterTitles ? prefix + chapter.name : bareLabel(prefix, index + 1, chapterWord(language));
+    if (!input.noChapters && !chapter.raw) {
+      chapterNumber++; // (a raw text between chapters is not a chapter: it has no number)
+      const prefix = prefixFor(input.numbering.chapter, chapterNumber);
+      const heading = input.chapterTitles ? prefix + chapter.name : bareLabel(prefix, chapterNumber, chapterWord(language));
       // a page for each chapter; the first one needs no break unless a title page comes before it
       push({ style: "Heading1", runs: plain(heading), ...(index > 0 ? { pageBreakBefore: true } : {}) });
     }
@@ -66,8 +69,11 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
         push({ style: "Normal", center: true, runs: plain("*") });
         continue;
       }
-      sceneNumber++;
-      push({ style: "Heading2", runs: plain(prefixFor(input.numbering.scene, sceneNumber) + scene.title) });
+      // a raw text has no title and no number: its paragraphs follow what comes before it
+      if (!isRaw(scene)) {
+        sceneNumber++;
+        push({ style: "Heading2", runs: plain(prefixFor(input.numbering.scene, sceneNumber) + scene.title) });
+      }
       for (const paragraph of scene.paragraphs) {
         if (paragraph === "") {
           push({ style: "Normal", runs: [] }); // an empty paragraph (B26)

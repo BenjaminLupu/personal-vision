@@ -1,12 +1,12 @@
 import { DEFAULT_TITLE } from "./markdown";
 import { prefixFor, type Numbering } from "./styles";
-import { ASTERISM_LINE, isAsterism } from "./scenes";
+import { ASTERISM_LINE, RAW_LINE, isAsterism, isRaw } from "./scenes";
 
 import { noteLines, type Note } from "./notes";
 import { blockLine } from "./paragraphs";
 
 type SceneData = { title: string; paragraphs: string[]; kind?: string; notes?: Note[] };
-type ChapterData = { name: string; scenes: SceneData[] };
+type ChapterData = { name: string; scenes: SceneData[]; raw?: boolean };
 
 /** A title is one line, and never empty: no text means the default title (decision 84). */
 const cleanTitle = (t: string) => t.replace(/\s*\n\s*/g, " ").trim() || DEFAULT_TITLE;
@@ -18,14 +18,16 @@ const cleanTitle = (t: string) => t.replace(/\s*\n\s*/g, " ").trim() || DEFAULT_
  * over the entire novel — so a file never carries a stale number.
  */
 export function serializeChapter(chapter: ChapterData, numbering: Numbering, chapterNumber: number, firstSceneNumber: number): string {
-  const lines = [`# ${prefixFor(numbering.chapter, chapterNumber)}${cleanTitle(chapter.name)}`, ""];
+  // a raw text outside any chapter (B27) has no chapter title: the file is its marker and its text
+  const lines = chapter.raw ? [] : [`# ${prefixFor(numbering.chapter, chapterNumber)}${cleanTitle(chapter.name)}`, ""];
   let n = firstSceneNumber;
   chapter.scenes.forEach((scene) => {
     if (isAsterism(scene)) {
       lines.push(ASTERISM_LINE, "");
       return;
     }
-    lines.push(`## ${prefixFor(numbering.scene, n++)}${cleanTitle(scene.title)}`, "");
+    if (isRaw(scene)) lines.push(RAW_LINE, "");
+    else lines.push(`## ${prefixFor(numbering.scene, n++)}${cleanTitle(scene.title)}`, "");
     for (const block of scene.paragraphs) lines.push(blockLine(block), "");
     lines.push(...noteLines(scene.notes)); // the notes of the scene, at its end
   });

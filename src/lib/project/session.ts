@@ -38,7 +38,7 @@ async function readOne(file: api.ChapterFile, numbering: Numbering): Promise<Cha
   try {
     const text = await api.readChapter(file.filename);
     const parsed = parseChapter(text, numbering);
-    return { ...base, name: parsed.name, unloaded: false, scenes: scenesOf(parsed), savedText: text };
+    return { ...base, name: parsed.name, raw: parsed.raw, unloaded: false, scenes: scenesOf(parsed), savedText: text };
   } catch {
     return { ...base, name: nameFromFilename(file.filename), unloaded: false, note: "illisible", scenes: [] };
   }
@@ -204,7 +204,7 @@ async function syncExternal(paths: string[]) {
       }
     }
     const parsed = parseChapter(text, doc.numbering);
-    doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), text);
+    doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), text, parsed.raw === true);
     toast.show(t("“{file}” reloaded: changed outside the application.", { file: chapter.filename ?? "" }));
   }
 }

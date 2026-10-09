@@ -46,8 +46,8 @@ export async function exportDocx() {
     for (const c of doc.chapters) {
       if (c.unloaded) {
         const parsed = parseChapter(await api.readChapter(c.filename!, true), doc.numbering);
-        chapters.push({ name: parsed.name, scenes: parsed.scenes });
-      } else chapters.push({ name: c.name, scenes: c.scenes });
+        chapters.push({ name: parsed.name, scenes: parsed.scenes, raw: parsed.raw });
+      } else chapters.push({ name: c.name, scenes: c.scenes, raw: c.raw });
     }
     const model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters }, settings.author, proofingOf(doc.language));
     const path = await api.pickExportFile(defaultExportName(doc.projectTitle, project.name));

@@ -29,8 +29,8 @@ describe("the words of the headings of a new project", () => {
   });
 
   it("name the files kept in little-darlings in the language of the text", () => {
-    expect(archiveWords("fr")).toEqual({ chapter: "chapitre", scene: "scène" });
-    expect(archiveWords(undefined)).toEqual({ chapter: "chapitre", scene: "scène" });
-    expect(archiveWords("en")).toEqual({ chapter: "chapter", scene: "scene" });
+    expect(archiveWords("fr")).toEqual({ chapter: "chapitre", scene: "scène", raw: "texte brut" });
+    expect(archiveWords(undefined)).toEqual({ chapter: "chapitre", scene: "scène", raw: "texte brut" });
+    expect(archiveWords("en")).toEqual({ chapter: "chapter", scene: "scene", raw: "raw text" });
   });
 });

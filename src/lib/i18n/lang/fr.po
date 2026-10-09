@@ -995,3 +995,54 @@ msgstr "« {name} » n'est pas un fichier UTF-8."
 
 msgid "“{name}” is only available online."
 msgstr "« {name} » n'est disponible qu'en ligne."
+
+msgid "Raw text"
+msgstr "Texte brut"
+
+msgid "Delete the raw text “{title}”?\n\nIts text will be kept in resources/little-darlings/."
+msgstr "Supprimer le texte brut « {title} » ?\n\nSon texte sera conservé dans resources/little-darlings/."
+
+msgid "Delete the empty raw text?"
+msgstr "Supprimer le texte brut vide ?"
+
+msgid "Delete the raw text"
+msgstr "Supprimer le texte brut"
+
+msgid "Insert a raw text before"
+msgstr "Insérer un texte brut avant"
+
+msgid "Insert a raw text after"
+msgstr "Insérer un texte brut après"
+
+msgid "Add a raw text"
+msgstr "Ajouter un texte brut"
+
+msgid "Turn into a scene"
+msgstr "Transformer en scène"
+
+msgid "Turn into a chapter"
+msgstr "Transformer en chapitre"
+
+msgid "A raw text cannot be put inside another."
+msgstr "Un texte brut ne peut pas être placé dans un autre."
+
+msgid "Start with a chapter: a scene cannot be outside a chapter."
+msgstr "Commencez par un chapitre : une scène ne peut pas être hors d’un chapitre."
+
+msgid "An asterism needs a chapter."
+msgstr "Un astérisme a besoin d’un chapitre."
+
+msgid "Put the cursor in a raw text."
+msgstr "Placez le curseur dans un texte brut."
+
+msgid "Start a scene here"
+msgstr "Commencer une scène ici"
+
+msgid "Start a chapter here"
+msgstr "Commencer un chapitre ici"
+
+msgid "Sc"
+msgstr "Sc"
+
+msgid "Ch"
+msgstr "Cp"

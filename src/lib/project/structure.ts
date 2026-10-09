@@ -12,13 +12,23 @@ import { toast } from "$lib/stores/toast.svelte";
 import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
 import { planStructure, sceneHasText, type Op } from "./plan";
 import { archiveWords, newChapterSlug } from "./styles";
-import { isAsterism } from "./scenes";
+import { excerpt, isAsterism, isRaw } from "./scenes";
 import * as api from "./api";
 
 let busy = false;
 
 function confirmationFor(id: string): { message: string; label: string } {
   const chapter = doc.chapters.find((c) => c.id === id);
+  // a raw text (B27): by its chapter outside any chapter, or by its scene inside one
+  const rawScene = chapter?.raw ? chapter.scenes[0] : doc.findScene(id);
+  if (rawScene && isRaw(rawScene)) {
+    return {
+      message: sceneHasText(rawScene)
+        ? t("Delete the raw text “{title}”?\n\nIts text will be kept in resources/little-darlings/.", { title: excerpt(rawScene.paragraphs, 40) })
+        : t("Delete the empty raw text?"),
+      label: t("Delete the raw text")
+    };
+  }
   if (chapter) {
     const n = chapter.scenes.length;
     return {
