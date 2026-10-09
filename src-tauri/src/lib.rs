@@ -123,12 +123,15 @@ fn read_text_file(path: String) -> Result<String, AppError> {
 
 /// Creates the first chapter of a new project in an empty folder (the interface then opens it).
 #[tauri::command]
-fn create_project(path: String, filename: String, text: String, meta: Option<String>, styles: Option<String>, more: Option<Vec<ChapterOut>>) -> Result<(), AppError> {
+fn create_project(path: String, filename: String, text: String, meta: Option<String>, styles: Option<String>, more: Option<Vec<ChapterOut>>, report: Option<String>) -> Result<(), AppError> {
     let root = std::path::Path::new(&path);
     project::create_project(root, &filename, &text, meta.as_deref(), styles.as_deref())?;
     // the other chapter files of a project made from a Word document (B28)
     for chapter in more.unwrap_or_default() {
         project::write_chapter(root, &chapter.filename, &chapter.text)?;
+    }
+    if let Some(report) = report {
+        project::write_resource(root, "import.md", &report)?; // what the import did (B31)
     }
     Ok(())
 }

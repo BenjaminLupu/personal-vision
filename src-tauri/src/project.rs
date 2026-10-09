@@ -227,7 +227,7 @@ pub fn write_meta(root: &Path, text: &str) -> Result<(), AppError> {
 }
 
 /// Writes a file of `resources/` (a temporary file first, then a rename).
-fn write_resource(root: &Path, name: &str, text: &str) -> Result<(), AppError> {
+pub fn write_resource(root: &Path, name: &str, text: &str) -> Result<(), AppError> {
     let dir = root.join("resources");
     fs::create_dir_all(&dir)?;
     let tmp = dir.join(format!(".{name}.tmp"));

@@ -1065,8 +1065,6 @@ msgstr "Import annulé : des modifications n’ont pas pu être enregistrées."
 msgid "There is no text to import in this document."
 msgstr "Ce document ne contient pas de texte à importer."
 
-msgid "Imported: {chapters}, {scenes}, {raw}{notes}."
-msgstr "Importé : {chapters}, {scenes}, {raw}{notes}."
 
 msgid "{n} scene"
 msgid_plural "{n} scenes"
@@ -1093,11 +1091,167 @@ msgstr "Non : les styles de Word"
 msgid "File of correspondence: {error}"
 msgstr "Fichier de correspondance : {error}"
 
-msgid "Styles not found in the document: {names}."
-msgstr "Styles introuvables dans le document : {names}."
 
 msgid "Choose the file of correspondence of the styles"
 msgstr "Choisissez le fichier de correspondance des styles"
 
 msgid "File of correspondence"
 msgstr "Fichier de correspondance"
+
+msgid "title of the book"
+msgstr "titre du livre"
+
+msgid "chapter"
+msgstr "chapitre"
+
+msgid "scene"
+msgstr "scène"
+
+msgid "asterism"
+msgstr "astérisme"
+
+msgid "text"
+msgstr "texte"
+
+msgid "Text that is in no chapter or scene is in a raw text (a dashed frame): cut it with “Sc” and “Cp” in the Format tab to put it in order."
+msgstr "Le texte qui n’est dans aucun chapitre ni aucune scène est dans un texte brut (un cadre en pointillés) : coupez-le avec « Sc » et « Cp » dans l’onglet Mise en forme pour le ranger."
+
+msgid "Styles of the file of correspondence that the document does not have: {names}."
+msgstr "Styles du fichier de correspondance que le document n’a pas : {names}."
+
+msgid "In the file of correspondence: {problem}."
+msgstr "Dans le fichier de correspondance : {problem}."
+
+msgid "“{file}” is now a new project: {made}."
+msgstr "« {file} » est maintenant un nouveau projet : {made}."
+
+msgid "Left aside: {list}."
+msgstr "Laissé de côté : {list}."
+
+msgid "The tracked changes were accepted: the text is the final text."
+msgstr "Les modifications suivies ont été acceptées : le texte est le texte final."
+
+msgid "The details are in resources/import.md."
+msgstr "Le détail est dans resources/import.md."
+
+msgid "Import report"
+msgstr "Rapport d’import"
+
+msgid "Document: {file}"
+msgstr "Document : {file}"
+
+msgid "File of correspondence: {file}"
+msgstr "Fichier de correspondance : {file}"
+
+msgid "No file of correspondence: the styles of Word were used."
+msgstr "Pas de fichier de correspondance : les styles de Word ont été utilisés."
+
+msgid "Language of the text: {language} ({from})"
+msgstr "Langue du texte : {language} ({from})"
+
+msgid "the language of the document"
+msgstr "la langue du document"
+
+msgid "the language of the interface"
+msgstr "la langue de l’interface"
+
+msgid "Title of the book: {title}"
+msgstr "Titre du livre : {title}"
+
+msgid "What the project is made of"
+msgstr "Ce dont le projet est fait"
+
+msgid "The titles of the chapters are hidden (they stay in the files)."
+msgstr "Les titres des chapitres sont masqués (ils restent dans les fichiers)."
+
+msgid "Left aside"
+msgstr "Laissé de côté"
+
+msgid "Nothing."
+msgstr "Rien."
+
+
+msgid "To look at"
+msgstr "À regarder"
+
+msgid "Styles of the document"
+msgstr "Styles du document"
+
+msgid "Style"
+msgstr "Style"
+
+msgid "Paragraphs"
+msgstr "Paragraphes"
+
+msgid "Taken for"
+msgstr "Pris pour"
+
+msgid "{n} comment"
+msgid_plural "{n} comments"
+msgstr[0] "{n} commentaire"
+msgstr[1] "{n} commentaires"
+
+msgid "{n} table"
+msgid_plural "{n} tables"
+msgstr[0] "{n} tableau"
+msgstr[1] "{n} tableaux"
+
+msgid "{n} image or drawing"
+msgid_plural "{n} images or drawings"
+msgstr[0] "{n} image ou dessin"
+msgstr[1] "{n} images ou dessins"
+
+msgid "{n} paragraph of a list (its text is kept, not its bullet or number)"
+msgid_plural "{n} paragraphs of lists (their text is kept, not their bullets or numbers)"
+msgstr[0] "{n} paragraphe de liste (son texte est gardé, pas sa puce ni son numéro)"
+msgstr[1] "{n} paragraphes de listes (leur texte est gardé, pas leurs puces ni leurs numéros)"
+
+msgid "{n} paragraph of a table of contents"
+msgid_plural "{n} paragraphs of tables of contents"
+msgstr[0] "{n} paragraphe de table des matières"
+msgstr[1] "{n} paragraphes de tables des matières"
+
+msgid "{n} header or footer"
+msgid_plural "{n} headers or footers"
+msgstr[0] "{n} en-tête ou pied de page"
+msgstr[1] "{n} en-têtes ou pieds de page"
+
+msgid "{n} asterism"
+msgid_plural "{n} asterisms"
+msgstr[0] "{n} astérisme"
+msgstr[1] "{n} astérismes"
+
+msgid "{n} paragraph in the style of the asterism has text: it is text, not an asterism."
+msgid_plural "{n} paragraphs in the style of the asterism have text: they are text, not asterisms."
+msgstr[0] "{n} paragraphe dans le style de l’astérisme a du texte : c’est du texte, pas un astérisme."
+msgstr[1] "{n} paragraphes dans le style de l’astérisme ont du texte : c’est du texte, pas des astérismes."
+
+msgid "{n} call of a note was left out (its note is not in the document, or it was in a title)."
+msgid_plural "{n} calls of notes were left out (their notes are not in the document, or they were in titles)."
+msgstr[0] "{n} appel de note a été laissé de côté (sa note n’est pas dans le document, ou il était dans un titre)."
+msgstr[1] "{n} appels de notes ont été laissés de côté (leurs notes ne sont pas dans le document, ou ils étaient dans des titres)."
+
+msgid "{n} paragraph in raw texts"
+msgid_plural "{n} paragraphs in raw texts"
+msgstr[0] "{n} paragraphe dans les textes bruts"
+msgstr[1] "{n} paragraphes dans les textes bruts"
+
+msgid "{n} title had a number written in it: it was taken out."
+msgid_plural "{n} titles had a number written in them: they were taken out."
+msgstr[0] "{n} titre avait un numéro écrit dedans : il a été retiré."
+msgstr[1] "{n} titres avaient un numéro écrit dedans : ils ont été retirés."
+
+msgid "{n} insertion"
+msgid_plural "{n} insertions"
+msgstr[0] "{n} insertion"
+msgstr[1] "{n} insertions"
+
+msgid "{n} deletion"
+msgid_plural "{n} deletions"
+msgstr[0] "{n} suppression"
+msgstr[1] "{n} suppressions"
+
+msgid "{n} endnote was made a footnote."
+msgid_plural "{n} endnotes were made footnotes."
+msgstr[0] "{n} note de fin est devenue une note de bas de page."
+msgstr[1] "{n} notes de fin sont devenues des notes de bas de page."

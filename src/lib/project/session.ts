@@ -15,6 +15,7 @@ import { newChapterSlug, numberingFor, parseNumbering, stylesFor, type Numbering
 import { serializeChapter } from "./serialize";
 import { buildImport, DEFAULT_STYLE_MAP, type StyleMap } from "$lib/import/docx";
 import { parseStyleMap } from "$lib/import/styleMap";
+import { reportMarkdown, reportSummary, type ImportReport } from "$lib/import/report";
 import { parseProjectMeta, serializeProjectMeta, type TextLanguage } from "./meta";
 import { filenameFor } from "./plan";
 import { clearGlobalUndo } from "$lib/search/apply";
@@ -142,7 +143,7 @@ const rememberStyleMap = (path: string) => {
 
 /** The styles of the document that mean a title, a chapter, a scene, an asterism: asked for at each import (BACKLOG.md, B29).
  * Null when the import is given up; the styles of Word when the author has no file of correspondence. */
-async function chooseStyleMap(): Promise<{ map: StyleMap; problems: string[] } | null> {
+async function chooseStyleMap(): Promise<{ map: StyleMap; problems: string[]; file?: string } | null> {
   const message =
     t("Do you have a file of correspondence of the styles for this document?") +
     "\n\n" +
@@ -153,7 +154,7 @@ async function chooseStyleMap(): Promise<{ map: StyleMap; problems: string[] } |
   try {
     const parsed = parseStyleMap(await api.readTextFile(file));
     rememberStyleMap(file);
-    return parsed;
+    return { ...parsed, file };
   } catch (e) {
     toast.show(t("File of correspondence: {error}", { error: api.describeError(e) }));
     return null;
@@ -189,27 +190,17 @@ export async function importWord() {
     toast.show(t("There is no text to import in this document."));
     return;
   }
+  // the report (BACKLOG.md, B31): kept in the project, and shown once the project is open
+  const report: ImportReport = { ...result.report, source: splitPath(file).name, styleMapFile: styles.file ? splitPath(styles.file).name : null, problems: styles.problems };
   try {
     const [first, ...more] = result.files;
-    await api.createProject(path, first.filename, first.text, result.meta, result.styles, more);
+    await api.createProject(path, first.filename, first.text, result.meta, result.styles, more, reportMarkdown(report));
   } catch (e) {
     toast.show(api.describeError(e));
     return;
   }
   if (!(await openProject(path))) return;
-  const { chapters, scenes, rawTexts, notes } = result.counts;
-  const said = t("Imported: {chapters}, {scenes}, {raw}{notes}.", {
-    chapters: tn(chapters, "{n} chapter", "{n} chapters"),
-    scenes: tn(scenes, "{n} scene", "{n} scenes"),
-    raw: tn(rawTexts, "{n} raw text", "{n} raw texts"),
-    notes: notes ? `, ${tn(notes, "{n} footnote", "{n} footnotes")}` : ""
-  });
-  // what in the file of correspondence did not fit: a style that the document does not have, a word that is not a role
-  const warnings = [
-    ...(result.notFound.length ? [t("Styles not found in the document: {names}.", { names: result.notFound.map((n) => `“${n}”`).join(", ") })] : []),
-    ...styles.problems.map((p) => p + ".")
-  ];
-  toast.show([said, ...warnings].join(" "));
+  await api.showMessage(reportSummary(report), t("Import report"));
 }
 
 /** Fermer: the project is closed, the editor stays and goes back to its empty state. What was typed

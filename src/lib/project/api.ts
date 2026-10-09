@@ -4,7 +4,7 @@
 import { t } from "$lib/i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { ask, open, save } from "@tauri-apps/plugin-dialog";
+import { ask, message, open, save } from "@tauri-apps/plugin-dialog";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import type { DocxModel } from "$lib/import/docx";
 
@@ -88,6 +88,15 @@ export async function confirmAction(message: string, title: string, okLabel: str
   return ask(message, { title, kind: "warning", okLabel, cancelLabel: t("Cancel") });
 }
 
+/** A message in a window of its own, to be read and closed; a plain browser alert outside the app. */
+export async function showMessage(text: string, title: string): Promise<void> {
+  if (!inTauri()) {
+    window.alert(text);
+    return;
+  }
+  await message(text, { title, kind: "info" });
+}
+
 /** A question with two answers of its own (neither is "Cancel"); a plain browser confirm outside the app. */
 export async function askBetween(message: string, title: string, okLabel: string, cancelLabel: string): Promise<boolean> {
   if (!inTauri()) return window.confirm(message);
@@ -101,8 +110,8 @@ export async function confirmReplaceAll(message: string): Promise<boolean> {
 }
 
 /** Writes the first chapter of a new project into an empty folder (the folder is then opened). */
-export const createProject = (path: string, filename: string, text: string, meta: string | null = null, styles: string | null = null, more: { filename: string; text: string }[] = []) =>
-  invoke<void>("create_project", { path, filename, text, meta, styles, more });
+export const createProject = (path: string, filename: string, text: string, meta: string | null = null, styles: string | null = null, more: { filename: string; text: string }[] = [], report: string | null = null) =>
+  invoke<void>("create_project", { path, filename, text, meta, styles, more, report });
 
 /** Reads a Word document: its paragraphs, their styles and their text (see src-tauri/src/import.rs). */
 export const importDocx = (path: string) => invoke<DocxModel>("import_docx", { path });

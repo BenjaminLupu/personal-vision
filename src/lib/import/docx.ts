@@ -8,6 +8,7 @@
 // What is not in a chapter or a scene is a raw text (B27), to be put in order afterwards.
 import { runsToMarkdown } from "$lib/editor/convert";
 import { DEFAULT_STYLE_MAP, canonicalStyle, type StyleMap } from "./styleMap";
+import type { ImportReport } from "./report";
 import { DEFAULT_TITLE } from "$lib/project/markdown";
 import { serializeProjectMeta, type TextLanguage } from "$lib/project/meta";
 import { tidyEmpties } from "$lib/project/paragraphs";
@@ -127,6 +128,8 @@ export type ImportOptions = {
 };
 
 export type ImportResult = {
+  /** What was counted, for the report (the names of the files are put in by the session). */
+  report: Omit<ImportReport, "source" | "styleMapFile" | "problems">;
   /** Styles of the file of correspondence that the document does not have (a typing mistake, most likely). */
   notFound: string[];
   files: { filename: string; text: string }[];
@@ -156,23 +159,36 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
   // 1. what each paragraph is
   let projectTitle = "";
   const items: Item[] = [];
+  let asterismsWithText = 0;
+  let notesLost = 0;
+  let numbersRemoved = 0;
+  const styleRoles = new Map<string, { count: number; role: ImportReport["styles"][number]["role"] }>();
   for (const para of model.paragraphs) {
     const role = roleOf(para.styles, map);
     const plain = plainOf(para.runs);
+    const styleName = para.styles[0] ?? "Normal";
+    const seen = styleRoles.get(styleName) ?? { count: 0, role: role ?? "text" };
+    seen.count++;
+    styleRoles.set(styleName, seen);
+    if (role) notesLost += para.runs.filter((r) => r.note).length; // a call in a title has nowhere to go
     if (role === "title" && !projectTitle && plain) {
       projectTitle = plain;
       continue;
     }
     if (role === "chapter" || role === "scene") {
-      items.push({ role, title: stripImportedNumber(plain) || DEFAULT_TITLE, markdown: plain });
+      const stripped = stripImportedNumber(plain);
+      if (stripped !== plain.trim()) numbersRemoved++;
+      items.push({ role, title: stripped || DEFAULT_TITLE, markdown: plain });
       continue;
     }
     if (role === "asterism" && /^[*\s]*$/.test(plain)) {
       items.push({ role: "asterism", title: "*", markdown: "" });
       continue;
     }
+    if (role === "asterism") asterismsWithText++; // (an asterism has no text: this paragraph is text)
     // the calls of notes: a call whose note is not in the document is left out
     const known = para.runs.filter((r) => !r.note || model.notes[r.note]);
+    if (!role) notesLost += para.runs.length - known.length;
     const calls = known.filter((r) => r.note).map((r) => r.note!);
     const runs = known.map((r) => (r.note ? { ...r, note: noteLabel(r.note) } : r));
     items.push({ role: "text", title: "", markdown: runsToMarkdown(tidyRuns(runs)), notes: calls.map((id) => ({ label: noteLabel(id), paragraphs: noteParagraphs(model.notes[id]) })) });
@@ -264,9 +280,29 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
   });
 
   const noChapters = !hasChapters && hasScenes;
+  const rawScenes = kept.flatMap((f) => f.scenes.filter((s) => s.kind === "raw"));
   const present = new Set(model.paragraphs.flatMap((p) => p.styles.map(norm)));
   const notFound = options.styleMap ? Object.values(options.styleMap).flat().filter((n, i, all) => !present.has(norm(n)) && all.findIndex((m) => norm(m) === norm(n)) === i) : [];
   return {
+    report: {
+      language,
+      languageFromDocument: language !== options.interfaceLanguage || /^(fr|en)/i.test(model.language ?? ""),
+      projectTitle,
+      counts: {
+        chapters: kept.filter((f) => !f.raw).length,
+        scenes: kept.reduce((n, f) => n + countScenes(f.scenes), 0),
+        rawTexts: rawScenes.length,
+        asterisms: kept.reduce((n, f) => n + f.scenes.filter((s) => s.kind === "asterism").length, 0),
+        notes: kept.reduce((n, f) => n + f.scenes.reduce((m, s) => m + (s.notes?.length ?? 0), 0), 0),
+        rawParagraphs: rawScenes.reduce((n, s) => n + s.paragraphs.filter((p) => p !== "").length, 0)
+      },
+      ignored: model.ignored,
+      styles: [...styleRoles].map(([name, v]) => ({ name, count: v.count, role: v.role })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+      asterismsWithText,
+      notesLost,
+      numbersRemoved,
+      notFound
+    },
     notFound,
     files: out,
     meta: serializeProjectMeta({ title: projectTitle, chapterTitles: false, noChapters, language }),
