@@ -26,6 +26,9 @@ export const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS
 export const startupProject = () => invoke<string | null>("startup_project");
 export const openProjectAt = (path: string) => invoke<ProjectInfo>("open_project", { path });
 export const closeProject = () => invoke<void>("close_project");
+/** Opens a `.docx` document with the program of the system (Word). */
+export const openDocument = (path: string) => invoke<void>("open_document", { path });
+
 /** Shows the folder of the open project in the file manager. */
 export const openProjectFolder = () => invoke<void>("open_project_folder");
 

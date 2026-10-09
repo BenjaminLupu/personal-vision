@@ -43,6 +43,8 @@ class ActiveEditor {
   em = $state(false);
   /** The cursor is in an item of a list (B34). */
   list = $state(false);
+  /** The editor used last is the one of a footnote (B11): only the text style applies there (Bold, Italic). */
+  inNote = $state(false);
 
   /** Every mounted scene editor, so a click in the navigation can put the cursor in one. */
   private views = new Map<string, EditorView>();
@@ -125,13 +127,25 @@ class ActiveEditor {
   }
 
   attach(view: EditorView) {
+    if ([...this.views.values()].includes(view)) this.sceneView = view;
     this.view = view;
+    this.inNote = ![...this.views.values()].includes(view);
     this.refresh(view.state);
   }
+  /** The editor of a note goes away (its pane is closed or shows another note): the buttons go back to the text of the scene used last. */
+  detachNote(view: EditorView) {
+    if (this.view !== view) return;
+    const scene = [...this.views.values()].find((v) => v === this.sceneView);
+    if (scene) this.attach(scene);
+    else this.detach(view);
+  }
+  /** The editor of a scene used last (the one the buttons go back to when the pane of a note closes). */
+  private sceneView: EditorView | null = null;
   /** The editor is going away (scene folded, chapter unmounted). */
   detach(view: EditorView) {
     if (this.view === view) {
       this.view = null;
+      this.inNote = false;
       this.strong = this.em = false;
     }
   }
@@ -143,7 +157,7 @@ class ActiveEditor {
   /** Liste à puces (B34): the paragraphs of the selection become the items of a list, or, when the cursor is in a list, leave it. */
   toggleList(): boolean {
     const view = this.view;
-    if (!view) return false;
+    if (!view || ![...this.views.values()].includes(view)) return false; // (a note holds no list)
     const command = inList(view.state) ? liftListItem(schema.nodes.list_item) : wrapInList(schema.nodes.bullet_list);
     const done = command(view.state, view.dispatch);
     view.focus();

@@ -53,7 +53,12 @@ export async function exportDocx() {
     const path = await api.pickExportFile(defaultExportName(doc.projectTitle, project.name));
     if (!path) return;
     await api.exportDocx(path, model);
-    toast.show(t("Novel exported: {file}", { file: path.split(/[\\/]/).pop() ?? "" }));
+    const file = path.split(/[\\/]/).pop() ?? "";
+    // the name of the file is a link: a click opens the document, and the message stays long enough to be reached
+    toast.show(t("Novel exported: {file}", { file }), {
+      lasts: 8000,
+      link: { text: file, run: () => void api.openDocument(path).catch((e) => toast.show(t("Cannot open the document — {error}", { error: api.describeError(e) }))) }
+    });
   } catch (e) {
     toast.show(t("Export impossible — {error}", { error: api.describeError(e) }));
   }

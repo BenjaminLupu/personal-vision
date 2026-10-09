@@ -219,7 +219,7 @@ textarea:focus-visible {
   color: var(--paper);
   font-size: 13px;
   box-shadow: var(--shadow);
-  pointer-events: none;
+  pointer-events: none; /* (it is in the way of nothing while it is hidden) */
   opacity: 0;
   transform: translate(-50%, 6px);
   transition:
@@ -229,6 +229,17 @@ textarea:focus-visible {
 .toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
+  pointer-events: auto; /* the pointer can rest on it (it stays) and click its link */
+}
+.toast-link {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.toast-link:hover,
+.toast-link:focus-visible {
+  text-decoration-thickness: 2px;
 }
 
 /* Right-panel tabs: sections, fields, and the warning callout shared by

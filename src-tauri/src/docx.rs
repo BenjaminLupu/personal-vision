@@ -148,7 +148,7 @@ fn document_xml(export: &Export) -> Result<String, AppError> {
     Ok(format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
 <w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{body}\
-<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1417\" w:right=\"1417\" w:bottom=\"1417\" w:left=\"1417\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr>\
+<w:sectPr><w:footerReference w:type=\"default\" r:id=\"rId5\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1417\" w:right=\"1417\" w:bottom=\"1417\" w:left=\"1417\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr>\
 </w:body></w:document>"
     ))
 }
@@ -213,12 +213,20 @@ fn styles_xml(language: &str) -> String {
     )
 }
 
+/// The foot of every page (GUIDE.md, F1): the number of the page, centred. `PAGE` is a field that Word fills in and keeps up to date.
+const FOOTER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
+<w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">\
+<w:p><w:pPr><w:spacing w:after=\"0\"/><w:jc w:val=\"center\"/></w:pPr>\
+<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> PAGE </w:instrText></w:r>\
+<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p></w:ftr>";
+
 const CONTENT_TYPES: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
 <Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\
 <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
 <Default Extension=\"xml\" ContentType=\"application/xml\"/>\
 <Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>\
 <Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>\
+<Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>\
 <Override PartName=\"/word/footnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml\"/>\
 <Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/>\
 <Override PartName=\"/word/numbering.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml\"/>\
@@ -237,6 +245,7 @@ const DOCUMENT_RELS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone
 <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/>\
 <Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes\" Target=\"footnotes.xml\"/>\
 <Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/>\
+<Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>\
 </Relationships>";
 
 /// The list of bullets (B34): one level, a round bullet, the item indented with its bullet hanging.
@@ -268,6 +277,7 @@ pub fn build(export: &Export) -> Result<Vec<u8>, AppError> {
         ("word/numbering.xml", NUMBERING.to_string()),
         ("word/footnotes.xml", footnotes_xml(&export.notes)),
         ("word/settings.xml", SETTINGS.to_string()),
+        ("word/footer1.xml", FOOTER.to_string()),
         ("docProps/core.xml", core_xml(&export.title, &export.author)),
     ];
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -318,7 +328,7 @@ mod tests {
         let zip = zip::ZipArchive::new(Cursor::new(&bytes[..])).unwrap();
         let mut names: Vec<_> = zip.file_names().map(str::to_owned).collect();
         names.sort();
-        assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/footnotes.xml", "word/numbering.xml", "word/settings.xml", "word/styles.xml"]);
+        assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/footer1.xml", "word/footnotes.xml", "word/numbering.xml", "word/settings.xml", "word/styles.xml"]);
         assert!(part(&bytes, "docProps/core.xml").contains("<dc:title>Le Grand Jeu</dc:title><dc:creator>Benjamin</dc:creator>"));
         assert!(part(&bytes, "word/styles.xml").contains("w:lang w:val=\"fr-FR\""));
     }
@@ -438,6 +448,17 @@ mod tests {
         assert_eq!(note[0].runs.iter().map(|r| r.text.as_str()).collect::<String>().trim(), "Premier texte");
         assert!(note[0].runs.iter().any(|r| r.em && r.text == "texte"));
         assert_eq!(note[1].runs[0].text, "Second.");
+    }
+
+    #[test]
+    fn every_page_has_its_number_centred_at_the_foot() {
+        let bytes = build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), notes: vec![], blocks: vec![block("Normal", vec![run("Bonjour")])] }).unwrap();
+        let footer = part(&bytes, "word/footer1.xml");
+        assert!(footer.contains("<w:jc w:val=\"center\"/>") && footer.contains("<w:instrText xml:space=\"preserve\"> PAGE </w:instrText>"), "{footer}");
+        assert!(part(&bytes, "word/document.xml").contains("<w:sectPr><w:footerReference w:type=\"default\" r:id=\"rId5\"/>"));
+        let rels = part(&bytes, "word/_rels/document.xml.rels");
+        assert!(rels.contains("Id=\"rId5\"") && rels.contains("relationships/footer\" Target=\"footer1.xml\""));
+        assert!(part(&bytes, "[Content_Types].xml").contains("footer+xml"));
     }
 
     #[test]

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { blockText, makeMatcher, searchChapters, type SearchOptions } from "./engine";
 
+const NB = String.fromCharCode(0xa0); // a no-break space
+const NNB = String.fromCharCode(0x202f); // a narrow no-break space
 const base: SearchOptions = { caseSensitive: false, wholeWord: false, ignoreAccents: false };
 const find = (query: string, text: string, o: Partial<SearchOptions> = {}) => {
   const matcher = makeMatcher(query, { ...base, ...o });
@@ -19,6 +21,22 @@ describe("matching", () => {
     expect(find("a*", "baab a*")).toEqual([[5, 7]]);
     expect(find("[x]", "un [x] et x")).toEqual([[3, 6]]);
     expect(find("\\d", "1 \\d")).toEqual([[2, 4]]);
+  });
+
+  it("an apostrophe of the keyboard finds the typographic one of the text, and the other way round", () => {
+    expect(find("qu'elle", "Qu’elle dit que qu'elle vient.")).toEqual([[0, 7], [16, 23]]);
+    expect(find("qu’elle", "Qu’elle dit que qu'elle vient.")).toEqual([[0, 7], [16, 23]]);
+    expect(find("qu'elle", "Qu’elle", { caseSensitive: true })).toEqual([]); // (the case still counts)
+    expect(find("l'été", "L’ete d’avant", { ignoreAccents: true })).toEqual([[0, 5]]);
+    expect(find("qu'elle", "Qu’elle", { wholeWord: true })).toEqual([[0, 7]]);
+  });
+
+  it("a space of the keyboard finds the no-break spaces of the text (before « ? » and « : »), and the other way round", () => {
+    expect(find("tranquilles ?", `Il dit tranquilles${NB}? Et tranquilles${NNB}? Et tranquilles ?`)).toEqual([[7, 20], [24, 37], [41, 54]]);
+    expect(find(`tranquilles${NB}?`, "tranquilles ?")).toEqual([[0, 13]]);
+    expect(find("dit : non", `Il dit${NB}: non`)).toEqual([[3, 12]]);
+    expect(find("a b", "a  b")).toEqual([]); // (one space is one space)
+    expect(find("mot ?", "motif ?", { wholeWord: true })).toEqual([]);
   });
 
   it("an empty query is no search", () => {

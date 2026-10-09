@@ -87,6 +87,9 @@
     {/if}
   </div>
   <div class="right">
+    {#if import.meta.env.DEV}
+      <span class="dev-badge" title={t("Development version")}>{t("dev")}</span>
+    {/if}
     <button class="icon-btn" title={t("Switch between light and dark theme")} onclick={() => theme.toggle()}>
       <Icon name={theme.dark ? "sun" : "moon"} size={16} />
     </button>
@@ -119,6 +122,19 @@
     gap: 10px;
     user-select: none;
     overflow: hidden;
+  }
+  /* the development version (`tauri dev`) says so: it is not the delivered program */
+  .dev-badge {
+    align-self: center;
+    margin-right: 6px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    user-select: none;
+    pointer-events: none;
   }
   .filename {
     color: var(--text);

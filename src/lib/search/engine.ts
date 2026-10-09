@@ -47,11 +47,16 @@ function fold(text: string): { folded: string; origin: number[] } {
 const stripAccents = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "");
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const WORD = "[\\p{L}\\p{N}_]";
+/** The spaces of a text: the plain one, the no-break one (U+00A0) and the narrow no-break one (U+202F) that French typography puts before « ? » and « : ». */
+const SPACES = " " + String.fromCharCode(0xa0, 0x202f);
+const SPACE_IN_QUERY = new RegExp(`[${SPACES}]`, "g");
 
 /** Builds the function that finds every occurrence in a text. An empty query is no search. */
 export function makeMatcher(query: string, options: SearchOptions): Matcher | null {
   if (query === "") return null;
-  let source = escapeRegex(query);
+  // an apostrophe typed on the keyboard (') finds the typographic one of the text (’), and the other way round
+  // (and a space typed on the keyboard finds the no-break spaces of the text, and the other way round)
+  let source = escapeRegex(query).replace(/['’]/g, "['’]").replace(SPACE_IN_QUERY, `[${SPACES}]`);
   if (options.ignoreAccents) source = stripAccents(source);
   if (options.wholeWord) source = `(?<!${WORD})(?:${source})(?!${WORD})`;
   const re = new RegExp(source, "gu" + (options.caseSensitive ? "" : "i"));

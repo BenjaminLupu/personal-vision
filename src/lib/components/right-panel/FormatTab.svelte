@@ -99,7 +99,7 @@
       class="format-btn"
       title={t("Asterism")}
       aria-label={t("Asterism")}
-      disabled={exchange.locked}
+      disabled={exchange.locked || activeEditor.inNote}
       onmousedown={keepFocus}
       onclick={() => void asterism()}>*</button
     >
@@ -107,7 +107,7 @@
       class="format-btn"
       title={t("Footnote")}
       aria-label={t("Footnote")}
-      disabled={exchange.locked}
+      disabled={exchange.locked || activeEditor.inNote}
       onmousedown={keepFocus}
       onclick={() => {
         if (!activeEditor.insertNote()) toast.show(t("Put the cursor in the text first."));
@@ -118,7 +118,7 @@
       title={t("Bulleted list")}
       aria-label={t("Bulleted list")}
       aria-pressed={activeEditor.list}
-      disabled={exchange.locked}
+      disabled={exchange.locked || activeEditor.inNote}
       onmousedown={keepFocus}
       onclick={() => {
         if (!activeEditor.toggleList()) toast.show(t("Put the cursor in the text first."));
@@ -128,7 +128,7 @@
       class="format-btn"
       title={t("Start a scene here")}
       aria-label={t("Start a scene here")}
-      disabled={exchange.locked}
+      disabled={exchange.locked || activeEditor.inNote}
       onmousedown={keepFocus}
       onclick={() => void startHere("scene")}>{t("Sc")}</button
     >
@@ -136,7 +136,7 @@
       class="format-btn"
       title={t("Start a chapter here")}
       aria-label={t("Start a chapter here")}
-      disabled={exchange.locked}
+      disabled={exchange.locked || activeEditor.inNote}
       onmousedown={keepFocus}
       onclick={() => void startHere("chapter")}>{t("Ch")}</button
     >
@@ -144,7 +144,7 @@
       class="format-btn"
       title={t("Add a raw text")}
       aria-label={t("Add a raw text")}
-      disabled={exchange.locked}
+      disabled={exchange.locked || activeEditor.inNote}
       onmousedown={keepFocus}
       onclick={() => void addRawText()}><Icon name="raw" size={17} /></button
     >

@@ -14,6 +14,7 @@
   import { doc } from "$lib/stores/document.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
   import { notesPane } from "$lib/stores/notesPane.svelte";
+  import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { search } from "$lib/stores/search.svelte";
   import { searchPlugin } from "$lib/editor/searchPlugin";
   import { changesPlugin } from "$lib/editor/changesPlugin";
@@ -82,9 +83,17 @@
       editable: () => !exchange.locked,
       dispatchTransaction(tr) {
         view.updateState(view.state.apply(tr));
+        if (view.hasFocus()) activeEditor.refresh(view.state); // (the Bold and Italic buttons follow the cursor)
         if (tr.docChanged) {
           clearTimeout(pending);
           pending = setTimeout(sync, SYNC_MS);
+        }
+      },
+      // the buttons of the Formatting tab (Bold, Italic) act on the text where the cursor is, a note included
+      handleDOMEvents: {
+        focus(v) {
+          activeEditor.attach(v);
+          return false;
         }
       },
       // whatever is pasted becomes plain text (GUIDE.md, A3)
@@ -115,6 +124,7 @@
     return () => {
       if (pending) sync(); // typing not yet reported must not be lost
       notesPane.flusher = null;
+      activeEditor.detachNote(view);
       view.destroy();
       editor = undefined;
     };

@@ -1299,3 +1299,12 @@ msgid "{n} list item"
 msgid_plural "{n} list items"
 msgstr[0] "{n} élément de liste"
 msgstr[1] "{n} éléments de liste"
+
+msgid "dev"
+msgstr "dév"
+
+msgid "Development version"
+msgstr "Version de développement"
+
+msgid "Cannot open the document — {error}"
+msgstr "Impossible d’ouvrir le document — {error}"

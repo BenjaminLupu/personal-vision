@@ -210,6 +210,15 @@ fn open_project_folder(app: AppHandle, state: State<AppState>) -> Result<(), App
         .map_err(|e| AppError::new("open-folder-failed", e.to_string()))
 }
 
+/// Opens a Word document with the program the system has for it (the file that an export has just written).
+#[tauri::command]
+fn open_document(app: AppHandle, path: String) -> Result<(), AppError> {
+    if !path.to_lowercase().ends_with(".docx") {
+        return Err(AppError::new("open-document-refused", "only a .docx document can be opened from here".to_string()));
+    }
+    app.opener().open_path(path, None::<&str>).map_err(|e| AppError::new("open-document-failed", e.to_string()))
+}
+
 #[tauri::command]
 fn close_project(state: State<AppState>) {
     *state.project.lock().unwrap() = None;
@@ -234,7 +243,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, export_skill, export_docx, import_docx, read_text_file, open_project_folder, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, export_skill, export_docx, import_docx, read_text_file, open_project_folder, open_document, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
