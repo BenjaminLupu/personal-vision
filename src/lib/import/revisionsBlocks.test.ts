@@ -25,7 +25,7 @@ const novel = (): ProjectChapter[] => [
 ];
 
 const exportOf = (chapters: ProjectChapter[]) =>
-  buildExport({ projectTitle: "", numbering: DEFAULT_NUMBERING, chapterTitles: true, noChapters: false, chapters: chapters.map((c) => ({ name: c.id, scenes: c.scenes })) });
+  buildExport({ projectTitle: "", numbering: DEFAULT_NUMBERING, chapterTitles: true, noChapters: false, chapters: chapters.map((c) => ({ name: c.name ?? c.id, scenes: c.scenes })) });
 
 /** The document that comes back: the paragraphs of the export, with some of them replaced by the paragraphs given (a paragraph of the text is named by its text). */
 function returned(chapters: ProjectChapter[], changed: Record<string, DocxPara[]>): DocxModel {
@@ -172,5 +172,124 @@ describe("whole paragraphs, added or deleted by a reader", () => {
     if (!back.ok) return;
     expect(back.batch.changes[0]).toMatchObject({ paragraphs: true, after: "Un.\n\nDeux." });
     expect(acceptAll(chapters, back.batch.changes as never)[0]).toEqual(["Il dit non.", "Elle sourit.", "Un.", "Deux.", "Le vent tourna.", "Plus rien."]);
+  });
+});
+
+describe("the text of footnotes", () => {
+  const withNote = (): ProjectChapter[] => [
+    {
+      id: "c0",
+      filename: "01-a.md",
+      unloaded: false,
+      scenes: [{ id: "s0", title: "Le port", paragraphs: ["Il dit non.[^a] Puis il partit.", "Fin."], notes: [{ label: "a", paragraphs: ["Voir le chapitre précédant.", "Et la suite."] }] }]
+    }
+  ];
+
+  it("reads a change in the text of a note, and finds it in the note", () => {
+    const chapters = withNote();
+    const model = returned(chapters, {});
+    // the note of the document: its number, a space, then the text; the second paragraph has none
+    model.notes["1"] = [para([keep(" Voir le chapitre "), del("précédant"), ins("précédent"), keep(".")]), para([keep("Et la suite.")])];
+    const { changes, report } = buildRevisions(model, exportOf(chapters), chapters);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ scene: "-1- Le port", before: "précédant", after: "précédent", kind: "modification" });
+    const found = locate(chapters, changes[0]);
+    expect(found).toMatchObject({ ok: true, place: { note: "a", block: 0 } });
+    expect(report.modifications).toBe(1);
+  });
+
+  it("reads a change in the second paragraph of a note", () => {
+    const chapters = withNote();
+    const model = returned(chapters, {});
+    model.notes["1"] = [para([keep(" Voir le chapitre précédant.")]), para([keep("Et "), del("la suite"), ins("l'ensemble"), keep(".")])];
+    const { changes } = buildRevisions(model, exportOf(chapters), chapters);
+    expect(changes).toHaveLength(1);
+    expect(locate(chapters, changes[0])).toMatchObject({ ok: true, place: { note: "a", block: 1 } });
+  });
+
+  it("does not take a note that is not the project's, nor paragraphs added to a note", () => {
+    const chapters = withNote();
+    const other = returned(chapters, {});
+    other.notes["1"] = [para([keep(" Autre note "), ins("modifiée")]), para([keep("Et la suite.")])];
+    expect(buildRevisions(other, exportOf(chapters), chapters).report.differs).toBe(1);
+    const added = returned(chapters, {});
+    added.notes["1"] = [para([keep(" Voir le chapitre précédant.")], "ins"), para([ins("Un de plus.")]), para([keep("Et la suite.")])];
+    const result = buildRevisions(added, exportOf(chapters), chapters);
+    expect(result.changes).toEqual([]);
+    expect(result.report.structural).toBe(1);
+  });
+});
+
+
+describe("the titles of chapters and scenes", () => {
+  const titled = (): ProjectChapter[] => [
+    {
+      id: "c0",
+      name: "L’arrivée",
+      filename: "01-a.md",
+      unloaded: false,
+      scenes: [
+        { id: "s0", title: "Le port", paragraphs: ["Il dit non."] },
+        { id: "s1", title: "La lettre", paragraphs: ["Elle lut."] }
+      ]
+    }
+  ];
+  const exportTitled = (chapters: ProjectChapter[]) =>
+    buildExport({ projectTitle: "", numbering: DEFAULT_NUMBERING, chapterTitles: true, noChapters: false, chapters: chapters.map((c) => ({ name: c.name ?? c.id, scenes: c.scenes })) });
+  /** The document, with the heading `text` replaced by `runs`. */
+  const withHeading = (chapters: ProjectChapter[], text: string, runs: DocxRun[]): DocxModel => {
+    const model = returned(chapters, {});
+    const at = model.paragraphs.findIndex((p) => p.runs.map((r) => r.text).join("") === text);
+    expect(at).toBeGreaterThanOrEqual(0);
+    model.paragraphs[at] = para(runs);
+    return model;
+  };
+
+  it("reads a change in the title of a scene, and leaves its number alone", () => {
+    const chapters = titled();
+    const model = withHeading(chapters, "-1- Le port", [keep("-1- Le "), del("port"), ins("quai")]);
+    const { changes } = buildRevisions(model, exportTitled(chapters), chapters);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ title: "scene", scene: "-1- Le port", before: "Le port", after: "Le quai", kind: "modification", by: "Marie" });
+    expect(locate(chapters, changes[0])).toMatchObject({ ok: true, place: { sceneId: "s0", title: "scene" } });
+  });
+
+  it("reads a change in the title of a chapter", () => {
+    const chapters = titled();
+    const model = withHeading(chapters, "Chapitre 1 – L’arrivée", [keep("Chapitre 1 – "), del("L’arrivée"), ins("Le départ")]);
+    const { changes } = buildRevisions(model, exportTitled(chapters), chapters);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ title: "chapter", scene: "[chapter]", before: "L’arrivée", after: "Le départ" });
+    expect(locate(chapters, changes[0])).toMatchObject({ ok: true, place: { title: "chapter" } });
+  });
+
+  it("does not take a change of the number in front of a title, and counts it", () => {
+    const chapters = titled();
+    const model = withHeading(chapters, "-1- Le port", [del("-1-"), ins("-9-"), keep(" Le port")]);
+    const { changes, report } = buildRevisions(model, exportTitled(chapters), chapters);
+    expect(changes).toEqual([]);
+    expect(report.inTitles).toBe(1);
+  });
+
+  it("still finds the scene by its number once a proposal has changed its title", () => {
+    const chapters = titled();
+    const model = withHeading(chapters, "-1- Le port", [keep("-1- Le "), del("port"), ins("quai")]);
+    model.paragraphs[model.paragraphs.findIndex((p) => p.runs.map((r) => r.text).join("") === "Il dit non.")] = para([keep("Il dit "), del("non"), ins("oui"), keep(".")]);
+    const { changes } = buildRevisions(model, exportTitled(chapters), chapters);
+    expect(changes).toHaveLength(2);
+    // the title first: the label of the other proposal is now of a scene that has another title
+    const renamed = chapters.map((c) => ({ ...c, scenes: c.scenes.map((s) => (s.id === "s0" ? { ...s, title: "Le quai" } : s)) }));
+    const text = changes.find((c) => !c.title)!;
+    expect(locate(renamed, text)).toMatchObject({ ok: true, place: { sceneId: "s0" } });
+    // and a passage that is not in that scene is not taken for it
+    expect(locate(renamed, { ...text, aroundBefore: "Elle ", before: "lut", after: "x", aroundAfter: "." })).toMatchObject({ ok: false });
+  });
+
+  it("is written and read back in a batch, and applies to the title", () => {
+    const chapters = titled();
+    const model = withHeading(chapters, "-2- La lettre", [keep("-2- "), del("La lettre"), ins("Le billet")]);
+    const { changes } = buildRevisions(model, exportTitled(chapters), chapters);
+    const back = parseBatch("lot.yaml", serializeBatch({ session: "word", by: "Word", source: "word", created: "2026-10-09T10:00:00Z", request: "r", changes }));
+    expect(back.ok && back.batch.changes[0]).toMatchObject({ title: "scene", before: "La lettre", after: "Le billet" });
   });
 });

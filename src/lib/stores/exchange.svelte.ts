@@ -123,6 +123,11 @@ class ExchangeStore {
     return counts;
   }
 
+  /** The title change waiting for a scene or a chapter (to show it on the title); a chapter is named by the id of the chapter. */
+  titleChange(kind: "chapter" | "scene", id: string): PendingChange | null {
+    return this.placed.find((c) => c.place?.title === kind && (kind === "scene" ? c.place.sceneId === id : c.chapterId === id)) ?? null;
+  }
+
   select(key: string) {
     this.currentKey = key;
   }
@@ -266,7 +271,14 @@ class ExchangeStore {
           skipped++;
           continue;
         }
-        if (item.place.note) {
+        if (item.place.title) {
+          // the title of a scene or of a chapter (B37)
+          if (item.place.title === "scene") doc.setSceneTitle(scene.id, item.change.after);
+          else {
+            const owner = doc.chapterOf(scene.id);
+            if (owner) doc.setChapterName(owner.id, item.change.after);
+          }
+        } else if (item.place.note) {
           const note = scene.notes?.find((n) => n.label === item.place!.note);
           if (!note) {
             skipped++;

@@ -17,14 +17,17 @@ import { escapeMarkdown, inlineMarkdown, runsToMarkdown } from "$lib/editor/conv
 import { LIST_MARK } from "$lib/project/paragraphs";
 import { locate } from "$lib/exchange/locate";
 import { isAsterism } from "$lib/project/scenes";
+import { rawLabel } from "$lib/exchange/locate";
 import type { Note } from "$lib/project/notes";
 import type { Change } from "$lib/exchange/format";
-import type { ExportDoc } from "$lib/export/docx";
+import type { ExportDoc, HeadingAt } from "$lib/export/docx";
 import type { DocxModel, DocxRun } from "./docx";
 
 /** A chapter of the project as the search sees it (see `exchange/locate.ts`); `scenes` are those of the export, in the same order. */
 export type ProjectChapter = {
   id: string;
+  /** The title of the chapter (without its number). */
+  name?: string;
   filename: string;
   unloaded: false;
   scenes: { id: string; title: string; kind?: string; paragraphs: string[]; notes?: Note[] }[];
@@ -83,7 +86,8 @@ export function changeId(c: Pick<Change, "file" | "scene" | "aroundBefore" | "be
 }
 
 /** What two spellings of the same text have in common: for putting paragraphs side by side. */
-const key = (s: string) => s.replace(/[  ]/g, " ").replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
+const SPACES = new RegExp("[" + String.fromCharCode(0xa0, 0x202f) + "]", "g"); // (the no-break spaces)
+const key = (s: string) => s.replace(SPACES, " ").replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 
 /**
  * Puts two lists of paragraphs side by side: for each of the first, the index of the one it is in the second (or -1). The
@@ -128,7 +132,11 @@ function sceneLabel(chapters: ProjectChapter[], chapter: number, scene: number):
     for (let s = 0; s < chapters[c].scenes.length; s++) {
       if (isAsterism(chapters[c].scenes[s])) continue;
       n++;
-      if (c === chapter && s === scene) return `-${n}- ${chapters[c].scenes[s].title}`;
+      if (c === chapter && s === scene) {
+        // a raw text has no title: it is the nth raw text of its chapter file
+        if (chapters[c].scenes[s].kind === "raw") return rawLabel(chapters[c].scenes.slice(0, s + 1).filter((x) => x.kind === "raw").length);
+        return `-${n}- ${chapters[c].scenes[s].title}`;
+      }
     }
   return chapters[chapter].scenes[scene].title;
 }
@@ -304,37 +312,51 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
     else report.modifications++;
   };
 
-  // ---- the changes inside a paragraph that stays
-  units.forEach((unit, u) => {
-    if (unit.kind !== "carry") return;
-    const { segs } = unit;
-    if (!segs.some((s) => s.kind !== "keep")) return; // no change in it
-    const block = blockOf.has(u) ? exported.blocks[blockOf.get(u)!] : null;
-    if (!block) {
+  /** A change in the heading of a chapter or of a scene: of its title, which is a proposal of its own (B37); the number in front of it is not touched. */
+  function titleChange(segs: Seg[], h: HeadingAt) {
+    const chapter = chapters[h.chapter];
+    const scene = h.scene !== undefined ? chapter?.scenes[h.scene] : undefined;
+    const title = h.kind === "chapter" ? chapter?.name : scene?.title;
+    if (title === undefined) {
       report.unmatched++;
       return;
     }
-    const at = block.at;
-    if (!at) {
-      report.inTitles++; // (the title of the project, a heading, the asterism)
-      return;
-    }
-    const scene = chapters[at.chapter]?.scenes[at.scene];
-    if (!scene) {
-      report.unmatched++;
-      return;
-    }
-    if (scene.kind === "raw") {
-      report.inRawTexts++;
-      return;
-    }
-    const text = blockText(scene.paragraphs[at.paragraph] ?? "");
-    const before = original(unit)!;
-    if (text.length !== before.length || key(text) !== key(before)) {
+    const was = segs.filter((x) => x.kind !== "ins").map((x) => x.text).join("");
+    const now = segs.filter((x) => x.kind !== "del").map((x) => x.text).join("");
+    if (key(was) !== key(h.prefix + title)) {
       report.differs++;
       return;
     }
+    if (!now.startsWith(h.prefix)) {
+      report.inTitles++; // (the number was touched: it is the application's)
+      return;
+    }
+    const after = now.slice(h.prefix.length).replace(/\s+/g, " ").trim();
+    if (!after) {
+      report.inTitles++; // (a title with nothing in it: it would be "…")
+      return;
+    }
+    if (after === title) return;
+    const first = segs.find((x) => x.kind !== "keep");
+    const change: Change = {
+      id: "",
+      file: chapter.filename,
+      scene: h.kind === "chapter" ? "[chapter]" : sceneLabel(chapters, h.chapter, h.scene!),
+      aroundBefore: "",
+      before: title,
+      after,
+      aroundAfter: "",
+      why: "",
+      by: first?.by || "Word",
+      title: h.kind
+    };
+    if (first?.at) change.at = first.at;
+    if (locate(chapters, change).ok) add(change, "modification");
+    else report.ambiguous++;
+  }
 
+  /** The changes inside one paragraph (of the text of a scene or of a note) that stays: `segs` are its runs, `text` its text in the project. */
+  function inlineEdits(segs: Seg[], text: string, dest: { chapter: number; scene: number; paragraph: number; note?: string }) {
     // where each segment starts in the original text
     const starts: number[] = [];
     let offset = 0;
@@ -354,8 +376,8 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
       i = j;
     }
 
-    const file = chapters[at.chapter].filename;
-    const label = sceneLabel(chapters, at.chapter, at.scene);
+    const file = chapters[dest.chapter].filename;
+    const label = sceneLabel(chapters, dest.chapter, dest.scene);
     let lastEnd = 0;
     for (let k = 0; k < edits.length; k++) {
       const first = edits[k][0];
@@ -398,7 +420,7 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
           const when = segs[first].at || segs[last].at;
           if (when) change.at = when;
           const found = locate(chapters, change);
-          if (found.ok && found.place.note === undefined && found.place.block === at.paragraph && found.place.start === start && found.place.end === end) {
+          if (found.ok && found.place.note === dest.note && found.place.block === dest.paragraph && found.place.start === start && found.place.end === end) {
             add(change, !oldText ? "addition" : !newPlain ? "deletion" : "modification");
             lastEnd = end;
             placed = true;
@@ -417,7 +439,74 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
         break;
       }
     }
+  }
+
+  // ---- the changes inside a paragraph that stays
+  units.forEach((unit, u) => {
+    if (unit.kind !== "carry") return;
+    const { segs } = unit;
+    if (!segs.some((s) => s.kind !== "keep")) return; // no change in it
+    const block = blockOf.has(u) ? exported.blocks[blockOf.get(u)!] : null;
+    if (!block) {
+      report.unmatched++;
+      return;
+    }
+    const at = block.at;
+    if (!at) {
+      if (block.heading) titleChange(segs, block.heading);
+      else report.inTitles++; // (the title of the project, the title of a chapter that is hidden, the asterism)
+      return;
+    }
+    const scene = chapters[at.chapter]?.scenes[at.scene];
+    if (!scene) {
+      report.unmatched++;
+      return;
+    }
+    const text = blockText(scene.paragraphs[at.paragraph] ?? "");
+    const before = original(unit)!;
+    if (text.length !== before.length || key(text) !== key(before)) {
+      report.differs++;
+      return;
+    }
+
+    inlineEdits(segs, text, { chapter: at.chapter, scene: at.scene, paragraph: at.paragraph });
   });
+
+  // ---- the text of the footnotes: the note of the document is the one that the export numbered the same way
+  for (const note of exported.notes) {
+    const at = note.at;
+    const wordParas = at ? model.notes[String(note.id)] : undefined;
+    if (!at || !wordParas?.length) continue;
+    const wordSegs = wordParas.map((p) => segsOf(p.runs));
+    if (!wordSegs.some((segs) => segs.some((x) => x.kind !== "keep"))) continue; // no change in it
+    const projectNote = chapters[at.chapter]?.scenes[at.scene]?.notes?.find((n) => n.label === at.label);
+    if (!projectNote) {
+      report.unmatched++;
+      continue;
+    }
+    if (wordParas.some((p) => p.mark_rev)) {
+      report.structural++; // (paragraphs of the note added, cut or joined: not read)
+      continue;
+    }
+    const filled = projectNote.paragraphs.map((p, i) => i).filter((i) => projectNote.paragraphs[i].trim() !== "");
+    if (wordParas.length !== Math.max(filled.length, 1)) {
+      report.differs++;
+      continue;
+    }
+    wordParas.forEach((_, i) => {
+      let segs = wordSegs[i];
+      // the first paragraph of a note starts with its number (no text) and a space
+      if (i === 0 && segs[0]?.kind === "keep" && segs[0].text.startsWith(" ")) segs = [{ ...segs[0], text: segs[0].text.slice(1) }, ...segs.slice(1)].filter((x) => x.text !== "" || x.note !== undefined);
+      if (!segs.some((x) => x.kind !== "keep") || filled[i] === undefined) return;
+      const text = blockText(projectNote.paragraphs[filled[i]]);
+      const was = segs.filter((x) => x.kind !== "ins").map((x) => x.text).join("");
+      if (text.length !== was.length || key(text) !== key(was)) {
+        report.differs++;
+        return;
+      }
+      inlineEdits(segs, text, { chapter: at.chapter, scene: at.scene, paragraph: filled[i], note: at.label });
+    });
+  }
 
   // ---- whole paragraphs, added or deleted: the stretches between two paragraphs that stay
   let u = 0;
@@ -474,10 +563,6 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
       }
     }
     const scene = chapters[at.chapter].scenes[at.scene];
-    if (scene.kind === "raw") {
-      report.inRawTexts++;
-      return;
-    }
     for (const e of dels) {
       const text = blockText(scene.paragraphs[blockAt(e.u)!.paragraph] ?? "");
       if (key(text) !== key((e.x as Extract<Unit, { kind: "del" }>).text)) {

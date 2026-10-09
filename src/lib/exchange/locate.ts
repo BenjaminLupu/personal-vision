@@ -16,10 +16,10 @@ import { isAsterism } from "$lib/project/scenes";
 import type { Change } from "./format";
 
 type SceneLike = { id: string; title: string; kind?: string; paragraphs: string[]; notes?: Note[] };
-type ChapterLike = { id: string; filename?: string; unloaded: boolean; scenes: SceneLike[] };
+type ChapterLike = { id: string; name?: string; filename?: string; unloaded: boolean; scenes: SceneLike[] };
 
 /** `note`: the label of the footnote the passage is in (B11); without it, the passage is in the text of the scene. */
-export type Place = { sceneId: string; block: number; start: number; end: number; note?: string; count?: number };
+export type Place = { sceneId: string; block: number; start: number; end: number; note?: string; count?: number; title?: "chapter" | "scene" };
 // (`count`: a change of whole paragraphs: the paragraphs from `block` on, that many of them, are replaced; 0 for a gap between two.)
 export type Located = { ok: true; place: Place } | { ok: false; reason: string };
 
@@ -32,16 +32,65 @@ export function parseSceneLabel(label: string): { number: number | null; title: 
   return { number: m[1] ? Number(m[1]) : null, title: m[2] };
 }
 
+/** How a proposal names a raw text, which has no title: the nth raw text of the chapter file (B37). */
+export const rawLabel = (n: number) => `[raw ${n}]`;
+const RAW_LABEL = /^\[raw(?:\s+(\d+))?\]$/i;
+
+/** The chapter of a file: that file, or the one of the same name without its rank. */
+function findChapter(chapters: ChapterLike[], file: string): { chapter: ChapterLike } | { reason: string } {
+  const slug = slugOf(file);
+  const chapter = chapters.find((c) => c.filename === file) ?? chapters.find((c) => c.filename && slugOf(c.filename) === slug);
+  if (!chapter) return { reason: t("the chapter “{file}” no longer exists", { file }) };
+  if (chapter.unloaded) return { reason: t("the chapter “{file}” is not loaded (online-only file)", { file }) };
+  return { chapter };
+}
+
+/** The place of a change of a title (B37): the title of the scene, or of the chapter (`[chapter]`), as it was proposed. */
+function locateTitle(chapters: ChapterLike[], change: Change): Located {
+  if (change.title === "chapter") {
+    const found = findChapter(chapters, change.file);
+    if (!("chapter" in found)) return { ok: false, reason: found.reason };
+    const first = found.chapter.scenes[0];
+    if (!first) return { ok: false, reason: t("the chapter has no scene") };
+    if ((found.chapter.name ?? "") !== change.before) return { ok: false, reason: t("the title has changed since the proposal") };
+    return { ok: true, place: { sceneId: first.id, block: -1, start: 0, end: 0, title: "chapter" } };
+  }
+  const found = findScene(chapters, change);
+  if (!("scene" in found)) return { ok: false, reason: found.reason };
+  if (found.scene.title !== change.before) return { ok: false, reason: t("the title has changed since the proposal") };
+  return { ok: true, place: { sceneId: found.scene.id, block: -1, start: 0, end: 0, title: "scene" } };
+}
+
 /** The scene a proposal talks about: in the chapter of that file, with that title (the number tells apart scenes of the same title). */
-export function findScene(chapters: ChapterLike[], change: Pick<Change, "file" | "scene">): { scene: SceneLike } | { reason: string } {
+export function findScene(chapters: ChapterLike[], change: Pick<Change, "file" | "scene"> & { by?: string }): { scene: SceneLike } | { reason: string } {
   const slug = slugOf(change.file);
   const chapter = chapters.find((c) => c.filename === change.file) ?? chapters.find((c) => c.filename && slugOf(c.filename) === slug);
   if (!chapter) return { reason: t("the chapter “{file}” no longer exists", { file: change.file }) };
   if (chapter.unloaded) return { reason: t("the chapter “{file}” is not loaded (online-only file)", { file: change.file }) };
+  const raw = RAW_LABEL.exec(change.scene.trim());
+  if (raw) {
+    const texts = chapter.scenes.filter((x) => x.kind === "raw");
+    const one = texts[raw[1] ? Number(raw[1]) - 1 : 0];
+    return one ? { scene: one } : { reason: t("the raw text {n} no longer exists", { n: raw[1] ?? "1" }) };
+  }
   const { number, title } = parseSceneLabel(change.scene);
   const same = chapter.scenes.filter((s) => !isAsterism(s) && s.title === title);
   if (same.length === 1) return { scene: same[0] };
-  if (!same.length) return { reason: t("the scene “{title}” no longer exists", { title }) };
+  if (!same.length) {
+    // the title was changed (by a proposal that was accepted): the number of the scene, in that chapter, still tells which one it is;
+    // the passage has to be found in it, once, all the same (see `locate`). Only for the changes of a Word document, whose
+    // text is the one of the project: for Claude's, a scene that is gone is gone.
+    if (number !== null && "by" in change && change.by) {
+      let count = 0;
+      for (const c of chapters)
+        for (const s of c.scenes) {
+          if (isAsterism(s)) continue;
+          count++;
+          if (c === chapter && count === number) return { scene: s };
+        }
+    }
+    return { reason: t("the scene “{title}” no longer exists", { title }) };
+  }
   // several scenes of that title: the running number of scenes in the novel tells them apart
   if (number !== null) {
     let count = 0;
@@ -120,6 +169,7 @@ function locateParagraphs(scene: SceneLike, change: Change): Located {
  * the call would be lost.
  */
 export function locate(chapters: ChapterLike[], change: Change): Located {
+  if (change.title) return locateTitle(chapters, change);
   const found = findScene(chapters, change);
   if (!("scene" in found)) return { ok: false, reason: found.reason };
   const { scene } = found;

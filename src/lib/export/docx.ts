@@ -24,9 +24,11 @@ export type ExportInput = {
 export type Run = { text: string; em?: boolean; strong?: boolean; br?: boolean; note?: number };
 /** `at`: where a block of text comes from in the novel (chapter, scene and paragraph, by their index): what lets the tracked changes of a returned Word document be put back (BACKLOG.md). */
 export type BlockAt = { chapter: number; scene: number; paragraph: number };
-export type Block = { style: string; center?: boolean; pageBreakBefore?: boolean; bullet?: boolean; runs: Run[]; at?: BlockAt };
+/** A heading of a chapter or of a scene: what it is, and the numbering prefix that comes before its title (it is not part of it). */
+export type HeadingAt = { kind: "chapter" | "scene"; chapter: number; scene?: number; prefix: string };
+export type Block = { style: string; center?: boolean; pageBreakBefore?: boolean; bullet?: boolean; runs: Run[]; at?: BlockAt; heading?: HeadingAt };
 /** A footnote: `id` is its number in the novel (the notes run through the whole of it), its text some paragraphs of runs. */
-export type ExportNote = { id: number; paragraphs: Run[][] };
+export type ExportNote = { id: number; paragraphs: Run[][]; /** the scene that calls it (by index) and its label there */ at?: { chapter: number; scene: number; label: string } };
 export type ExportDoc = { title: string; author: string; language: string; blocks: Block[]; notes: ExportNote[] };
 
 const FREE_HEADING = /^(#{3,6})[ \t]+(.*)$/;
@@ -53,12 +55,13 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
   const notes: ExportNote[] = [];
   /** The notes of the scene being written, by label. */
   let sceneNotes = new Map<string, Note>();
+  let place = { chapter: 0, scene: 0 };
   /** The call of a note gets the next number of the novel, and its text goes to `notes`; a call without a note gets an empty one. */
   const numberOf = (label: string): number => {
     const id = notes.length + 1;
     const note = sceneNotes.get(label);
     const paragraphs = (note?.paragraphs ?? []).filter((p) => p.trim() !== "").map((p) => runsOf(p));
-    notes.push({ id, paragraphs });
+    notes.push({ id, paragraphs, at: { ...place, label } });
     return id;
   };
   const title = input.projectTitle.trim();
@@ -85,7 +88,7 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
       const prefix = prefixFor(input.numbering.chapter, chapterNumber);
       const heading = input.chapterTitles ? prefix + chapter.name : bareLabel(prefix, chapterNumber, chapterWord(language));
       // a page for each chapter; the first one needs no break unless a title page comes before it
-      push({ style: "Heading1", runs: plain(heading), ...(index > 0 ? { pageBreakBefore: true } : {}) });
+      push({ style: "Heading1", runs: plain(heading), ...(index > 0 ? { pageBreakBefore: true } : {}), ...(input.chapterTitles ? { heading: { kind: "chapter" as const, chapter: index, prefix } } : {}) });
     }
     chapter.scenes.forEach((scene, sceneIndex) => {
       if (isAsterism(scene)) {
@@ -95,9 +98,11 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
       // a raw text has no title and no number: its paragraphs follow what comes before it
       if (!isRaw(scene)) {
         sceneNumber++;
-        push({ style: "Heading2", runs: plain(prefixFor(input.numbering.scene, sceneNumber) + scene.title) });
+        const prefix = prefixFor(input.numbering.scene, sceneNumber);
+        push({ style: "Heading2", runs: plain(prefix + scene.title), heading: { kind: "scene", chapter: index, scene: sceneIndex, prefix } });
       }
       sceneNotes = new Map((scene.notes ?? []).map((n) => [n.label, n]));
+      place = { chapter: index, scene: sceneIndex };
       scene.paragraphs.forEach((paragraph, paragraphIndex) => {
         const at = { chapter: index, scene: sceneIndex, paragraph: paragraphIndex };
         if (paragraph === "") {

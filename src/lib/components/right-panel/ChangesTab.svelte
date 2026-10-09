@@ -23,8 +23,10 @@
     if (!place || !scene) return "";
     const chapter = doc.chapterOf(place.sceneId);
     const head = chapter && !doc.hideChapters ? `${doc.chapterLabel(chapter.id)} · ` : "";
-    const label = head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
+    // (a raw text has no title and no number)
+    const label = scene.kind === "raw" ? head + t("Raw text") : head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
     // a modification in a footnote says which note
+    if (place.title) return `${label} · ${t("Title")}`;
     return place.note ? `${label} · ${t("Note {n}", { n: notesPane.numberOf({ sceneId: place.sceneId, label: place.note }) })}` : label;
   });
 
@@ -96,9 +98,9 @@
     <button class="where" title={t("Go to this change")} onclick={() => void revealChange(current.key)}>{where}</button>
     <div class="card">
       <div class="side">{t("Before")}</div>
-      <div class="txt before" class:none={!current.change.before}>{current.change.before ? (current.change.paragraphs ? paragraphsText(current.change.before) : plainText(current.change.before)) : t("(nothing: addition)")}</div>
+      <div class="txt before" class:none={!current.change.before}>{current.change.before ? (current.change.paragraphs ? paragraphsText(current.change.before) : current.change.title ? current.change.before : plainText(current.change.before)) : t("(nothing: addition)")}</div>
       <div class="side">{t("After")}</div>
-      <div class="txt after" class:none={!current.change.after}>{current.change.after ? (current.change.paragraphs ? paragraphsText(current.change.after) : text(current.change.after)) : t("(removed)")}</div>
+      <div class="txt after" class:none={!current.change.after}>{current.change.after ? (current.change.paragraphs ? paragraphsText(current.change.after) : current.change.title ? current.change.after : text(current.change.after)) : t("(removed)")}</div>
     </div>
     {#if current.change.why}<div class="why">{t("Reason: {why}", { why: current.change.why })}</div>{/if}
     <div class="round-actions">

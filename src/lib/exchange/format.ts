@@ -24,6 +24,8 @@ export type Change = {
   /** A change of whole paragraphs (BACKLOG.md, B36): `before` and `after` are the paragraphs, separated by a blank line, `&nbsp;`
    * standing for an empty one; `around_before` is the end of the paragraph above, `around_after` the start of the paragraph below. */
   paragraphs?: boolean;
+  /** A change of a title (B37): `before` is the title as it is, `after` the new one (plain text, whole); `scene` names the scene, or is `[chapter]` for the title of the chapter of `file`. */
+  title?: "chapter" | "scene";
 };
 
 /** `source`: where the batch comes from when it is not Claude's own work (`word`: the tracked changes of a Word document). */
@@ -104,6 +106,7 @@ function parseChange(raw: unknown, position: number): Change {
     if (field(o, "by")) change.by = field(o, "by");
     if (field(o, "at")) change.at = field(o, "at");
     if (o.paragraphs === true) change.paragraphs = true;
+    if (o.title === "chapter" || o.title === "scene") change.title = o.title;
     for (const [key, value] of Object.entries({ around_before: change.aroundBefore, before: change.before, after: change.after, around_after: change.aroundAfter })) {
       // (the paragraphs of a change of whole paragraphs are the very point of it: they may be many)
       const whole = change.paragraphs && (key === "before" || key === "after");
@@ -111,7 +114,7 @@ function parseChange(raw: unknown, position: number): Change {
       if (!whole && /\n\s*\n/.test(value)) throw new Error(t("“{key}” runs over several paragraphs: a change stays within one paragraph", { key }));
     }
     if (change.before === change.after) throw new Error(t("“before” and “after” are the same"));
-    if (!change.before && !change.aroundBefore && !change.aroundAfter) throw new Error(t("an addition needs text around it (“around_before” or “around_after”) to find its place"));
+    if (!change.before && !change.aroundBefore && !change.aroundAfter && !change.title) throw new Error(t("an addition needs text around it (“around_before” or “around_after”) to find its place"));
     return change;
   } catch (e) {
     throw new Error(`${where} (${(e as Error).message})`);
@@ -188,6 +191,7 @@ export const serializeBatch = (batch: Omit<Batch, "name">): string =>
       why: c.why,
       ...(c.by ? { by: c.by } : {}),
       ...(c.at ? { at: c.at } : {}),
-      ...(c.paragraphs ? { paragraphs: true } : {})
+      ...(c.paragraphs ? { paragraphs: true } : {}),
+      ...(c.title ? { title: c.title } : {})
     }))
   });

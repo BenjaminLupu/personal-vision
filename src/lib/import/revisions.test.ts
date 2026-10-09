@@ -15,6 +15,7 @@ const ins = (text: string, em = false): DocxRun => ({ text, em, strong: false, r
 const project = (): ProjectChapter[] => [
   {
     id: "c0",
+    name: "c0",
     filename: "01-a.md",
     unloaded: false,
     scenes: [
@@ -22,7 +23,7 @@ const project = (): ProjectChapter[] => [
       { id: "s1", title: "La lettre", paragraphs: ["Elle lut la lettre deux fois, puis la brûla.", "Plus rien."] }
     ]
   },
-  { id: "c1", filename: "02-b.md", unloaded: false, scenes: [{ id: "s2", title: "Le retour", paragraphs: ["Ils rentrèrent tard."] }] }
+  { id: "c1", name: "c1", filename: "02-b.md", unloaded: false, scenes: [{ id: "s2", title: "Le retour", paragraphs: ["Ils rentrèrent tard."] }] }
 ];
 
 const exportOf = (chapters: ProjectChapter[]) =>
@@ -148,7 +149,7 @@ describe("the tracked changes of a Word document, as proposals", () => {
     const model = returned(
       chapters,
       {
-        "Chapitre 1 – c0": [keep("Chapitre 1 – "), del("c0"), ins("Un")],
+        "Chapitre 1 – c0": [del("Chapitre 1"), ins("Chapitre 9"), keep(" – c0")], // (the number of a chapter is the application's)
         "Ils rentrèrent tard.": [keep("Ils rentrèrent "), ins("très "), keep("tard.")]
       },
       [{ styles: ["Normal"], runs: [ins("Un paragraphe ajouté.")], mark_rev: "ins" }, { styles: ["Normal"], runs: [keep("Et celui-ci.")] }]
@@ -163,11 +164,12 @@ describe("the tracked changes of a Word document, as proposals", () => {
     expect(buildRevisions(stranger, exportOf(chapters), chapters).report.unmatched).toBe(1);
   });
 
-  it("skips what is a raw text", () => {
-    const chapters: ProjectChapter[] = [{ id: "c", filename: "01-a.md", unloaded: false, scenes: [{ id: "s", title: "", kind: "raw", paragraphs: ["Un texte à ranger."] }] }];
-    const model = returned(chapters, { "Un texte à ranger.": [keep("Un texte "), del("à ranger"), ins("rangé"), keep(".")] });
+  it("reads a change in a raw text, which is named `[raw n]` since it has no title", () => {
+    const chapters: ProjectChapter[] = [{ id: "c", filename: "01-a.md", unloaded: false, scenes: [{ id: "s", title: "", kind: "raw", paragraphs: ["Un texte à ranger."] }, { id: "s2", title: "Une", paragraphs: ["Autre."] }, { id: "s3", title: "", kind: "raw", paragraphs: ["Un second texte."] }] }];
+    const model = returned(chapters, { "Un texte à ranger.": [keep("Un texte "), del("à ranger"), ins("rangé"), keep(".")], "Un second texte.": [keep("Un second "), del("texte"), ins("bloc"), keep(".")] });
     const { changes, report } = buildRevisions(model, exportOf(chapters), chapters);
-    expect(changes).toEqual([]);
-    expect(report.inRawTexts).toBe(1);
+    expect(changes.map((c) => [c.scene, c.before, c.after])).toEqual([["[raw 1]", "à ranger", "rangé"], ["[raw 2]", "texte", "bloc"]]);
+    expect(report.inRawTexts).toBe(0);
+    for (const c of changes) expect(locate(chapters, c).ok).toBe(true);
   });
 });

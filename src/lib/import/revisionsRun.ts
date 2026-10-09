@@ -78,7 +78,7 @@ export async function importRevisions(given?: string) {
     for (const [i, c] of doc.chapters.entries()) {
       const source = c.unloaded ? parseChapter(await api.readChapter(c.filename!, true), doc.numbering) : { name: c.name, scenes: c.scenes, raw: c.raw };
       const scenes = source.scenes.map((s, j) => ({ id: `c${i}s${j}`, title: s.title, kind: s.kind, paragraphs: [...s.paragraphs], notes: s.notes ? JSON.parse(JSON.stringify(s.notes)) : undefined }));
-      chapters.push({ id: `c${i}`, filename: c.filename ?? "", unloaded: false, scenes });
+      chapters.push({ id: `c${i}`, name: source.name, filename: c.filename ?? "", unloaded: false, scenes });
       exported.push({ name: source.name, scenes: scenes.map((s) => ({ kind: s.kind, title: s.title, paragraphs: s.paragraphs, notes: s.notes })), raw: source.raw });
     }
     const model = await api.importDocxRevisions(path);

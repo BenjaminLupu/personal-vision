@@ -586,7 +586,7 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
 
 /// The notes of `word/footnotes.xml` or `word/endnotes.xml`: for each one its number (with `prefix` before it) and its paragraphs.
 /// The separators that Word keeps in the same file are not notes.
-fn read_notes(xml: &str, styles: &Styles, prefix: &str, into: &mut HashMap<String, Vec<Para>>) {
+fn read_notes(xml: &str, styles: &Styles, prefix: &str, into: &mut HashMap<String, Vec<Para>>, revisions: bool) {
     let numbering = Numbering::default(); // (a list in a note is only text)
     let mut reader = Reader::from_str(xml);
     while let Ok(event) = reader.read_event() {
@@ -600,7 +600,7 @@ fn read_notes(xml: &str, styles: &Styles, prefix: &str, into: &mut HashMap<Strin
                     if let Some(id) = id {
                         let mut ignored = Ignored::default();
                         let inner = &xml[span.start as usize..span.end as usize];
-                        into.insert(format!("{prefix}{id}"), read_body(inner, styles, &numbering, &mut ignored, false));
+                        into.insert(format!("{prefix}{id}"), read_body(inner, styles, &numbering, &mut ignored, revisions));
                     }
                 }
             }
@@ -642,10 +642,10 @@ fn read_docx_with(path: &Path, revisions: bool) -> Result<DocxModel, AppError> {
     let paragraphs = read_body(&document, &styles, &numbering, &mut ignored, revisions);
     let mut notes = HashMap::new();
     if let Some(xml) = read_part(&mut zip, "word/footnotes.xml") {
-        read_notes(&xml, &styles, "", &mut notes);
+        read_notes(&xml, &styles, "", &mut notes, revisions);
     }
     if let Some(xml) = read_part(&mut zip, "word/endnotes.xml") {
-        read_notes(&xml, &styles, "e", &mut notes);
+        read_notes(&xml, &styles, "e", &mut notes, revisions);
     }
 
     let mut counts: HashMap<String, usize> = HashMap::new();

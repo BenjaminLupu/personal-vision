@@ -1403,3 +1403,15 @@ msgid "{n} paragraph split in two or joined with another"
 msgid_plural "{n} paragraphs split in two or joined with others"
 msgstr[0] "{n} paragraphe coupé en deux ou fusionné avec un autre"
 msgstr[1] "{n} paragraphes coupés en deux ou fusionnés avec d’autres"
+
+msgid "the chapter has no scene"
+msgstr "le chapitre n’a pas de scène"
+
+
+msgid "the title has changed since the proposal"
+msgstr "le titre a changé depuis la proposition"
+
+
+msgid "the raw text {n} no longer exists"
+msgstr "le texte brut {n} n’existe plus"
+

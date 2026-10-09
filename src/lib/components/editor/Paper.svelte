@@ -242,7 +242,8 @@
     {#each mountedChapters as c, ci (c.id)}
       {#if ci > 0}<hr class="chapter-break" />{/if}
       {#if !doc.hideChapters && !c.raw}
-      <h1 id="ch-{c.id}">
+      {@const tc = exchange.titleChange("chapter", c.id)}
+      <h1 id="ch-{c.id}" class:chg-title={!!tc} data-chg={tc?.key}>
         {#if doc.chapterTitles}
           <span class="prefix">{doc.chapterPrefix(c.id)}</span><EditableTitle
             value={c.name}
@@ -250,7 +251,7 @@
             onchange={(v) => doc.setChapterName(c.id, v)}
             onfocus={() => doc.setCurrentChapter(c.id)}
             onenter={() => enterText(c.scenes[0]?.id)}
-          />
+          />{#if tc}<span class="chg-ins title-new">{tc.change.after}</span>{/if}
         {:else}
           <!-- the titles are hidden (option of the project): only the number; the titles stay in the files -->
           <span class="prefix">{doc.chapterLabel(c.id)}</span>
@@ -279,14 +280,15 @@
             {/key}
           </div>
         {:else}
-        <h2 id="sc-{s.id}">
+        {@const tc = exchange.titleChange("scene", s.id)}
+        <h2 id="sc-{s.id}" class:chg-title={!!tc} data-chg={tc?.key}>
           <span class="scene-num">{doc.sceneNumber(s.id)}</span><EditableTitle
             value={s.title}
             readonly={exchange.locked}
             onchange={(v) => doc.setSceneTitle(s.id, v)}
             onfocus={() => doc.setCurrentScene(s.id)}
             onenter={() => enterText(s.id)}
-          />
+          />{#if tc}<span class="chg-ins title-new">{tc.change.after}</span>{/if}
         </h2>
         <!-- the key rebuilds the editor when the chapter is replaced from disk -->
         {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}`}
@@ -304,6 +306,18 @@
 </main>
 
 <style>
+  /* the title of a chapter or of a scene that a proposal changes: the title as it is struck through, the new one after it (B37) */
+  :global(h1.chg-title .title-text),
+  :global(h2.chg-title .title-text) {
+    color: var(--del-text);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+  .title-new {
+    color: var(--ins-text);
+    margin-left: 0.45em;
+    font-weight: inherit;
+  }
   .empty-state {
     min-height: 100%;
     display: flex;
