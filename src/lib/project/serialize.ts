@@ -3,6 +3,7 @@ import { prefixFor, type Numbering } from "./styles";
 import { ASTERISM_LINE, isAsterism } from "./scenes";
 
 import { noteLines, type Note } from "./notes";
+import { blockLine } from "./paragraphs";
 
 type SceneData = { title: string; paragraphs: string[]; kind?: string; notes?: Note[] };
 type ChapterData = { name: string; scenes: SceneData[] };
@@ -25,7 +26,7 @@ export function serializeChapter(chapter: ChapterData, numbering: Numbering, cha
       return;
     }
     lines.push(`## ${prefixFor(numbering.scene, n++)}${cleanTitle(scene.title)}`, "");
-    for (const block of scene.paragraphs) lines.push(block.replace(/\n/g, "  \n"), "");
+    for (const block of scene.paragraphs) lines.push(blockLine(block), "");
     lines.push(...noteLines(scene.notes)); // the notes of the scene, at its end
   });
   return lines.join("\n").replace(/\n+$/, "") + "\n";

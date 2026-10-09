@@ -14,6 +14,7 @@ import type { TextLanguage } from "$lib/project/meta";
 import { plainText } from "$lib/project/inline";
 import { countScenes, isAsterism } from "$lib/project/scenes";
 import { callLabels, countCalls, withNotesForCalls, type Note } from "$lib/project/notes";
+import { tidyEmpties } from "$lib/project/paragraphs";
 
 export type Scene = {
   id: string;
@@ -338,8 +339,8 @@ class DocumentStore {
     const owner = this.chapterOf(sceneId);
     const scene = owner?.scenes.find((s) => s.id === sceneId);
     if (!owner || !scene) return;
-    scene.paragraphs = blocks;
-    scene.notes = withNotesForCalls(blocks, scene.notes); // a new call gets its (empty) note; a note whose call is gone stays until deleted
+    scene.paragraphs = tidyEmpties(blocks); // (a text from outside the editor may carry empty paragraphs at its ends)
+    scene.notes = withNotesForCalls(scene.paragraphs, scene.notes); // a new call gets its (empty) note; a note whose call is gone stays until deleted
     this.touch(owner.id);
   }
   /** The text of one note was edited (the pane of the notes). */

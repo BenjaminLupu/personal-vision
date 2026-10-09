@@ -117,6 +117,6 @@ Le vent tourna avant midi. Aldric sentit la mer changer sous la coque…
 À l'aube, on repêcha un homme…
 ```
 
-One chapter per file, `NN-title-of-the-chapter.md`; a line `* * *` is an asterism (not a scene). `resources/` holds the settings of the project (`project.yaml`, `styles.yaml`), `little-darlings/` (cut texts) and `ai/`. Do not modify them. You may **read** `project.yaml`: its key `language` (`fr` or `en`; missing means French) is the language of the manuscript.
+One chapter per file, `NN-title-of-the-chapter.md`; a line `* * *` is an asterism (not a scene); a line `&nbsp;` alone is an empty paragraph (the author's mark for a short ellipse): leave it where it is. `resources/` holds the settings of the project (`project.yaml`, `styles.yaml`), `little-darlings/` (cut texts) and `ai/`. Do not modify them. You may **read** `project.yaml`: its key `language` (`fr` or `en`; missing means French) is the language of the manuscript.
 
 The headings `# Chapitre N – …` are written with the word "Chapitre" whatever the language of the interface, because it comes from the numbering format of the project: use the heading exactly as it is in the file.

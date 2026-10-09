@@ -69,6 +69,10 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
       sceneNumber++;
       push({ style: "Heading2", runs: plain(prefixFor(input.numbering.scene, sceneNumber) + scene.title) });
       for (const paragraph of scene.paragraphs) {
+        if (paragraph === "") {
+          push({ style: "Normal", runs: [] }); // an empty paragraph (B26)
+          continue;
+        }
         const free = FREE_HEADING.exec(paragraph);
         const runs = runsOf(free ? free[2] : paragraph);
         if (!runs.length) continue;

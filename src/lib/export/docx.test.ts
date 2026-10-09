@@ -101,8 +101,8 @@ describe("the exported document", () => {
     expect(buildExport(novel()).author).toBe("");
   });
 
-  it("skips paragraphs with nothing in them", () => {
-    const out = summary(novel({ chapters: [{ name: "A", scenes: [{ title: "B", paragraphs: ["", "Texte"] }] }] }));
-    expect(out).toEqual(["Heading1:Chapitre 1 – A", "Heading2:-1- B", "Normal:Texte"]);
+  it("writes an empty paragraph (B26) as an empty paragraph", () => {
+    const out = summary(novel({ chapters: [{ name: "A", scenes: [{ title: "B", paragraphs: ["Avant", "", "Texte"] }] }] }));
+    expect(out).toEqual(["Heading1:Chapitre 1 – A", "Heading2:-1- B", "Normal:Avant", "Normal:", "Normal:Texte"]);
   });
 });

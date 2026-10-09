@@ -10,6 +10,7 @@ import type { Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
 import { countScenes, isAsterism } from "./scenes";
 import { callLabels, noteLines, relabel, splitNotes } from "./notes";
+import { blockLine } from "./paragraphs";
 
 export type Op =
   | { kind: "insert-chapter"; target: string | null; where: "before" | "after" } // null target: at the end
@@ -295,7 +296,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       const at = draft.scenes.findIndex((s) => s.id === op.id);
       const scene = draft.scenes[at];
       if (ctx.real && sceneHasText(scene)) {
-        const body = scene.paragraphs.map((p) => p.replace(/\n/g, "  \n")).join("\n\n");
+        const body = scene.paragraphs.map(blockLine).join("\n\n");
         const notes = noteLines(scene.notes).join("\n");
         archive.push({
           name: `${when} - ${ctx.words?.scene ?? "scène"} - ${fileSafe(scene.title)}.md`,

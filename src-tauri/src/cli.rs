@@ -108,6 +108,9 @@ pub fn plain_text(md: &str) -> String {
 
 /// What the reader sees of a block (a paragraph, or a free heading of level 3 to 6).
 pub fn block_text(md: &str) -> String {
+    if md == "&nbsp;" {
+        return String::new(); // an empty paragraph (B26)
+    }
     let hashes = md.chars().take_while(|&c| c == '#').count();
     if (3..=6).contains(&hashes) {
         let rest = &md[hashes..];
@@ -694,6 +697,12 @@ mod tests {
     use tempfile::tempdir;
 
     const CHAPTER: &str = "# Chapitre 2 – La traversée\n\n## -3- La tempête\n\nLe vent tourna. Aldric sentit la *mer* changer sous la coque, comme une bête qui se réveille, et il serra la barre.\n\nLes vagues montaient déjà plus haut que le pont.\n\n* * *\n\n## -4- La tempête\n\nAutre scène du même nom.\n";
+
+    #[test]
+    fn a_line_nbsp_is_an_empty_paragraph() {
+        assert_eq!(block_text("&nbsp;"), "");
+        assert_eq!(block_text("Texte &nbsp; suite"), "Texte &nbsp; suite"); // only a line of its own is one
+    }
 
     fn project() -> tempfile::TempDir {
         let dir = tempdir().unwrap();

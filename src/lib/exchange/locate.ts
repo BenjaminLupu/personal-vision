@@ -94,7 +94,7 @@ export function replaceRange(markdown: string, start: number, end: number, after
   const nodes = nodesFor(afterMarkdown, inherited);
   let tr = EditorState.create({ doc }).tr;
   tr = nodes.length ? tr.replaceWith(from, to, Fragment.from(nodes)) : tr.delete(from, to);
-  return docToBlocks(tr.doc);
+  return docToBlocks(tr.doc, { empty: false });
 }
 
 /** The blocks of a scene once a proposal is accepted. */

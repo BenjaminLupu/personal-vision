@@ -19,6 +19,7 @@
   import { searchPlugin } from "$lib/editor/searchPlugin";
   import { changesPlugin } from "$lib/editor/changesPlugin";
   import { notesPlugin } from "$lib/editor/notesPlugin";
+  import { enterIsRedundant } from "$lib/editor/emptyParagraph";
   import { notesPane } from "$lib/stores/notesPane.svelte";
   import { crossScene, type Way } from "$lib/editor/crossScene";
 
@@ -98,6 +99,8 @@
             "Shift-Mod-z": redo,
             "Mod-b": toggleMark(schema.marks.strong),
             "Mod-i": toggleMark(schema.marks.em),
+            // no second empty paragraph in a row: the author asks for one empty paragraph, not for several (B26)
+            Enter: (state) => enterIsRedundant(state),
             "Shift-Enter": (state, dispatch) => {
               dispatch?.(state.tr.replaceSelectionWith(schema.nodes.hard_break.create()).scrollIntoView());
               return true;

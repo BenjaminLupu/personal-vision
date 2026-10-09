@@ -4,6 +4,7 @@
 // into those blocks, and `project/serialize.ts` writes them back.
 import { Fragment, Slice, type Mark, type Node as PMNode } from "prosemirror-model";
 import { parseInline } from "$lib/project/inline";
+import { EMPTY_LINE, tidyEmpties } from "$lib/project/paragraphs";
 import { schema } from "./schema";
 
 const HEADING_BLOCK = /^(#{3,6})[ \t]+(.*)$/;
@@ -105,28 +106,35 @@ function serializeInline(node: PMNode): string {
 /** A paragraph whose text would otherwise be read as a block (heading, list,
  * quote, rule) gets its first character escaped. */
 function protectBlockStart(md: string): string {
+  if (md === EMPTY_LINE) return "\\" + md; // the text "&nbsp;" is not an empty paragraph
   if (/^#{1,6}(\s|$)/.test(md) || /^[>+-]\s/.test(md) || /^[-_]{3,}\s*$/.test(md)) return "\\" + md;
   return md.replace(/^(\d+)([.)])(\s)/, "$1\\$2$3");
 }
 
-/** Blocks of a scene as Markdown; empty paragraphs are dropped (Markdown
- * cannot hold them). */
-export function docToBlocks(doc: PMNode): string[] {
+/** Blocks of a scene as Markdown. An empty paragraph is a block of its own, the empty string (B26): one at a time, none
+ * at either end (see `tidyEmpties`). With `empty: false` they are dropped: the text of a note, and the one paragraph
+ * of a replacement, where a paragraph left empty is no paragraph at all. */
+export function docToBlocks(doc: PMNode, options: { empty?: boolean } = {}): string[] {
   const blocks: string[] = [];
   doc.forEach((node) => {
     const text = serializeInline(node).trim();
-    if (!text) return;
+    if (!text) {
+      if (options.empty !== false && node.type === schema.nodes.paragraph) blocks.push("");
+      return;
+    }
     blocks.push(node.type === schema.nodes.heading ? "#".repeat(node.attrs.level) + " " + text : protectBlockStart(text));
   });
-  return blocks;
+  return tidyEmpties(blocks);
 }
 
 // ---------- Pasting: always plain text (GUIDE.md, A3) ----------
 
-/** Text pasted from anywhere becomes plain paragraphs; styles never come along. */
+/** Text pasted from anywhere becomes plain paragraphs; styles never come along. Blank lines are not kept: pasted text
+ * often has one between all its paragraphs, and an empty paragraph is something the author puts in on purpose (B26). */
 export function textToSlice(text: string): Slice {
-  const lines = text.replace(/\r\n?/g, "\n").replace(/\t/g, " ").split("\n");
-  const paragraphs = lines.map((line) => schema.nodes.paragraph.create(null, line ? [schema.text(line)] : []));
+  const lines = text.replace(/\r\n?/g, "\n").replace(/\t/g, " ").split("\n").filter((line) => line.trim() !== "");
+  if (!lines.length) return Slice.empty;
+  const paragraphs = lines.map((line) => schema.nodes.paragraph.create(null, [schema.text(line)]));
   if (paragraphs.length === 1) return new Slice(Fragment.from(paragraphs[0].content), 0, 0);
   return new Slice(Fragment.from(paragraphs), 1, 1);
 }

@@ -44,11 +44,12 @@ describe("scene blocks ⇄ document", () => {
     expect(docToBlocks(schema.nodes.doc.create(null, [schema.nodes.paragraph.create(null, schema.text("- tiret"))]))).toEqual(["\\- tiret"]);
   });
 
-  it("gives an empty scene somewhere to type, and drops empty paragraphs on the way out", () => {
+  it("gives an empty scene somewhere to type, and keeps one empty paragraph between two (B26)", () => {
     expect(blocksToDoc([]).childCount).toBe(1);
     expect(docToBlocks(blocksToDoc([]))).toEqual([]);
     const doc = schema.nodes.doc.create(null, [schema.nodes.paragraph.create(null, schema.text("a")), schema.nodes.paragraph.create(), schema.nodes.paragraph.create(null, schema.text("b"))]);
-    expect(docToBlocks(doc)).toEqual(["a", "b"]);
+    expect(docToBlocks(doc)).toEqual(["a", "", "b"]);
+    expect(docToBlocks(doc, { empty: false })).toEqual(["a", "b"]);
   });
 });
 

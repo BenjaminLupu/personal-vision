@@ -22,7 +22,7 @@ export function replaceInBlock(markdown: string, replacements: Replacement[], no
     const marks = doc.resolve(from).nodeAfter?.marks ?? [];
     tr = r.text ? tr.replaceWith(from, to, Fragment.from(schema.text(r.text, marks))) : tr.delete(from, to);
   }
-  return docToBlocks(tr.doc);
+  return docToBlocks(tr.doc, { empty: false }); // a paragraph left empty by the replacement is gone
 }
 
 /** `only`: replace just the occurrence that starts there (a block and an offset in its text). */

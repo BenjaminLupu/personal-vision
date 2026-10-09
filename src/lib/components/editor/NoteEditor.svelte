@@ -96,7 +96,7 @@
     function sync() {
       clearTimeout(pending);
       pending = undefined;
-      doc.setNoteText(sceneId, label, docToBlocks(view.state.doc));
+      doc.setNoteText(sceneId, label, docToBlocks(view.state.doc, { empty: false }));
     }
 
     notesPane.flusher = () => {

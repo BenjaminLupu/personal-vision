@@ -1,6 +1,7 @@
 import { stripPrefix, type Numbering } from "./styles";
 import { ASTERISM_LINE } from "./scenes";
 import { NOTE_DEFINITION, withNotesForCalls, type Note } from "./notes";
+import { EMPTY_LINE, tidyEmpties } from "./paragraphs";
 
 export const DEFAULT_TITLE = "…"; // GUIDE.md, decision 84
 
@@ -44,7 +45,10 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
       (acc, line, i) => (i === 0 ? line : / {2}$/.test(block[i - 1]) ? acc.replace(/ +$/, "") + "\n" + line : acc + " " + line),
       ""
     );
-    (note ? note.paragraphs : ensureScene().paragraphs).push(joined.trim());
+    const text = joined.trim();
+    if (note) {
+      if (text !== EMPTY_LINE) note.paragraphs.push(text); // an empty paragraph means nothing in a note
+    } else ensureScene().paragraphs.push(text === EMPTY_LINE ? "" : text); // an empty paragraph (B26)
     block = [];
   };
 
@@ -104,6 +108,7 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
   flushBlock();
   for (const s of scenes) {
     if (s.kind === "asterism") continue;
+    s.paragraphs = tidyEmpties(s.paragraphs);
     const notes = withNotesForCalls(s.paragraphs, s.notes);
     if (notes.length) s.notes = notes;
     else delete s.notes;
