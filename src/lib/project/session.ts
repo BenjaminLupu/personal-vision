@@ -197,11 +197,12 @@ export async function importWord() {
     return;
   }
   if (!(await openProject(path))) return;
-  const { chapters, scenes, rawTexts } = result.counts;
-  const said = t("Imported: {chapters}, {scenes}, {raw}.", {
+  const { chapters, scenes, rawTexts, notes } = result.counts;
+  const said = t("Imported: {chapters}, {scenes}, {raw}{notes}.", {
     chapters: tn(chapters, "{n} chapter", "{n} chapters"),
     scenes: tn(scenes, "{n} scene", "{n} scenes"),
-    raw: tn(rawTexts, "{n} raw text", "{n} raw texts")
+    raw: tn(rawTexts, "{n} raw text", "{n} raw texts"),
+    notes: notes ? `, ${tn(notes, "{n} footnote", "{n} footnotes")}` : ""
   });
   // what in the file of correspondence did not fit: a style that the document does not have, a word that is not a role
   const warnings = [

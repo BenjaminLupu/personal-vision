@@ -11,16 +11,20 @@ import { DEFAULT_STYLE_MAP, canonicalStyle, type StyleMap } from "./styleMap";
 import { DEFAULT_TITLE } from "$lib/project/markdown";
 import { serializeProjectMeta, type TextLanguage } from "$lib/project/meta";
 import { tidyEmpties } from "$lib/project/paragraphs";
+import type { Note } from "$lib/project/notes";
 import { filenameFor } from "$lib/project/plan";
 import { countScenes } from "$lib/project/scenes";
 import { serializeChapter } from "$lib/project/serialize";
 import { newChapterSlug, numberingFor, stylesFor } from "$lib/project/styles";
 
-export type DocxRun = { text: string; em: boolean; strong: boolean };
+/** A piece of text, or (`note`) the call of a note whose paragraphs are in `DocxModel.notes` under that key. */
+export type DocxRun = { text: string; em: boolean; strong: boolean; note?: string };
 export type DocxPara = { styles: string[]; runs: DocxRun[] };
 export type DocxModel = {
   language: string | null;
   paragraphs: DocxPara[];
+  /** The footnotes and the endnotes, by key. */
+  notes: Record<string, DocxPara[]>;
   styles: { name: string; count: number }[];
   ignored: {
     images: number;
@@ -58,6 +62,11 @@ export function tidyRuns(runs: DocxRun[]): DocxRun[] {
   const out: DocxRun[] = [];
   let previousEndsWithSpace = true; // (nothing before the first run: its leading spaces go)
   for (const run of runs) {
+    if (run.note) {
+      out.push(run); // the call of a note stays where it is
+      previousEndsWithSpace = false;
+      continue;
+    }
     let text = run.text.replace(/ {2,}/g, " ");
     if (previousEndsWithSpace) text = text.replace(/^ +/, "");
     if (!text) continue;
@@ -65,7 +74,7 @@ export function tidyRuns(runs: DocxRun[]): DocxRun[] {
     out.push({ ...run, text });
   }
   const last = out[out.length - 1];
-  if (last) {
+  if (last && !last.note) {
     last.text = last.text.replace(/ +$/, "");
     if (!last.text) out.pop();
   }
@@ -73,6 +82,13 @@ export function tidyRuns(runs: DocxRun[]): DocxRun[] {
 }
 
 const plainOf = (runs: DocxRun[]) => tidyRuns(runs).map((r) => r.text).join("");
+
+/** The label of a note in the files: `n` and its number in Word (`ne` and its number for an endnote). */
+const noteLabel = (id: string) => (id.startsWith("e") ? "ne" : "n") + id.replace(/^e/, "").replace(/[^A-Za-z0-9_-]/g, "");
+
+/** The paragraphs of a note of Word as Markdown: no empty one, no call to another note. */
+const noteParagraphs = (paragraphs: DocxPara[]): string[] =>
+  paragraphs.map((p) => runsToMarkdown(tidyRuns(p.runs.filter((r) => !r.note)))).filter((md) => md !== "");
 
 const ROMAN = /^M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
 
@@ -100,8 +116,8 @@ const slugify = (title: string) =>
 
 // ---------- from paragraphs to files ----------
 
-type Item = { role: Role | "text"; title: string; markdown: string };
-type OutScene = { title: string; paragraphs: string[]; kind?: "asterism" | "raw" };
+type Item = { role: Role | "text"; title: string; markdown: string; notes?: Note[] };
+type OutScene = { title: string; paragraphs: string[]; kind?: "asterism" | "raw"; notes?: Note[] };
 type OutFile = { raw: boolean; name: string; scenes: OutScene[] };
 
 export type ImportOptions = {
@@ -119,7 +135,7 @@ export type ImportResult = {
   styles: string | null;
   language: TextLanguage;
   projectTitle: string;
-  counts: { chapters: number; scenes: number; rawTexts: number };
+  counts: { chapters: number; scenes: number; rawTexts: number; notes: number };
 };
 
 /** The language of the text: the one the document declares when it is French or English, else the interface's. */
@@ -155,7 +171,11 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
       items.push({ role: "asterism", title: "*", markdown: "" });
       continue;
     }
-    items.push({ role: "text", title: "", markdown: runsToMarkdown(tidyRuns(para.runs)) });
+    // the calls of notes: a call whose note is not in the document is left out
+    const known = para.runs.filter((r) => !r.note || model.notes[r.note]);
+    const calls = known.filter((r) => r.note).map((r) => r.note!);
+    const runs = known.map((r) => (r.note ? { ...r, note: noteLabel(r.note) } : r));
+    items.push({ role: "text", title: "", markdown: runsToMarkdown(tidyRuns(runs)), notes: calls.map((id) => ({ label: noteLabel(id), paragraphs: noteParagraphs(model.notes[id]) })) });
   }
 
   // 2. how they are laid out: chapters, scenes only (a project without chapters), or no structure at all
@@ -165,13 +185,14 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
   const plainParagraph = (item: Item): string => (item.role === "asterism" || item.role === "chapter" || item.role === "scene" ? runsToMarkdown([{ text: item.role === "asterism" ? "*" : item.markdown, em: false, strong: false }]) : item.markdown);
 
   if (!hasChapters && !hasScenes) {
-    files.push({ raw: true, name: DEFAULT_TITLE, scenes: [{ kind: "raw", title: "", paragraphs: items.map(plainParagraph) }] });
+    files.push({ raw: true, name: DEFAULT_TITLE, scenes: [{ kind: "raw", title: "", paragraphs: items.map(plainParagraph), notes: items.flatMap((i) => i.notes ?? []) }] });
   } else {
     // text outside a chapter (before the first one): a raw text of its own, headings of scenes included, as text
     let chapter: OutFile | null = null;
     let scene: OutScene | null = null;
     let afterAsterism = false; // what follows an asterism is a scene of its own, as when the application reads its own files
     const lead: string[] = [];
+    const leadNotes: Note[] = [];
     // in a project without chapters the scenes are in one chapter that holds everything
     const single: OutFile | null = hasChapters ? null : { raw: false, name: DEFAULT_TITLE, scenes: [] };
     if (single) {
@@ -193,6 +214,7 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
         files.push(chapter);
       } else if (!chapter) {
         lead.push(plainParagraph(item)); // before the first chapter
+        leadNotes.push(...(item.notes ?? []));
       } else if (item.role === "scene") {
         scene = { title: item.title, paragraphs: [] };
         chapter.scenes.push(scene);
@@ -206,14 +228,16 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
           scene = { title: DEFAULT_TITLE, paragraphs: [] };
           chapter.scenes.push(scene);
         }
-        (scene ?? rawIn(chapter)).paragraphs.push(item.markdown);
+        const target = scene ?? rawIn(chapter);
+        target.paragraphs.push(item.markdown);
+        if (item.notes?.length) (target.notes ??= []).push(...item.notes); // the notes of the calls in that text
       }
     }
     // (an asterism at the start of a chapter, or twice in a row, would mean nothing)
     for (const f of files) {
       f.scenes = f.scenes.filter((s, i) => !(s.kind === "asterism" && (i === 0 || f.scenes[i - 1].kind === "asterism")));
     }
-    if (tidyEmpties(lead).length) files.unshift({ raw: true, name: DEFAULT_TITLE, scenes: [{ kind: "raw", title: "", paragraphs: lead }] });
+    if (tidyEmpties(lead).length) files.unshift({ raw: true, name: DEFAULT_TITLE, scenes: [{ kind: "raw", title: "", paragraphs: lead, notes: leadNotes }] });
   }
 
   // tidy: one empty paragraph at most, none at either end; a raw text with nothing in it is no raw text
@@ -252,7 +276,8 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
     counts: {
       chapters: kept.filter((f) => !f.raw).length,
       scenes: kept.reduce((n, f) => n + countScenes(f.scenes), 0),
-      rawTexts: kept.reduce((n, f) => n + f.scenes.filter((s) => s.kind === "raw").length, 0)
+      rawTexts: kept.reduce((n, f) => n + f.scenes.filter((s) => s.kind === "raw").length, 0),
+      notes: kept.reduce((n, f) => n + f.scenes.reduce((m, s) => m + (s.notes?.length ?? 0), 0), 0)
     }
   };
 }

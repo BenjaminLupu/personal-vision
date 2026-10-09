@@ -157,6 +157,17 @@ class ActiveEditor {
     return true;
   }
 
+  /** Puts the cursor of the text right after the call of a note, without taking the focus (it stays in the pane of the note);
+   * this scene is then the one that the buttons of Mise en forme act on. */
+  placeCursorAtCall(sceneId: string, label: string): boolean {
+    const view = this.views.get(sceneId);
+    const pos = view ? callPos(view, label) : -1;
+    if (!view || pos < 0) return false;
+    view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(pos + 1))));
+    this.attach(view);
+    return true;
+  }
+
   /** Where the call of a note is on the page, if its scene is in the paper. */
   callElement(sceneId: string, label: string): Element | null {
     const view = this.views.get(sceneId);

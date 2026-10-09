@@ -43,6 +43,7 @@ const para = (text: string, ...styles: string[]): DocxPara => ({ styles, runs: t
 const model = (paragraphs: DocxPara[]): DocxModel => ({
   language: "fr-FR",
   paragraphs,
+  notes: {},
   styles: [],
   ignored: { images: 0, tables: 0, list_paragraphs: 0, toc_paragraphs: 0, comments: 0, footnotes: 0, endnotes: 0, insertions: 0, deletions: 0, headers_and_footers: 0 }
 });
@@ -79,7 +80,7 @@ describe("a book whose chapters are Heading 2 and whose scenes are Heading 3", (
     expect(chapter(1).scenes.map((s) => [s.kind ?? "scene", s.title])).toEqual([["scene", "Le duel"], ["asterism", "*"], ["scene", "La suite"], ["asterism", "*"], ["scene", "…"]]);
     expect(chapter(2).name).toBe("…");
     expect(chapter(2).scenes[0].paragraphs).toEqual(["Texte.", "Une réplique mal stylée", "Fin."]); // a paragraph of the asterism style with text is text
-    expect(r.counts).toEqual({ chapters: 2, scenes: 4, rawTexts: 1 }); // (what follows an asterism is a scene "…", not a raw text)
+    expect(r.counts).toEqual({ chapters: 2, scenes: 4, rawTexts: 1, notes: 0 }); // (what follows an asterism is a scene "…", not a raw text)
     expect(r.projectTitle).toBe("Le livre");
     expect(r.notFound).toEqual([]);
   });

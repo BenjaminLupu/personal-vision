@@ -113,8 +113,10 @@ function protectBlockStart(md: string): string {
 
 /** A paragraph from outside (an imported Word document) as Markdown: its bold and italic kept, the characters that mean
  * something in Markdown escaped, the start of the paragraph protected. An empty paragraph is the empty string. */
-export function runsToMarkdown(runs: { text: string; em: boolean; strong: boolean }[]): string {
-  const text = serializeSegs(runs.map((r) => ({ text: r.text, em: r.em, strong: r.strong }))).trim();
+export function runsToMarkdown(runs: { text: string; em: boolean; strong: boolean; note?: string }[]): string {
+  // (a run with a `note` is the call of a footnote, `[^label]`, written as it is)
+  const segs: Seg[] = runs.map((r) => (r.note ? { text: `[^${r.note}]`, em: false, strong: false, raw: true } : { text: r.text, em: r.em, strong: r.strong }));
+  const text = serializeSegs(segs).trim();
   return text ? protectBlockStart(text) : "";
 }
 

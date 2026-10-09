@@ -15,12 +15,15 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
-/// A piece of text of a paragraph with the same emphasis.
+/// A piece of text of a paragraph with the same emphasis, or the call of a note (`note`: its key in `DocxModel::notes`; the
+/// text is then empty).
 #[derive(Debug, Serialize, Default, Clone, PartialEq, Eq)]
 pub struct Run {
     pub text: String,
     pub em: bool,
     pub strong: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 /// A paragraph of the body.
@@ -59,6 +62,9 @@ pub struct DocxModel {
     /// The language of the document (`fr-FR`), when it says one.
     pub language: Option<String>,
     pub paragraphs: Vec<Para>,
+    /// The footnotes and the endnotes: for each key (the number of a footnote, `e` and the number of an endnote) the
+    /// paragraphs of the note. Both are footnotes for the application.
+    pub notes: HashMap<String, Vec<Para>>,
     /// The styles the paragraphs use, with how many paragraphs each has (the more used first).
     pub styles: Vec<StyleCount>,
     pub ignored: Ignored,
@@ -181,6 +187,7 @@ fn inherited(styles: &Styles, id: &str, pick: fn(&Style) -> Option<bool>) -> Opt
 #[derive(Default)]
 struct RunState {
     text: String,
+    note: Option<String>,
     bold: Option<bool>,
     italic: Option<bool>,
     style: Option<String>,
@@ -202,11 +209,11 @@ fn is_toc(names: &[String]) -> bool {
 }
 
 fn push_run(runs: &mut Vec<Run>, run: Run) {
-    if run.text.is_empty() {
+    if run.text.is_empty() && run.note.is_none() {
         return;
     }
     match runs.last_mut() {
-        Some(last) if last.em == run.em && last.strong == run.strong => last.text.push_str(&run.text),
+        Some(last) if last.note.is_none() && run.note.is_none() && last.em == run.em && last.strong == run.strong => last.text.push_str(&run.text),
         _ => runs.push(run),
     }
 }
@@ -284,7 +291,10 @@ fn read_body(xml: &str, styles: &Styles, ignored: &mut Ignored) -> Vec<Para> {
         };
         let strong = resolve(run.bold, |s| s.bold);
         let em = resolve(run.italic, |s| s.italic);
-        push_run(&mut para.runs, Run { text: run.text, em, strong });
+        push_run(&mut para.runs, Run { text: run.text, em, strong, note: None });
+        if let Some(note) = run.note {
+            push_run(&mut para.runs, Run { text: String::new(), em: false, strong: false, note: Some(note) });
+        }
     };
     let finish_para = |para: ParaState, paragraphs: &mut Vec<Para>, ignored: &mut Ignored| {
         let names = para.style.as_deref().map(|s| chain(styles, s)).unwrap_or_default();
@@ -359,8 +369,18 @@ fn read_body(xml: &str, styles: &Styles, ignored: &mut Ignored) -> Vec<Para> {
                             r.text.push('\u{2011}');
                         }
                     }
-                    "footnoteReference" => ignored.footnotes += 1,
-                    "endnoteReference" => ignored.endnotes += 1,
+                    "footnoteReference" => {
+                        ignored.footnotes += 1;
+                        if let (Some(r), Some(id)) = (run.as_mut(), attr(e, "id")) {
+                            r.note = Some(id);
+                        }
+                    }
+                    "endnoteReference" => {
+                        ignored.endnotes += 1;
+                        if let (Some(r), Some(id)) = (run.as_mut(), attr(e, "id")) {
+                            r.note = Some(format!("e{id}"));
+                        }
+                    }
                     "commentReference" => ignored.comments += 1,
                     _ => {}
                 }
@@ -412,6 +432,31 @@ fn read_body(xml: &str, styles: &Styles, ignored: &mut Ignored) -> Vec<Para> {
     paragraphs
 }
 
+/// The notes of `word/footnotes.xml` or `word/endnotes.xml`: for each one its number (with `prefix` before it) and its paragraphs.
+/// The separators that Word keeps in the same file are not notes.
+fn read_notes(xml: &str, styles: &Styles, prefix: &str, into: &mut HashMap<String, Vec<Para>>) {
+    let mut reader = Reader::from_str(xml);
+    while let Ok(event) = reader.read_event() {
+        match event {
+            Event::Start(ref e) if local(e.name()) == "footnote" || local(e.name()) == "endnote" => {
+                let id = attr(e, "id");
+                let kind = attr(e, "type");
+                let end = e.name().as_ref().to_string();
+                let Ok(span) = reader.read_to_end(QName(&end)) else { return };
+                if matches!(kind.as_deref(), None | Some("normal")) {
+                    if let Some(id) = id {
+                        let mut ignored = Ignored::default();
+                        let inner = &xml[span.start as usize..span.end as usize];
+                        into.insert(format!("{prefix}{id}"), read_body(inner, styles, &mut ignored));
+                    }
+                }
+            }
+            Event::Eof => return,
+            _ => {}
+        }
+    }
+}
+
 /// Reads a small UTF-8 text file (a file of correspondence of styles, B29): no more than a megabyte, without its byte order mark.
 pub fn read_text_file(path: &Path) -> Result<String, AppError> {
     let bytes = std::fs::read(path)?;
@@ -432,6 +477,13 @@ pub fn read_docx(path: &Path) -> Result<DocxModel, AppError> {
     let mut ignored = Ignored::default();
     ignored.headers_and_footers = zip.file_names().filter(|n| (n.starts_with("word/header") || n.starts_with("word/footer")) && n.ends_with(".xml")).count();
     let paragraphs = read_body(&document, &styles, &mut ignored);
+    let mut notes = HashMap::new();
+    if let Some(xml) = read_part(&mut zip, "word/footnotes.xml") {
+        read_notes(&xml, &styles, "", &mut notes);
+    }
+    if let Some(xml) = read_part(&mut zip, "word/endnotes.xml") {
+        read_notes(&xml, &styles, "e", &mut notes);
+    }
 
     let mut counts: HashMap<String, usize> = HashMap::new();
     for p in &paragraphs {
@@ -439,7 +491,7 @@ pub fn read_docx(path: &Path) -> Result<DocxModel, AppError> {
     }
     let mut styles: Vec<StyleCount> = counts.into_iter().map(|(name, count)| StyleCount { name, count }).collect();
     styles.sort_by(|a, b| b.count.cmp(&a.count).then(a.name.cmp(&b.name)));
-    Ok(DocxModel { language, paragraphs, styles, ignored })
+    Ok(DocxModel { language, paragraphs, notes, styles, ignored })
 }
 
 #[cfg(test)]
@@ -460,6 +512,10 @@ mod tests {
 </w:styles>"#;
 
     fn docx(body: &str) -> (tempfile::TempDir, std::path::PathBuf) {
+        docx_with_notes(body, None, None)
+    }
+
+    fn docx_with_notes(body: &str, footnotes: Option<&str>, endnotes: Option<&str>) -> (tempfile::TempDir, std::path::PathBuf) {
         let dir = tempdir().unwrap();
         let path = dir.path().join("test.docx");
         let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
@@ -470,6 +526,12 @@ mod tests {
         zip.write_all(STYLES.as_bytes()).unwrap();
         zip.start_file("word/header1.xml", options).unwrap();
         zip.write_all(b"<w:hdr/>").unwrap();
+        for (name, root, notes) in [("word/footnotes.xml", "footnotes", footnotes), ("word/endnotes.xml", "endnotes", endnotes)] {
+            if let Some(notes) = notes {
+                zip.start_file(name, options).unwrap();
+                write!(zip, r#"<w:{root} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">{notes}</w:{root}>"#).unwrap();
+            }
+        }
         zip.finish().unwrap();
         (dir, path)
     }
@@ -486,7 +548,7 @@ mod tests {
         assert_eq!(model.language.as_deref(), Some("fr-FR"));
         assert_eq!(model.paragraphs[0].styles, ["Prologue/Épilogue", "heading 2", "Normal"]);
         assert!(model.paragraphs[1].styles.is_empty());
-        assert_eq!(model.paragraphs[1].runs, [Run { text: "Un texte.".into(), em: false, strong: false }]);
+        assert_eq!(model.paragraphs[1].runs, [Run { text: "Un texte.".into(), em: false, strong: false, note: None }]);
         assert_eq!(model.styles.iter().map(|s| (s.name.as_str(), s.count)).collect::<Vec<_>>(), [("Normal", 1), ("Prologue/Épilogue", 1)]);
         assert_eq!(model.ignored.headers_and_footers, 1);
     }
@@ -541,6 +603,22 @@ mod tests {
         for s in model.styles.iter().take(12) {
             println!("  {:>5}  {}", s.count, s.name);
         }
+    }
+
+    #[test]
+    fn the_calls_of_the_notes_are_in_the_text_and_the_notes_are_read_with_their_emphasis() {
+        let body = p(None, r#"<w:r><w:t>Un mot</w:t></w:r><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="2"/></w:r><w:r><w:t xml:space="preserve"> puis</w:t></w:r><w:r><w:endnoteReference w:id="1"/></w:r>"#);
+        let footnotes = r#"<w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:t>----</w:t></w:r></w:p></w:footnote>
+<w:footnote w:id="2"><w:p><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Voir </w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>ailleurs</w:t></w:r></w:p><w:p><w:r><w:t>Second paragraphe.</w:t></w:r></w:p></w:footnote>"#;
+        let endnotes = r#"<w:endnote w:id="1"><w:p><w:r><w:endnoteRef/></w:r><w:r><w:t xml:space="preserve"> Fin.</w:t></w:r></w:p></w:endnote>"#;
+        let (_dir, path) = docx_with_notes(&body, Some(footnotes), Some(endnotes));
+        let model = read_docx(&path).unwrap();
+        let calls: Vec<(String, Option<String>)> = model.paragraphs[0].runs.iter().map(|r| (r.text.clone(), r.note.clone())).collect();
+        assert_eq!(calls, [("Un mot".to_string(), None), (String::new(), Some("2".to_string())), (" puis".to_string(), None), (String::new(), Some("e1".to_string()))]);
+        assert_eq!(model.notes.len(), 2); // (the separator is not a note)
+        let texts = |key: &str| model.notes[key].iter().map(|p| p.runs.iter().map(|r| format!("{}{}", r.text, if r.em { "*" } else { "" })).collect::<String>()).collect::<Vec<_>>();
+        assert_eq!(texts("2"), [" Voir ailleurs*", "Second paragraphe."]);
+        assert_eq!(texts("e1"), [" Fin."]);
     }
 
     #[test]

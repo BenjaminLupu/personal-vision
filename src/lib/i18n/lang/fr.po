@@ -1065,8 +1065,8 @@ msgstr "Import annulé : des modifications n’ont pas pu être enregistrées."
 msgid "There is no text to import in this document."
 msgstr "Ce document ne contient pas de texte à importer."
 
-msgid "Imported: {chapters}, {scenes}, {raw}."
-msgstr "Importé : {chapters}, {scenes}, {raw}."
+msgid "Imported: {chapters}, {scenes}, {raw}{notes}."
+msgstr "Importé : {chapters}, {scenes}, {raw}{notes}."
 
 msgid "{n} scene"
 msgid_plural "{n} scenes"

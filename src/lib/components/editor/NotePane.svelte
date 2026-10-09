@@ -49,6 +49,13 @@
     if (!target) return;
     notesPane.show(target);
     await revealNote(target);
+    // the text follows the note: its cursor is at the call (the focus stays in the note), and the scene and the chapter that
+    // the call is in are the current ones, marked in the navigation
+    activeEditor.placeCursorAtCall(target.sceneId, target.label);
+    doc.setCurrentScene(target.sceneId);
+    doc.select(target.sceneId);
+    doc.readingId = target.sceneId;
+    doc.readingPinned = true;
   }
 
   async function remove() {

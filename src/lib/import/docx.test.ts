@@ -9,6 +9,7 @@ const para = (text: string, ...styles: string[]): DocxPara => ({ styles, runs: t
 const model = (paragraphs: DocxPara[], language: string | null = "fr-FR"): DocxModel => ({
   language,
   paragraphs,
+  notes: {},
   styles: [],
   ignored: { images: 0, tables: 0, list_paragraphs: 0, toc_paragraphs: 0, comments: 0, footnotes: 0, endnotes: 0, insertions: 0, deletions: 0, headers_and_footers: 0 }
 });
@@ -58,7 +59,7 @@ describe("importing a Word document by its default styles", () => {
     expect(r.files[0].text).toContain("## -1- Arrivée");
     expect(r.files[1].text).toContain("# Chapitre 2 – La mer");
     expect(parseProjectMeta(r.meta)).toMatchObject({ title: "Le livre", chapterTitles: false, noChapters: false, language: "fr" });
-    expect(r.counts).toEqual({ chapters: 2, scenes: 2, rawTexts: 2 }); // (the text of the second chapter is in no scene)
+    expect(r.counts).toEqual({ chapters: 2, scenes: 2, rawTexts: 2, notes: 0 }); // (the text of the second chapter is in no scene)
   });
 });
 
@@ -82,7 +83,7 @@ describe("a document with no structure", () => {
     const parsed = chapterOf(r, 0);
     expect(parsed.raw).toBe(true);
     expect(parsed.scenes[0].paragraphs).toEqual(["Un *mot* **fort**", "Deux."]);
-    expect(r.counts).toEqual({ chapters: 0, scenes: 0, rawTexts: 1 });
+    expect(r.counts).toEqual({ chapters: 0, scenes: 0, rawTexts: 1, notes: 0 });
   });
 
   it("is nothing when there is no text", () => {
