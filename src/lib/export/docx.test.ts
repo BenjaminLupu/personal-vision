@@ -105,4 +105,27 @@ describe("the exported document", () => {
     const out = summary(novel({ chapters: [{ name: "A", scenes: [{ title: "B", paragraphs: ["Avant", "", "Texte"] }] }] }));
     expect(out).toEqual(["Heading1:Chapitre 1 – A", "Heading2:-1- B", "Normal:Avant", "Normal:", "Normal:Texte"]);
   });
+
+  it("numbers the footnotes through the whole novel and takes their text from the scene that calls them", () => {
+    const input = novel({
+      chapters: [
+        {
+          name: "A",
+          scenes: [
+            { title: "B", paragraphs: ["Un[^a] mot.", "- puce[^b]"], notes: [{ label: "a", paragraphs: ["Texte *un*.", "Suite."] }, { label: "b", paragraphs: [] }] },
+            { title: "C", paragraphs: ["Autre[^a]."], notes: [{ label: "a", paragraphs: ["Note de C."] }] }
+          ]
+        }
+      ]
+    });
+    const doc = buildExport(input);
+    const calls = doc.blocks.map((b) => b.runs.filter((r) => r.note).map((r) => r.note));
+    expect(calls).toEqual([[], [], [1], [2], [], [3]]); // (the headings have none); a label belongs to its scene: both scenes say "a"
+    expect(doc.blocks[2].runs.map((r) => r.text).join("")).toBe("Un mot."); // the call has no text of its own
+    expect(doc.notes.map((n) => n.id)).toEqual([1, 2, 3]);
+    expect(doc.notes[0].paragraphs).toEqual([[{ text: "Texte " }, { text: "un", em: true }, { text: "." }], [{ text: "Suite." }]]);
+    expect(doc.notes[1].paragraphs).toEqual([]); // an empty note is exported empty, as the editor shows it
+    expect(doc.notes[2].paragraphs).toEqual([[{ text: "Note de C." }]]);
+    expect(buildExport(novel()).notes).toEqual([]);
+  });
 });

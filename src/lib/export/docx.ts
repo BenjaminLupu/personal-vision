@@ -5,8 +5,9 @@ import { parseInline } from "$lib/project/inline";
 import { bareLabel, chapterWord, prefixFor, type Numbering } from "$lib/project/styles";
 import { isAsterism, isRaw } from "$lib/project/scenes";
 import { isListItem, listItemText } from "$lib/project/paragraphs";
+import type { Note } from "$lib/project/notes";
 
-export type ExportScene = { kind?: string; title: string; paragraphs: string[] };
+export type ExportScene = { kind?: string; title: string; paragraphs: string[]; notes?: Note[] };
 /** `raw`: a raw text between chapters (B27): no chapter heading, no page break. */
 export type ExportChapter = { name: string; scenes: ExportScene[]; raw?: boolean };
 export type ExportInput = {
@@ -19,17 +20,25 @@ export type ExportInput = {
   noChapters: boolean;
 };
 
-export type Run = { text: string; em?: boolean; strong?: boolean; br?: boolean };
+/** `note`: the run is the call of a footnote (B11), which is `ExportDoc.notes[note - 1]`; it has no text. */
+export type Run = { text: string; em?: boolean; strong?: boolean; br?: boolean; note?: number };
 export type Block = { style: string; center?: boolean; pageBreakBefore?: boolean; bullet?: boolean; runs: Run[] };
-export type ExportDoc = { title: string; author: string; language: string; blocks: Block[] };
+/** A footnote: `id` is its number in the novel (the notes run through the whole of it), its text some paragraphs of runs. */
+export type ExportNote = { id: number; paragraphs: Run[][] };
+export type ExportDoc = { title: string; author: string; language: string; blocks: Block[]; notes: ExportNote[] };
 
 const FREE_HEADING = /^(#{3,6})[ \t]+(.*)$/;
 
-/** A paragraph of Markdown as runs: its emphasis kept, a hard break as a break. */
-export function runsOf(markdown: string): Run[] {
+/**
+ * A paragraph of Markdown as runs: its emphasis kept, a hard break as a break. The call of a footnote becomes a run
+ * that carries what `numberOf` makes of its label (the number of the note in the novel); without `numberOf`, calls are left out.
+ */
+export function runsOf(markdown: string, numberOf?: (label: string) => number): Run[] {
   const runs: Run[] = [];
   for (const span of parseInline(markdown)) {
-    if (span.br) runs.push({ text: "", br: true });
+    if (span.note) {
+      if (numberOf) runs.push({ text: "", note: numberOf(span.note) });
+    } else if (span.br) runs.push({ text: "", br: true });
     else if (span.text) runs.push({ text: span.text, ...(span.em ? { em: true } : {}), ...(span.strong ? { strong: true } : {}) });
   }
   return runs;
@@ -39,6 +48,17 @@ const plain = (text: string): Run[] => [{ text }];
 
 export function buildExport(input: ExportInput, author = "", language = "fr-FR"): ExportDoc {
   const blocks: Block[] = [];
+  const notes: ExportNote[] = [];
+  /** The notes of the scene being written, by label. */
+  let sceneNotes = new Map<string, Note>();
+  /** The call of a note gets the next number of the novel, and its text goes to `notes`; a call without a note gets an empty one. */
+  const numberOf = (label: string): number => {
+    const id = notes.length + 1;
+    const note = sceneNotes.get(label);
+    const paragraphs = (note?.paragraphs ?? []).filter((p) => p.trim() !== "").map((p) => runsOf(p));
+    notes.push({ id, paragraphs });
+    return id;
+  };
   const title = input.projectTitle.trim();
   // after a title page, the first thing starts a new page
   let breakNext = false;
@@ -75,6 +95,7 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
         sceneNumber++;
         push({ style: "Heading2", runs: plain(prefixFor(input.numbering.scene, sceneNumber) + scene.title) });
       }
+      sceneNotes = new Map((scene.notes ?? []).map((n) => [n.label, n]));
       for (const paragraph of scene.paragraphs) {
         if (paragraph === "") {
           push({ style: "Normal", runs: [] }); // an empty paragraph (B26)
@@ -82,16 +103,16 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
         }
         if (isListItem(paragraph)) {
           // an item of a list of bullets (B34)
-          const item = runsOf(listItemText(paragraph));
+          const item = runsOf(listItemText(paragraph), numberOf);
           if (item.length) push({ style: "Normal", bullet: true, runs: item });
           continue;
         }
         const free = FREE_HEADING.exec(paragraph);
-        const runs = runsOf(free ? free[2] : paragraph);
+        const runs = runsOf(free ? free[2] : paragraph, numberOf);
         if (!runs.length) continue;
         push({ style: free ? `Heading${free[1].length}` : "Normal", runs });
       }
     }
   });
-  return { title, author: author.trim(), language, blocks };
+  return { title, author: author.trim(), language, blocks, notes };
 }

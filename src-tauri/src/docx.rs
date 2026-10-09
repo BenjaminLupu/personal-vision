@@ -21,6 +21,16 @@ pub struct Run {
     /// A hard line break (the text is then empty).
     #[serde(default)]
     pub br: bool,
+    /// The call of a footnote (B11): the id of the note in `Export::notes` (the run has no text).
+    #[serde(default)]
+    pub note: Option<u32>,
+}
+
+/// A footnote: the paragraphs of its text, as runs. Word numbers the notes itself, in the order of their calls.
+#[derive(Debug, Deserialize)]
+pub struct Note {
+    pub id: u32,
+    pub paragraphs: Vec<Vec<Run>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -49,6 +59,9 @@ pub struct Export {
     #[serde(default = "default_language")]
     pub language: String,
     pub blocks: Vec<Block>,
+    /// The footnotes of the novel (B11), in the order of their calls.
+    #[serde(default)]
+    pub notes: Vec<Note>,
 }
 
 fn default_language() -> String {
@@ -73,6 +86,35 @@ fn escape(text: &str) -> String {
     out
 }
 
+/// The runs of a paragraph: text with its emphasis, a hard break, or the call of a footnote.
+fn runs_xml(runs: &[Run]) -> String {
+    let mut xml = String::new();
+    for run in runs {
+        xml.push_str("<w:r>");
+        if let Some(id) = run.note {
+            let _ = write!(xml, "<w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteReference w:id=\"{id}\"/></w:r>");
+            continue;
+        }
+        if run.em || run.strong {
+            xml.push_str("<w:rPr>");
+            if run.strong {
+                xml.push_str("<w:b/>");
+            }
+            if run.em {
+                xml.push_str("<w:i/>");
+            }
+            xml.push_str("</w:rPr>");
+        }
+        if run.br {
+            xml.push_str("<w:br/>");
+        } else {
+            let _ = write!(xml, "<w:t xml:space=\"preserve\">{}</w:t>", escape(&run.text));
+        }
+        xml.push_str("</w:r>");
+    }
+    xml
+}
+
 fn paragraph(block: &Block) -> Result<String, AppError> {
     if !STYLES.contains(&block.style.as_str()) {
         return Err(AppError::new("invalid-export", format!("Style inconnu dans l'export : {}", block.style)));
@@ -93,25 +135,7 @@ fn paragraph(block: &Block) -> Result<String, AppError> {
         xml.push_str("<w:jc w:val=\"center\"/>");
     }
     xml.push_str("</w:pPr>");
-    for run in &block.runs {
-        xml.push_str("<w:r>");
-        if run.em || run.strong {
-            xml.push_str("<w:rPr>");
-            if run.strong {
-                xml.push_str("<w:b/>");
-            }
-            if run.em {
-                xml.push_str("<w:i/>");
-            }
-            xml.push_str("</w:rPr>");
-        }
-        if run.br {
-            xml.push_str("<w:br/>");
-        } else {
-            let _ = write!(xml, "<w:t xml:space=\"preserve\">{}</w:t>", escape(&run.text));
-        }
-        xml.push_str("</w:r>");
-    }
+    xml.push_str(&runs_xml(&block.runs));
     xml.push_str("</w:p>");
     Ok(xml)
 }
@@ -128,6 +152,33 @@ fn document_xml(export: &Export) -> Result<String, AppError> {
 </w:body></w:document>"
     ))
 }
+
+/// The footnotes (B11): the two separators that Word itself writes, then one note per call. The first paragraph of a note
+/// starts with its number (`footnoteRef`, which Word fills in) and a space; a note without text is that mark alone.
+fn footnotes_xml(notes: &[Note]) -> String {
+    let separator = |kind: &str, id: i32, mark: &str| {
+        format!("<w:footnote w:type=\"{kind}\" w:id=\"{id}\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:r><w:{mark}/></w:r></w:p></w:footnote>")
+    };
+    let mut body = separator("separator", -1, "separator") + &separator("continuationSeparator", 0, "continuationSeparator");
+    let mark = "<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r>";
+    for note in notes {
+        let _ = write!(body, "<w:footnote w:id=\"{}\">", note.id);
+        if note.paragraphs.is_empty() {
+            let _ = write!(body, "<w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr>{mark}</w:p>");
+        }
+        for (i, runs) in note.paragraphs.iter().enumerate() {
+            let lead = if i == 0 { format!("{mark}<w:r><w:t xml:space=\"preserve\"> </w:t></w:r>") } else { String::new() };
+            let _ = write!(body, "<w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr>{lead}{}</w:p>", runs_xml(runs));
+        }
+        body.push_str("</w:footnote>");
+    }
+    format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:footnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">{body}</w:footnotes>")
+}
+
+/// The settings: only which notes are the separators (Word wants them named).
+const SETTINGS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
+<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">\
+<w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr></w:settings>";
 
 /// Word's default styles (the classic Office look): Normal, Title and the six heading levels.
 fn styles_xml(language: &str) -> String {
@@ -147,6 +198,8 @@ fn styles_xml(language: &str) -> String {
 <w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>\
 <w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>\
 <w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"34\"/><w:qFormat/><w:pPr><w:ind w:left=\"720\"/><w:contextualSpacing/></w:pPr></w:style>\
+<w:style w:type=\"paragraph\" w:styleId=\"FootnoteText\"><w:name w:val=\"footnote text\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"99\"/><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:rPr><w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/></w:rPr></w:style>\
+<w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:uiPriority w:val=\"99\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>\
 <w:style w:type=\"paragraph\" w:styleId=\"Title\"><w:name w:val=\"Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"10\"/><w:qFormat/>\
 <w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:contextualSpacing/></w:pPr>\
 <w:rPr><w:rFonts w:ascii=\"Calibri Light\" w:hAnsi=\"Calibri Light\" w:cs=\"Calibri Light\"/><w:spacing w:val=\"-10\"/><w:kern w:val=\"28\"/><w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/></w:rPr></w:style>\
@@ -166,6 +219,8 @@ const CONTENT_TYPES: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone
 <Default Extension=\"xml\" ContentType=\"application/xml\"/>\
 <Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>\
 <Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>\
+<Override PartName=\"/word/footnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml\"/>\
+<Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/>\
 <Override PartName=\"/word/numbering.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml\"/>\
 <Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>\
 </Types>";
@@ -180,6 +235,8 @@ const DOCUMENT_RELS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone
 <Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
 <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>\
 <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/>\
+<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes\" Target=\"footnotes.xml\"/>\
+<Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/>\
 </Relationships>";
 
 /// The list of bullets (B34): one level, a round bullet, the item indented with its bullet hanging.
@@ -209,6 +266,8 @@ pub fn build(export: &Export) -> Result<Vec<u8>, AppError> {
         ("word/_rels/document.xml.rels", DOCUMENT_RELS.to_string()),
         ("word/styles.xml", styles_xml(&export.language)),
         ("word/numbering.xml", NUMBERING.to_string()),
+        ("word/footnotes.xml", footnotes_xml(&export.notes)),
+        ("word/settings.xml", SETTINGS.to_string()),
         ("docProps/core.xml", core_xml(&export.title, &export.author)),
     ];
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -255,11 +314,11 @@ mod tests {
 
     #[test]
     fn the_file_has_every_part_a_word_document_needs() {
-        let bytes = build(&Export { title: "Le Grand Jeu".into(), author: "Benjamin".into(), language: "fr-FR".into(), blocks: vec![block("Normal", vec![run("Bonjour")])] }).unwrap();
+        let bytes = build(&Export { title: "Le Grand Jeu".into(), author: "Benjamin".into(), language: "fr-FR".into(), notes: vec![], blocks: vec![block("Normal", vec![run("Bonjour")])] }).unwrap();
         let zip = zip::ZipArchive::new(Cursor::new(&bytes[..])).unwrap();
         let mut names: Vec<_> = zip.file_names().map(str::to_owned).collect();
         names.sort();
-        assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/numbering.xml", "word/styles.xml"]);
+        assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/footnotes.xml", "word/numbering.xml", "word/settings.xml", "word/styles.xml"]);
         assert!(part(&bytes, "docProps/core.xml").contains("<dc:title>Le Grand Jeu</dc:title><dc:creator>Benjamin</dc:creator>"));
         assert!(part(&bytes, "word/styles.xml").contains("w:lang w:val=\"fr-FR\""));
     }
@@ -273,7 +332,7 @@ mod tests {
             Block { style: "Normal".into(), center: true, page_break_before: false, bullet: false, runs: vec![run("*")] },
             block("Normal", vec![run("ligne"), Run { br: true, ..Default::default() }, run("suite")]),
         ];
-        let xml = part(&build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), blocks }).unwrap(), "word/document.xml");
+        let xml = part(&build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), blocks, notes: vec![] }).unwrap(), "word/document.xml");
         assert!(xml.contains("<w:pStyle w:val=\"Heading1\"/><w:pageBreakBefore/>"));
         assert!(xml.contains("<w:pStyle w:val=\"Heading2\"/>"));
         assert!(xml.contains("<w:r><w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">non</w:t></w:r>"));
@@ -285,14 +344,14 @@ mod tests {
 
     #[test]
     fn text_is_escaped_and_spaces_are_kept() {
-        let xml = part(&build(&Export { title: "A & B".into(), author: String::new(), language: "fr-FR".into(), blocks: vec![block("Normal", vec![run("« a < b & c » \u{1} ")])] }).unwrap(), "word/document.xml");
+        let xml = part(&build(&Export { title: "A & B".into(), author: String::new(), language: "fr-FR".into(), notes: vec![], blocks: vec![block("Normal", vec![run("« a < b & c » \u{1} ")])] }).unwrap(), "word/document.xml");
         assert!(xml.contains("« a &lt; b &amp; c »  </w:t>"), "{xml}");
     }
 
     #[test]
     fn the_items_of_a_list_are_word_bullets() {
         let item = Block { style: "Normal".into(), center: false, page_break_before: false, bullet: true, runs: vec![run("un")] };
-        let bytes = build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), blocks: vec![block("Normal", vec![run("Avant")]), item] }).unwrap();
+        let bytes = build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), notes: vec![], blocks: vec![block("Normal", vec![run("Avant")]), item] }).unwrap();
         let xml = part(&bytes, "word/document.xml");
         assert!(xml.contains("<w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>"));
         assert_eq!(xml.matches("<w:numPr>").count(), 1); // (the paragraph before is not in the list)
@@ -302,8 +361,88 @@ mod tests {
     }
 
     #[test]
+    fn every_part_is_well_formed_xml() {
+        use quick_xml::events::Event;
+        let call = Run { note: Some(1), ..Default::default() };
+        let export = Export {
+            title: "A & B".into(),
+            author: "C".into(),
+            language: "fr-FR".into(),
+            blocks: vec![block("Normal", vec![run("a"), call])],
+            notes: vec![Note { id: 1, paragraphs: vec![vec![run("<note> & co")]] }],
+        };
+        let bytes = build(&export).unwrap();
+        let mut zip = zip::ZipArchive::new(Cursor::new(&bytes[..])).unwrap();
+        for i in 0..zip.len() {
+            let mut text = String::new();
+            let mut file = zip.by_index(i).unwrap();
+            let name = file.name().to_string();
+            file.read_to_string(&mut text).unwrap();
+            let mut reader = quick_xml::Reader::from_str(&text);
+            reader.config_mut().check_end_names = true;
+            loop {
+                match reader.read_event() {
+                    Ok(Event::Eof) => break,
+                    Ok(_) => {}
+                    Err(e) => panic!("{name} is not well-formed: {e}"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn footnotes_are_real_word_footnotes() {
+        let call = Run { note: Some(1), ..Default::default() };
+        let export = Export {
+            title: String::new(),
+            author: String::new(),
+            language: "fr-FR".into(),
+            blocks: vec![block("Normal", vec![run("Un mot"), call, run(" suite")])],
+            notes: vec![
+                Note { id: 1, paragraphs: vec![vec![run("Premier "), Run { text: "paragraphe".into(), em: true, ..Default::default() }], vec![run("Second.")]] },
+                Note { id: 2, paragraphs: vec![] },
+            ],
+        };
+        let bytes = build(&export).unwrap();
+        let doc = part(&bytes, "word/document.xml");
+        assert!(doc.contains("<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteReference w:id=\"1\"/></w:r>"), "{doc}");
+        let notes = part(&bytes, "word/footnotes.xml");
+        // the two separators, then the notes in order; the number is Word's (footnoteRef), followed by a space
+        assert!(notes.contains("w:type=\"separator\" w:id=\"-1\"") && notes.contains("w:type=\"continuationSeparator\" w:id=\"0\""));
+        assert!(notes.contains("<w:footnote w:id=\"1\"><w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r><w:r><w:t xml:space=\"preserve\">Premier </w:t></w:r>"), "{notes}");
+        assert!(notes.contains("<w:i/></w:rPr><w:t xml:space=\"preserve\">paragraphe</w:t>"));
+        assert_eq!(notes.matches("<w:footnoteRef/>").count(), 2); // the second paragraph of a note has no mark of its own
+        assert!(notes.contains("<w:footnote w:id=\"2\"><w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r></w:p></w:footnote>"));
+        assert!(part(&bytes, "word/styles.xml").contains("w:styleId=\"FootnoteReference\"") && part(&bytes, "word/styles.xml").contains("w:styleId=\"FootnoteText\""));
+        assert!(part(&bytes, "word/_rels/document.xml.rels").contains("footnotes.xml"));
+        assert!(part(&bytes, "[Content_Types].xml").contains("footnotes+xml"));
+        assert!(part(&bytes, "word/settings.xml").contains("<w:footnote w:id=\"-1\"/>"));
+    }
+
+    #[test]
+    fn the_footnotes_we_write_are_the_ones_the_import_reads() {
+        let export = Export {
+            title: String::new(),
+            author: String::new(),
+            language: "fr-FR".into(),
+            blocks: vec![block("Normal", vec![run("Un mot"), Run { note: Some(1), ..Default::default() }, run(".")])],
+            notes: vec![Note { id: 1, paragraphs: vec![vec![run("Premier "), Run { text: "texte".into(), em: true, ..Default::default() }], vec![run("Second.")]] }],
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("n.docx");
+        write(&path, &export).unwrap();
+        let model = crate::import::read_docx(&path).unwrap();
+        assert_eq!(model.paragraphs[0].runs.iter().filter_map(|r| r.note.clone()).collect::<Vec<_>>(), ["1"]);
+        let note = &model.notes["1"];
+        assert_eq!(note.len(), 2);
+        assert_eq!(note[0].runs.iter().map(|r| r.text.as_str()).collect::<String>().trim(), "Premier texte");
+        assert!(note[0].runs.iter().any(|r| r.em && r.text == "texte"));
+        assert_eq!(note[1].runs[0].text, "Second.");
+    }
+
+    #[test]
     fn an_unknown_style_is_refused() {
-        assert!(build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), blocks: vec![block("Heading9", vec![run("x")])] }).is_err());
+        assert!(build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), notes: vec![], blocks: vec![block("Heading9", vec![run("x")])] }).is_err());
     }
 
     #[test]
@@ -311,7 +450,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("roman.docx");
         fs::write(&path, "ancien").unwrap();
-        write(&path, &Export { title: String::new(), author: String::new(), language: "fr-FR".into(), blocks: vec![] }).unwrap();
+        write(&path, &Export { title: String::new(), author: String::new(), language: "fr-FR".into(), blocks: vec![], notes: vec![] }).unwrap();
         assert!(zip::ZipArchive::new(fs::File::open(&path).unwrap()).is_ok());
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
     }
