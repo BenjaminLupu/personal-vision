@@ -112,6 +112,8 @@ export const createProject = (path: string, filename: string, text: string, meta
 
 /** Reads a Word document: its paragraphs, their styles and their text (see src-tauri/src/import.rs). */
 export const importDocx = (path: string) => invoke<DocxModel>("import_docx", { path });
+/** The same document with its tracked changes read, not accepted. */
+export const importDocxRevisions = (path: string) => invoke<DocxModel>("import_docx_revisions", { path });
 /** A small text file chosen by the author (a file of correspondence of styles). */
 export const readTextFile = (path: string) => invoke<string>("read_text_file", { path });
 /** The native box to pick the file of correspondence of an import; it opens where the last one was. */

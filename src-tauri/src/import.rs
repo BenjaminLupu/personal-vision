@@ -17,6 +17,15 @@ use std::path::Path;
 
 /// A piece of text of a paragraph with the same emphasis, or the call of a note (`note`: its key in `DocxModel::notes`; the
 /// text is then empty).
+/// A tracked change (Word's review mode): who inserted or deleted what, and when. Only read for the revisions (`read_docx_revisions`).
+#[derive(Debug, Serialize, Default, Clone, PartialEq, Eq)]
+pub struct Rev {
+    /// `ins` (inserted text) or `del` (deleted text).
+    pub kind: String,
+    pub author: String,
+    pub date: String,
+}
+
 #[derive(Debug, Serialize, Default, Clone, PartialEq, Eq)]
 pub struct Run {
     pub text: String,
@@ -24,6 +33,9 @@ pub struct Run {
     pub strong: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// The run was inserted or deleted in review mode (only when the revisions are read).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rev: Option<Rev>,
 }
 
 /// A paragraph of the body.
@@ -34,6 +46,9 @@ pub struct Para {
     pub runs: Vec<Run>,
     /// The paragraph is an item of a list of bullets (B34); a numbered list is not one.
     pub bullet: bool,
+    /// The mark that ends the paragraph was inserted (`ins`) or deleted (`del`) in review mode: paragraphs were split, merged or added.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mark_rev: Option<String>,
 }
 
 /// What the import does not take, counted.
@@ -50,6 +65,8 @@ pub struct Ignored {
     pub endnotes: usize,
     pub insertions: usize,
     pub deletions: usize,
+    /// Changes of formatting tracked in review mode (bold, styles…): not read.
+    pub format_changes: usize,
     pub headers_and_footers: usize,
 }
 
@@ -207,6 +224,8 @@ struct RunState {
     italic: Option<bool>,
     style: Option<String>,
     hidden: bool,
+    rev: Option<Rev>,
+    format_changed: bool,
 }
 
 #[derive(Default)]
@@ -216,6 +235,8 @@ struct ParaState {
     num_id: Option<String>,
     ilvl: Option<String>,
     runs: Vec<Run>,
+    mark_rev: Option<String>,
+    format_changed: bool,
 }
 
 /// The lists of `word/numbering.xml`: which list each number is, and whether a level of it is a bullet.
@@ -291,7 +312,7 @@ fn push_run(runs: &mut Vec<Run>, run: Run) {
         return;
     }
     match runs.last_mut() {
-        Some(last) if last.note.is_none() && run.note.is_none() && last.em == run.em && last.strong == run.strong => last.text.push_str(&run.text),
+        Some(last) if last.note.is_none() && run.note.is_none() && last.em == run.em && last.strong == run.strong && last.rev == run.rev => last.text.push_str(&run.text),
         _ => runs.push(run),
     }
 }
@@ -299,14 +320,27 @@ fn push_run(runs: &mut Vec<Run>, run: Run) {
 /// Reads the paragraph properties until their end: the style, and whether the paragraph is in a list.
 fn read_ppr(reader: &mut Reader<&[u8]>, para: &mut ParaState) {
     let mut depth = 1;
+    // inside `pPrChange` are the properties the paragraph had before the change: they are not the paragraph's
+    let mut old: Option<i32> = None;
     while let Ok(event) = reader.read_event() {
         match event {
             Event::Start(ref e) | Event::Empty(ref e) => {
-                match local(e.name()).as_str() {
-                    "pStyle" => para.style = attr(e, "val"),
-                    "numId" => para.num_id = attr(e, "val"),
-                    "ilvl" => para.ilvl = attr(e, "val"),
-                    _ => {}
+                let name = local(e.name());
+                if old.is_none() && name == "pPrChange" {
+                    para.format_changed = true;
+                    if matches!(event, Event::Start(_)) {
+                        old = Some(depth);
+                    }
+                } else if old.is_none() {
+                    match name.as_str() {
+                        "pStyle" => para.style = attr(e, "val"),
+                        "numId" => para.num_id = attr(e, "val"),
+                        "ilvl" => para.ilvl = attr(e, "val"),
+                        // (the mark of the paragraph was inserted or deleted: `<w:rPr><w:ins/></w:rPr>`)
+                        "ins" => para.mark_rev = Some("ins".into()),
+                        "del" => para.mark_rev = Some("del".into()),
+                        _ => {}
+                    }
                 }
                 if matches!(event, Event::Start(_)) {
                     depth += 1;
@@ -314,6 +348,9 @@ fn read_ppr(reader: &mut Reader<&[u8]>, para: &mut ParaState) {
             }
             Event::End(_) => {
                 depth -= 1;
+                if old == Some(depth) {
+                    old = None;
+                }
                 if depth == 0 {
                     return;
                 }
@@ -327,15 +364,25 @@ fn read_ppr(reader: &mut Reader<&[u8]>, para: &mut ParaState) {
 /// Reads the properties of a run until their end.
 fn read_rpr(reader: &mut Reader<&[u8]>, run: &mut RunState) {
     let mut depth = 1;
+    // inside `rPrChange` is the formatting the run had before the change: it is not the run's
+    let mut old: Option<i32> = None;
     while let Ok(event) = reader.read_event() {
         match event {
             Event::Start(ref e) | Event::Empty(ref e) => {
-                match local(e.name()).as_str() {
-                    "b" => run.bold = Some(on(e)),
-                    "i" => run.italic = Some(on(e)),
-                    "rStyle" => run.style = attr(e, "val"),
-                    "vanish" => run.hidden = on(e),
-                    _ => {}
+                let name = local(e.name());
+                if old.is_none() && name == "rPrChange" {
+                    run.format_changed = true;
+                    if matches!(event, Event::Start(_)) {
+                        old = Some(depth);
+                    }
+                } else if old.is_none() {
+                    match name.as_str() {
+                        "b" => run.bold = Some(on(e)),
+                        "i" => run.italic = Some(on(e)),
+                        "rStyle" => run.style = attr(e, "val"),
+                        "vanish" => run.hidden = on(e),
+                        _ => {}
+                    }
                 }
                 if matches!(event, Event::Start(_)) {
                     depth += 1;
@@ -343,6 +390,9 @@ fn read_rpr(reader: &mut Reader<&[u8]>, run: &mut RunState) {
             }
             Event::End(_) => {
                 depth -= 1;
+                if old == Some(depth) {
+                    old = None;
+                }
                 if depth == 0 {
                     return;
                 }
@@ -353,14 +403,18 @@ fn read_rpr(reader: &mut Reader<&[u8]>, run: &mut RunState) {
     }
 }
 
-fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ignored) -> Vec<Para> {
+/// `revisions`: the tracked changes are read, not accepted: what was inserted and what was deleted are both there, each run
+/// saying which it is, who made the change and when. Otherwise the text is the one that reads once they are accepted.
+fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ignored, revisions: bool) -> Vec<Para> {
     let mut reader = Reader::from_str(xml);
     let mut paragraphs: Vec<Para> = Vec::new();
     let mut para: Option<ParaState> = None;
     let mut run: Option<RunState> = None;
     let mut in_text = false;
+    let mut rev_now: Option<Rev> = None;
 
     let finish_run = |run: RunState, para: &mut ParaState| {
+        para.format_changed |= run.format_changed;
         if run.hidden {
             return;
         }
@@ -370,9 +424,9 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
         };
         let strong = resolve(run.bold, |s| s.bold);
         let em = resolve(run.italic, |s| s.italic);
-        push_run(&mut para.runs, Run { text: run.text, em, strong, note: None });
+        push_run(&mut para.runs, Run { text: run.text, em, strong, note: None, rev: run.rev.clone() });
         if let Some(note) = run.note {
-            push_run(&mut para.runs, Run { text: String::new(), em: false, strong: false, note: Some(note) });
+            push_run(&mut para.runs, Run { text: String::new(), em: false, strong: false, note: Some(note), rev: run.rev });
         }
     };
     let finish_para = |para: ParaState, paragraphs: &mut Vec<Para>, ignored: &mut Ignored| {
@@ -396,7 +450,10 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
         if numbered.is_some() && !bullet {
             ignored.list_paragraphs += 1; // (a numbered list: its text is kept, not its numbers)
         }
-        paragraphs.push(Para { styles: names, runs: para.runs, bullet });
+        if para.format_changed {
+            ignored.format_changes += 1;
+        }
+        paragraphs.push(Para { styles: names, runs: para.runs, bullet, mark_rev: para.mark_rev });
     };
 
     while let Ok(event) = reader.read_event() {
@@ -405,6 +462,13 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
                 let start = matches!(event, Event::Start(_));
                 let name = local(e.name());
                 match name.as_str() {
+                    // review mode, when the revisions are wanted: the runs inside are read, each marked with its change
+                    "del" | "moveFrom" | "ins" | "moveTo" if revisions => {
+                        if start {
+                            let kind = if matches!(name.as_str(), "del" | "moveFrom") { "del" } else { "ins" };
+                            rev_now = Some(Rev { kind: kind.into(), author: attr(e, "author").unwrap_or_default(), date: attr(e, "date").unwrap_or_default() });
+                        }
+                    }
                     // what the import leaves aside: counted, and not read
                     "tbl" | "drawing" | "pict" | "object" | "AlternateContent" | "sectPr" | "del" | "moveFrom" | "txbxContent" => {
                         match name.as_str() {
@@ -431,13 +495,13 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
                             read_ppr(&mut reader, p);
                         }
                     }
-                    "r" if start => run = Some(RunState::default()),
+                    "r" if start => run = Some(RunState { rev: rev_now.clone(), ..Default::default() }),
                     "rPr" if start => {
                         if let Some(r) = run.as_mut() {
                             read_rpr(&mut reader, r);
                         }
                     }
-                    "t" if start => in_text = true,
+                    "t" | "delText" if start => in_text = true,
                     "tab" | "cr" => {
                         if let Some(r) = run.as_mut() {
                             r.text.push(' ');
@@ -473,7 +537,8 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
                 }
             }
             Event::End(ref e) => match local(e.name()).as_str() {
-                "t" => in_text = false,
+                "t" | "delText" => in_text = false,
+                "ins" | "del" | "moveFrom" | "moveTo" => rev_now = None,
                 "r" => {
                     if let (Some(r), Some(p)) = (run.take(), para.as_mut()) {
                         finish_run(r, p);
@@ -535,7 +600,7 @@ fn read_notes(xml: &str, styles: &Styles, prefix: &str, into: &mut HashMap<Strin
                     if let Some(id) = id {
                         let mut ignored = Ignored::default();
                         let inner = &xml[span.start as usize..span.end as usize];
-                        into.insert(format!("{prefix}{id}"), read_body(inner, styles, &numbering, &mut ignored));
+                        into.insert(format!("{prefix}{id}"), read_body(inner, styles, &numbering, &mut ignored, false));
                     }
                 }
             }
@@ -555,8 +620,17 @@ pub fn read_text_file(path: &Path) -> Result<String, AppError> {
     Ok(text.strip_prefix('\u{feff}').map(str::to_string).unwrap_or(text))
 }
 
-/// Reads a `.docx`: its paragraphs, their styles and their text.
+/// Reads a `.docx`: its paragraphs, their styles and their text (the tracked changes accepted).
 pub fn read_docx(path: &Path) -> Result<DocxModel, AppError> {
+    read_docx_with(path, false)
+}
+
+/// Reads a `.docx` with its tracked changes: the paragraphs, and in them the runs that were inserted or deleted (who, when).
+pub fn read_docx_revisions(path: &Path) -> Result<DocxModel, AppError> {
+    read_docx_with(path, true)
+}
+
+fn read_docx_with(path: &Path, revisions: bool) -> Result<DocxModel, AppError> {
     let file = File::open(path)?;
     let mut zip = zip::ZipArchive::new(file).map_err(|_| AppError::new("not-docx", "This file is not a Word document (.docx). An older .doc file must be saved as .docx first."))?;
     let document = read_part(&mut zip, "word/document.xml").ok_or_else(|| AppError::new("not-docx", "This file is not a Word document (.docx): it has no text."))?;
@@ -565,7 +639,7 @@ pub fn read_docx(path: &Path) -> Result<DocxModel, AppError> {
     let mut ignored = Ignored::default();
     ignored.headers_and_footers = zip.file_names().filter(|n| (n.starts_with("word/header") || n.starts_with("word/footer")) && n.ends_with(".xml")).count();
     let numbering = read_part(&mut zip, "word/numbering.xml").map(|xml| read_numbering(&xml)).unwrap_or_default();
-    let paragraphs = read_body(&document, &styles, &numbering, &mut ignored);
+    let paragraphs = read_body(&document, &styles, &numbering, &mut ignored, revisions);
     let mut notes = HashMap::new();
     if let Some(xml) = read_part(&mut zip, "word/footnotes.xml") {
         read_notes(&xml, &styles, "", &mut notes);
@@ -652,7 +726,7 @@ mod tests {
         assert_eq!(model.language.as_deref(), Some("fr-FR"));
         assert_eq!(model.paragraphs[0].styles, ["Prologue/Épilogue", "heading 2", "Normal"]);
         assert!(model.paragraphs[1].styles.is_empty());
-        assert_eq!(model.paragraphs[1].runs, [Run { text: "Un texte.".into(), em: false, strong: false, note: None }]);
+        assert_eq!(model.paragraphs[1].runs, [Run { text: "Un texte.".into(), em: false, strong: false, note: None, rev: None }]);
         assert_eq!(model.styles.iter().map(|s| (s.name.as_str(), s.count)).collect::<Vec<_>>(), [("Normal", 1), ("Prologue/Épilogue", 1)]);
         assert_eq!(model.ignored.headers_and_footers, 1);
     }
@@ -665,6 +739,28 @@ mod tests {
         let flags = |i: usize| model.paragraphs[i].runs.iter().map(|r| (r.text.as_str(), r.em, r.strong)).collect::<Vec<_>>();
         assert_eq!(flags(0), [("a ", false, false), ("b", true, true), (" c", false, true), (" d", false, false)]);
         assert_eq!(flags(1), [("lettre", true, false)]); // italic by the style of the paragraph
+    }
+
+    #[test]
+    fn the_revisions_are_read_with_their_author_and_date_when_they_are_wanted() {
+        let runs = r#"<w:r><w:t xml:space="preserve">Avant </w:t></w:r><w:del w:id="2" w:author="Marie" w:date="2026-10-01T10:00:00Z"><w:r><w:delText>vieux</w:delText></w:r></w:del><w:ins w:id="1" w:author="Marie" w:date="2026-10-01T10:00:00Z"><w:r><w:rPr><w:i/></w:rPr><w:t>neuf</w:t></w:r></w:ins><w:r><w:t xml:space="preserve"> fin</w:t></w:r>"#;
+        let split = r#"<w:p><w:pPr><w:rPr><w:ins w:id="9" w:author="Marie" w:date="2026-10-01T10:00:00Z"/></w:rPr></w:pPr><w:r><w:t>Coupé</w:t></w:r></w:p>"#;
+        let changed = r#"<w:p><w:pPr><w:pStyle w:val="Titre2"/><w:pPrChange w:id="5" w:author="M"><w:pPr><w:pStyle w:val="Ecrits"/></w:pPr></w:pPrChange></w:pPr><w:r><w:rPr><w:b/><w:rPrChange w:id="6" w:author="M"><w:rPr><w:i/></w:rPr></w:rPrChange></w:rPr><w:t>Titre</w:t></w:r></w:p>"#;
+        let (_dir, path) = docx(&format!("<w:p>{runs}</w:p>{split}{changed}"));
+        let model = read_docx_revisions(&path).unwrap();
+        let rev = |kind: &str| Some(Rev { kind: kind.into(), author: "Marie".into(), date: "2026-10-01T10:00:00Z".into() });
+        let seen: Vec<(&str, bool, Option<String>)> = model.paragraphs[0].runs.iter().map(|r| (r.text.as_str(), r.em, r.rev.as_ref().map(|v| v.kind.clone()))).collect();
+        assert_eq!(seen, [("Avant ", false, None), ("vieux", false, Some("del".into())), ("neuf", true, Some("ins".into())), (" fin", false, None)]);
+        assert_eq!(model.paragraphs[0].runs[1].rev, rev("del"));
+        assert_eq!(model.paragraphs[1].mark_rev.as_deref(), Some("ins"));
+        // the old properties of a change of formatting are not the paragraph's, nor the run's; the change is counted
+        assert_eq!(model.paragraphs[2].styles.first().map(String::as_str), Some("heading 2"));
+        assert!(model.paragraphs[2].runs[0].strong && !model.paragraphs[2].runs[0].em);
+        assert_eq!(model.ignored.format_changes, 1);
+        // read as before, the same document is the accepted text, with no mark of any change
+        let accepted = read_docx(&path).unwrap();
+        assert_eq!(accepted.paragraphs[0].runs.iter().map(|r| r.text.as_str()).collect::<String>(), "Avant neuf fin");
+        assert!(accepted.paragraphs[0].runs.iter().all(|r| r.rev.is_none()));
     }
 
     #[test]

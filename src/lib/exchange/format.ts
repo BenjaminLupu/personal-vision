@@ -18,9 +18,13 @@ export type Change = {
   after: string;
   aroundAfter: string;
   why: string;
+  /** Who proposes it, when it is not the author of the batch: the reader of a Word document (`by`), and when (`at`, ISO 8601). */
+  by?: string;
+  at?: string;
 };
 
-export type Batch = { name: string; session: string; by: string; created: string; request: string; changes: Change[] };
+/** `source`: where the batch comes from when it is not Claude's own work (`word`: the tracked changes of a Word document). */
+export type Batch = { name: string; session: string; by: string; created: string; request: string; changes: Change[]; source?: string };
 export type BatchResult = { ok: true; batch: Batch } | { ok: false; name: string; error: string };
 
 export type Decision = "accepted" | "rejected";
@@ -92,6 +96,8 @@ function parseChange(raw: unknown, position: number): Change {
       aroundAfter: field(o, "around_after"),
       why: field(o, "why")
     };
+    if (field(o, "by")) change.by = field(o, "by");
+    if (field(o, "at")) change.at = field(o, "at");
     for (const [key, value] of Object.entries({ around_before: change.aroundBefore, before: change.before, after: change.after, around_after: change.aroundAfter })) {
       if (value.length > MAX_TEXT) throw new Error(t("“{key}” is too long", { key }));
       if (/\n\s*\n/.test(value)) throw new Error(t("“{key}” runs over several paragraphs: a change stays within one paragraph", { key }));
@@ -125,7 +131,7 @@ export function parseBatch(name: string, text: string): BatchResult {
       if (seen.has(c.id)) throw new Error(t("the identifier “{id}” is used twice", { id: c.id }));
       seen.add(c.id);
     }
-    return { ok: true, batch: { name, session: str(o.session), by: str(o.by) || "Claude", created: str(o.created), request: str(o.request), changes } };
+    return { ok: true, batch: { name, session: str(o.session), by: str(o.by) || "Claude", created: str(o.created), request: str(o.request), changes, ...(str(o.source) ? { source: str(o.source) } : {}) } };
   } catch (e) {
     return fail((e as Error).message);
   }
@@ -142,4 +148,37 @@ export function parseDecisions(text: string | null | undefined): Decisions {
   return out;
 }
 
-export const serializeDecisions = (decisions: Decisions): string => stringify({ version: 1, decided: decisions });
+/** The tracked changes of Word documents that were dealt with, accepted or refused (by their identity, which comes from their content):
+ * kept when a batch is archived, so that importing the same document again does not bring them back. */
+export function parseHandled(text: string | null | undefined): string[] {
+  const o = read(text);
+  return o && Array.isArray(o.word) ? o.word.filter((x): x is string => typeof x === "string") : [];
+}
+
+export const serializeDecisions = (decisions: Decisions, handled: Iterable<string> = []): string => {
+  const word = [...handled];
+  return stringify({ version: 1, decided: decisions, ...(word.length ? { word } : {}) });
+};
+
+/** A batch as the file that holds it (written by the application itself, for the tracked changes of a Word document). */
+export const serializeBatch = (batch: Omit<Batch, "name">): string =>
+  stringify({
+    version: 1,
+    session: batch.session,
+    by: batch.by,
+    ...(batch.source ? { source: batch.source } : {}),
+    created: batch.created,
+    request: batch.request,
+    changes: batch.changes.map((c) => ({
+      id: c.id,
+      file: c.file,
+      scene: c.scene,
+      around_before: c.aroundBefore,
+      before: c.before,
+      after: c.after,
+      around_after: c.aroundAfter,
+      why: c.why,
+      ...(c.by ? { by: c.by } : {}),
+      ...(c.at ? { at: c.at } : {})
+    }))
+  });

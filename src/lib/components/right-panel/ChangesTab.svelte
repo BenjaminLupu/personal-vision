@@ -74,7 +74,12 @@
   <div class="panel-section">
     <div class="panel-section-label">{t("Proposed changes")}</div>
     {#if locked}<div class="lock-note">{t("Accepting or refusing will be possible once Claude has finished.")}</div>{/if}
-    {#if batch}<div class="source">{t("By {author}", { author: batch.by })}{#if since(batch.created)}&nbsp;· {since(batch.created)}{/if}</div>{/if}
+    {#if batch}
+      <!-- (the revisions of a Word document: who made each one, and when, and that it comes from Word) -->
+      <div class="source">
+        {t("By {author}", { author: batch.source === "word" ? `${current.change.by ?? batch.by} (Word)` : batch.by })}{#if since(batch.source === "word" ? current.change.at : batch.created)}&nbsp;· {since(batch.source === "word" ? current.change.at : batch.created)}{/if}
+      </div>
+    {/if}
     <div class="nav-count">
       <button class="round-btn sm" title={t("Previous change")} aria-label={t("Previous change")} disabled={placed.length < 2} onclick={() => move(-1)}>
         <Icon name="left" size={16} />

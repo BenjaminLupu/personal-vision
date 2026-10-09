@@ -65,6 +65,9 @@ type Seg = { text: string; strong: boolean; em: boolean; raw?: boolean };
 const SPECIALS = /([\\`*_[\]<>])/g;
 const escapeText = (s: string) => s.replace(SPECIALS, "\\$1");
 
+/** A piece of plain text as the Markdown that reads as it: the characters that mean something are escaped. */
+export const escapeMarkdown = escapeText;
+
 /** Wraps text in an emphasis marker, keeping edge whitespace outside it (a
  * marker next to a space would not be read as emphasis). */
 function wrap(inner: string, marker: string): string {
@@ -123,6 +126,11 @@ function protectBlockStart(md: string): string {
   if (md === EMPTY_LINE) return "\\" + md; // the text "&nbsp;" is not an empty paragraph
   if (/^#{1,6}(\s|$)/.test(md) || /^[>+-]\s/.test(md) || /^[-_]{3,}\s*$/.test(md)) return "\\" + md;
   return md.replace(/^(\d+)([.)])(\s)/, "$1\\$2$3");
+}
+
+/** Pieces of a paragraph as inline Markdown (bold and italic kept, nothing trimmed): the new text of a proposal. */
+export function inlineMarkdown(runs: { text: string; em: boolean; strong: boolean }[]): string {
+  return serializeSegs(runs.map((r) => ({ text: r.text, em: r.em, strong: r.strong })));
 }
 
 /** A paragraph from outside (an imported Word document) as Markdown: its bold and italic kept, the characters that mean

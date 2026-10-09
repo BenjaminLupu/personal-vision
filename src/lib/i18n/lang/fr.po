@@ -1308,3 +1308,97 @@ msgstr "Version de développement"
 
 msgid "Cannot open the document — {error}"
 msgstr "Impossible d’ouvrir le document — {error}"
+
+msgid "Import Word revisions"
+msgstr "Importer des révisions Word"
+
+msgid "Revisions of “{file}”."
+msgstr "Révisions de « {file} »."
+
+msgid "Not imported:"
+msgstr "Non repris :"
+
+msgid "Open a project to import revisions first."
+msgstr "Ouvrez d’abord un projet pour importer des révisions."
+
+msgid "Importing revisions needs the application (not the browser)."
+msgstr "Importer des révisions demande l’application (pas le navigateur)."
+
+msgid "Import impossible: “{file}” cannot be read (not UTF-8?)."
+msgstr "Import impossible : « {file} » ne peut pas être lu (pas en UTF-8 ?)."
+
+msgid "Revisions of a Word document"
+msgstr "Révisions d’un document Word"
+
+msgid "Import impossible — {error}"
+msgstr "Import impossible — {error}"
+
+msgid "{n} change is waiting in the Changes tab"
+msgid_plural "{n} changes are waiting in the Changes tab"
+msgstr[0] "{n} modification attend dans l’onglet Modifications"
+msgstr[1] "{n} modifications attendent dans l’onglet Modifications"
+
+msgid "{n} addition"
+msgid_plural "{n} additions"
+msgstr[0] "{n} ajout"
+msgstr[1] "{n} ajouts"
+
+msgid "{n} modification"
+msgid_plural "{n} modifications"
+msgstr[0] "{n} modification"
+msgstr[1] "{n} modifications"
+
+msgid "{n} paragraph added, split or merged"
+msgid_plural "{n} paragraphs added, split or merged"
+msgstr[0] "{n} paragraphe ajouté, coupé ou fusionné"
+msgstr[1] "{n} paragraphes ajoutés, coupés ou fusionnés"
+
+msgid "{n} paragraph in a title"
+msgid_plural "{n} paragraphs in titles"
+msgstr[0] "{n} paragraphe dans un titre"
+msgstr[1] "{n} paragraphes dans des titres"
+
+msgid "{n} paragraph in a raw text"
+msgid_plural "{n} paragraphs in raw texts"
+msgstr[0] "{n} paragraphe dans un texte brut"
+msgstr[1] "{n} paragraphes dans des textes bruts"
+
+msgid "{n} change of a footnote call"
+msgid_plural "{n} changes of footnote calls"
+msgstr[0] "{n} changement d’un appel de note"
+msgstr[1] "{n} changements d’appels de note"
+
+msgid "{n} change of formatting"
+msgid_plural "{n} changes of formatting"
+msgstr[0] "{n} changement de mise en forme"
+msgstr[1] "{n} changements de mise en forme"
+
+msgid "{n} passage that cannot be told apart from another one"
+msgid_plural "{n} passages that cannot be told apart from another one"
+msgstr[0] "{n} passage qu’on ne distingue pas d’un autre"
+msgstr[1] "{n} passages qu’on ne distingue pas d’un autre"
+
+msgid "{n} change that is too long"
+msgid_plural "{n} changes that are too long"
+msgstr[0] "{n} changement trop long"
+msgstr[1] "{n} changements trop longs"
+
+
+
+msgid "{n} chapter is “online only” (OneDrive). Reading it will download it."
+msgid_plural "{n} chapters are “online only” (OneDrive). Reading them will download them."
+msgstr[0] "{n} chapitre est « en ligne uniquement » (OneDrive). Le lire le téléchargera."
+msgstr[1] "{n} chapitres sont « en ligne uniquement » (OneDrive). Les lire les téléchargera."
+
+msgid "No change was imported."
+msgstr "Aucune modification n’a été importée."
+
+msgid "{n} change was already waiting or already dealt with: it is not brought back."
+msgid_plural "{n} changes were already waiting or already dealt with: they are not brought back."
+msgstr[0] "{n} modification attendait déjà ou a déjà été traitée : elle n’est pas reproposée."
+msgstr[1] "{n} modifications attendaient déjà ou ont déjà été traitées : elles ne sont pas reproposées."
+
+msgid "{n} paragraph whose text was modified since the exported document that was revised"
+msgid_plural "{n} paragraphs whose text was modified since the exported document that was revised"
+msgstr[0] "{n} paragraphe dont le texte a été modifié depuis l’export qui a été révisé"
+msgstr[1] "{n} paragraphes dont le texte a été modifié depuis l’export qui a été révisé"

@@ -22,7 +22,9 @@ export type ExportInput = {
 
 /** `note`: the run is the call of a footnote (B11), which is `ExportDoc.notes[note - 1]`; it has no text. */
 export type Run = { text: string; em?: boolean; strong?: boolean; br?: boolean; note?: number };
-export type Block = { style: string; center?: boolean; pageBreakBefore?: boolean; bullet?: boolean; runs: Run[] };
+/** `at`: where a block of text comes from in the novel (chapter, scene and paragraph, by their index): what lets the tracked changes of a returned Word document be put back (BACKLOG.md). */
+export type BlockAt = { chapter: number; scene: number; paragraph: number };
+export type Block = { style: string; center?: boolean; pageBreakBefore?: boolean; bullet?: boolean; runs: Run[]; at?: BlockAt };
 /** A footnote: `id` is its number in the novel (the notes run through the whole of it), its text some paragraphs of runs. */
 export type ExportNote = { id: number; paragraphs: Run[][] };
 export type ExportDoc = { title: string; author: string; language: string; blocks: Block[]; notes: ExportNote[] };
@@ -85,10 +87,10 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
       // a page for each chapter; the first one needs no break unless a title page comes before it
       push({ style: "Heading1", runs: plain(heading), ...(index > 0 ? { pageBreakBefore: true } : {}) });
     }
-    for (const scene of chapter.scenes) {
+    chapter.scenes.forEach((scene, sceneIndex) => {
       if (isAsterism(scene)) {
         push({ style: "Normal", center: true, runs: plain("*") });
-        continue;
+        return;
       }
       // a raw text has no title and no number: its paragraphs follow what comes before it
       if (!isRaw(scene)) {
@@ -96,23 +98,24 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
         push({ style: "Heading2", runs: plain(prefixFor(input.numbering.scene, sceneNumber) + scene.title) });
       }
       sceneNotes = new Map((scene.notes ?? []).map((n) => [n.label, n]));
-      for (const paragraph of scene.paragraphs) {
+      scene.paragraphs.forEach((paragraph, paragraphIndex) => {
+        const at = { chapter: index, scene: sceneIndex, paragraph: paragraphIndex };
         if (paragraph === "") {
-          push({ style: "Normal", runs: [] }); // an empty paragraph (B26)
-          continue;
+          push({ style: "Normal", runs: [], at }); // an empty paragraph (B26)
+          return;
         }
         if (isListItem(paragraph)) {
           // an item of a list of bullets (B34)
           const item = runsOf(listItemText(paragraph), numberOf);
-          if (item.length) push({ style: "Normal", bullet: true, runs: item });
-          continue;
+          if (item.length) push({ style: "Normal", bullet: true, runs: item, at });
+          return;
         }
         const free = FREE_HEADING.exec(paragraph);
         const runs = runsOf(free ? free[2] : paragraph, numberOf);
-        if (!runs.length) continue;
-        push({ style: free ? `Heading${free[1].length}` : "Normal", runs });
-      }
-    }
+        if (!runs.length) return;
+        push({ style: free ? `Heading${free[1].length}` : "Normal", runs, at });
+      });
+    });
   });
   return { title, author: author.trim(), language, blocks, notes };
 }

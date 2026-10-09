@@ -10,6 +10,7 @@
   import { doc } from "$lib/stores/document.svelte";
   import { save } from "$lib/stores/save.svelte";
   import { exportDocx } from "$lib/export/run";
+  import { importRevisions } from "$lib/import/revisionsRun";
   import { settings } from "$lib/stores/settings.svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { inTauri } from "$lib/project/api";
@@ -134,6 +135,15 @@
         mainMenu.close();
         void importWord();
       }}>{t("Import")}</button
+    >
+    <button
+      class="item"
+      class:disabled={!doc.project}
+      disabled={!doc.project}
+      onclick={() => {
+        mainMenu.close();
+        void importRevisions();
+      }}>{t("Import Word revisions")}</button
     >
     <button
       class="item"

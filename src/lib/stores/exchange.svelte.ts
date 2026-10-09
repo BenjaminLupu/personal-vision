@@ -10,6 +10,7 @@ import {
   parseAck,
   parseBatch,
   parseDecisions,
+  parseHandled,
   parseLock,
   serializeAck,
   serializeDecisions,
@@ -55,6 +56,8 @@ class ExchangeStore {
   currentKey = $state<string | null>(null);
   /** New proposals appeared (and Claude is not working on the text): the page goes to the first one. A new object each time. */
   arrival = $state<{ key: string } | null>(null);
+  /** The identities of the changes of Word documents that were dealt with (accepted or refused): importing the document again does not bring them back. */
+  wordHandled = new Set<string>();
   /** The proposal under the pointer, framed in the text (set by the small buttons that appear there). */
   hotKey = $state<string | null>(null);
 
@@ -140,6 +143,7 @@ class ExchangeStore {
     this.lock = parseLock(files.lock);
     this.ack = parseAck(files.ack);
     this.decisions = parseDecisions(files.decisions);
+    this.wordHandled = new Set(parseHandled(files.decisions));
     const batches: Batch[] = [];
     const refused: { name: string; error: string }[] = [];
     for (const f of files.proposals) {
@@ -271,6 +275,7 @@ class ExchangeStore {
           doc.replaceNoteText(scene.id, note.label, applyChange(note.paragraphs, item.place, item.change));
         } else doc.replaceSceneBlocks(scene.id, applyChange(scene.paragraphs, item.place, item.change));
       }
+      if (this.batches.find((b) => b.name === item.batch)?.source === "word") this.wordHandled.add(item.change.id);
       // keep the panel where it is: on the next one, not back at the first
       if (this.currentKey === key) this.currentKey = null;
       this.decisions = { ...this.decisions, [key]: decision };
@@ -294,7 +299,7 @@ class ExchangeStore {
         this.decisions = Object.fromEntries(Object.entries(this.decisions).filter(([k]) => !k.startsWith(stem)));
       }
       if (done.length) this.batches = this.batches.filter((b) => !done.includes(b));
-      await api.writeExchange("decisions.yaml", serializeDecisions(this.decisions));
+      await api.writeExchange("decisions.yaml", serializeDecisions(this.decisions, this.wordHandled));
     } catch (e) {
       toast.show(api.describeError(e));
     }

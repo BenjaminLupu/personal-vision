@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decisionKey, lockHeld, parseAck, parseBatch, parseDecisions, parseLock, serializeAck, serializeDecisions } from "./format";
+import { decisionKey, lockHeld, parseAck, parseBatch, parseDecisions, parseHandled, parseLock, serializeAck, serializeDecisions } from "./format";
 import { applyChange, findScene, locate, parseSceneLabel, replaceRange } from "./locate";
 
 const NOW = Date.parse("2026-10-03T14:05:00+02:00");
@@ -263,5 +263,15 @@ describe("making the change", () => {
     const done = applyChange(paragraphs, located.place, replace);
     expect(done[0]).toBe("Le vent tourna. Aldric sentit la mer changer sous la coque, comme une bête qu’on tire du sommeil, et il serra la barre.");
     expect(done[1]).toBe(paragraphs[1]);
+  });
+});
+
+describe("the changes of Word documents that were dealt with", () => {
+  it("are kept with the decisions, whatever the batches that held them became", () => {
+    const text = serializeDecisions({ "lot/c1": "accepted" }, ["wabc", "wdef"]);
+    expect(parseHandled(text)).toEqual(["wabc", "wdef"]);
+    expect(parseDecisions(text)).toEqual({ "lot/c1": "accepted" });
+    expect(parseHandled(serializeDecisions({}))).toEqual([]); // (nothing written when there is nothing)
+    expect(serializeDecisions({})).not.toContain("word");
   });
 });
