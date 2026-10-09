@@ -17,5 +17,22 @@ export function tidyEmpties(blocks: string[]): string[] {
   return out;
 }
 
-/** What a block is written as in a file (a paragraph's own hard breaks are lines ending in two spaces). */
-export const blockLine = (block: string): string => (block === "" ? EMPTY_LINE : block.replace(/\n/g, "  \n"));
+/** The start of a bullet in a chapter file, and in memory: a block that starts with it is an item of a list (B34). */
+export const LIST_MARK = "- ";
+export const isListItem = (block: string): boolean => block.startsWith(LIST_MARK);
+export const listItemText = (block: string): string => block.slice(LIST_MARK.length);
+
+/** What a block is written as in a file (a paragraph's own hard breaks are lines ending in two spaces; the next lines
+ * of an item of a list are indented, to be read as part of it). */
+export const blockLine = (block: string): string => (block === "" ? EMPTY_LINE : block.replace(/\n/g, isListItem(block) ? "  \n  " : "  \n"));
+
+/** The lines of blocks: a blank line between two blocks, except between two items of a list, which is written tight. */
+export function blocksToLines(blocks: string[]): string[] {
+  const lines: string[] = [];
+  blocks.forEach((block, i) => {
+    lines.push(blockLine(block));
+    const next = blocks[i + 1];
+    if (!(isListItem(block) && next !== undefined && isListItem(next))) lines.push("");
+  });
+  return lines;
+}

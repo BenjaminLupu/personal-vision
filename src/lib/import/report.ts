@@ -11,7 +11,7 @@ export type ImportReport = {
   /** The language was the document's (French or English), or the interface's. */
   languageFromDocument: boolean;
   projectTitle: string;
-  counts: { chapters: number; scenes: number; rawTexts: number; asterisms: number; notes: number; rawParagraphs: number };
+  counts: { chapters: number; scenes: number; rawTexts: number; asterisms: number; notes: number; rawParagraphs: number; listItems: number };
   ignored: {
     images: number;
     tables: number;
@@ -53,7 +53,7 @@ function leftAside(r: ImportReport): string[] {
   if (i.comments) list.push(tn(i.comments, "{n} comment", "{n} comments"));
   if (i.tables) list.push(tn(i.tables, "{n} table", "{n} tables"));
   if (i.images) list.push(tn(i.images, "{n} image or drawing", "{n} images or drawings"));
-  if (i.list_paragraphs) list.push(tn(i.list_paragraphs, "{n} paragraph of a list (its text is kept, not its bullet or number)", "{n} paragraphs of lists (their text is kept, not their bullets or numbers)"));
+  if (i.list_paragraphs) list.push(tn(i.list_paragraphs, "{n} paragraph of a numbered list (its text is kept, not its number)", "{n} paragraphs of numbered lists (their text is kept, not their numbers)"));
   if (i.toc_paragraphs) list.push(tn(i.toc_paragraphs, "{n} paragraph of a table of contents", "{n} paragraphs of tables of contents"));
   if (i.headers_and_footers) list.push(tn(i.headers_and_footers, "{n} header or footer", "{n} headers or footers"));
   return list;
@@ -67,6 +67,7 @@ function made(r: ImportReport): string {
     c.scenes && tn(c.scenes, "{n} scene", "{n} scenes"),
     c.asterisms && tn(c.asterisms, "{n} asterism", "{n} asterisms"),
     c.rawTexts && tn(c.rawTexts, "{n} raw text", "{n} raw texts"),
+    c.listItems && tn(c.listItems, "{n} list item", "{n} list items"),
     c.notes && tn(c.notes, "{n} footnote", "{n} footnotes")
   ].filter(Boolean);
   return parts.join(", ");

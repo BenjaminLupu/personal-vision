@@ -32,6 +32,8 @@ pub struct Para {
     /// The names of its style, then of the style it is based on, and so on (`["Prologue/Épilogue", "heading 2", "Normal"]`).
     pub styles: Vec<String>,
     pub runs: Vec<Run>,
+    /// The paragraph is an item of a list of bullets (B34); a numbered list is not one.
+    pub bullet: bool,
 }
 
 /// What the import does not take, counted.
@@ -76,6 +78,9 @@ struct Style {
     based_on: Option<String>,
     bold: Option<bool>,
     italic: Option<bool>,
+    /// The list that the style puts its paragraphs in (a "List Bullet" style), and its level.
+    num_id: Option<String>,
+    ilvl: Option<String>,
 }
 
 type Styles = HashMap<String, Style>;
@@ -123,6 +128,16 @@ fn read_styles(xml: &str) -> (Styles, Option<String>) {
                 "basedOn" => {
                     if let Some((_, s)) = current.as_mut() {
                         s.based_on = attr(e, "val");
+                    }
+                }
+                "numId" if in_ppr => {
+                    if let Some((_, s)) = current.as_mut() {
+                        s.num_id = attr(e, "val");
+                    }
+                }
+                "ilvl" if in_ppr => {
+                    if let Some((_, s)) = current.as_mut() {
+                        s.ilvl = attr(e, "val");
                     }
                 }
                 "b" if !in_ppr => {
@@ -197,8 +212,71 @@ struct RunState {
 #[derive(Default)]
 struct ParaState {
     style: Option<String>,
-    list: bool,
+    /// The list it names itself (`numPr`), and its level.
+    num_id: Option<String>,
+    ilvl: Option<String>,
     runs: Vec<Run>,
+}
+
+/// The lists of `word/numbering.xml`: which list each number is, and whether a level of it is a bullet.
+#[derive(Default)]
+struct Numbering {
+    lists: HashMap<String, String>,
+    bullets: HashMap<(String, String), bool>,
+}
+
+impl Numbering {
+    fn is_bullet(&self, num_id: &str, ilvl: &str) -> bool {
+        self.lists.get(num_id).and_then(|a| self.bullets.get(&(a.clone(), ilvl.to_string()))).copied().unwrap_or(false)
+    }
+}
+
+fn read_numbering(xml: &str) -> Numbering {
+    let mut numbering = Numbering::default();
+    let mut reader = Reader::from_str(xml);
+    let (mut abstract_id, mut level, mut num) = (None::<String>, None::<String>, None::<String>);
+    while let Ok(event) = reader.read_event() {
+        match event {
+            Event::Start(ref e) | Event::Empty(ref e) => match local(e.name()).as_str() {
+                "abstractNum" => abstract_id = attr(e, "abstractNumId"),
+                "lvl" => level = attr(e, "ilvl"),
+                "numFmt" => {
+                    if let (Some(a), Some(l)) = (abstract_id.as_ref(), level.as_ref()) {
+                        numbering.bullets.entry((a.clone(), l.clone())).or_insert(attr(e, "val").as_deref() == Some("bullet"));
+                    }
+                }
+                "num" => num = attr(e, "numId"),
+                "abstractNumId" => {
+                    if let (Some(n), Some(a)) = (num.as_ref(), attr(e, "val")) {
+                        numbering.lists.insert(n.clone(), a);
+                    }
+                }
+                _ => {}
+            },
+            Event::End(ref e) => match local(e.name()).as_str() {
+                "abstractNum" => abstract_id = None,
+                "lvl" => level = None,
+                "num" => num = None,
+                _ => {}
+            },
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    numbering
+}
+
+/// The list that a style puts its paragraphs in, looking in the styles it is based on.
+fn style_numbering(styles: &Styles, id: &str) -> Option<(String, String)> {
+    let mut next = Some(id.to_string());
+    for _ in 0..12 {
+        let style = styles.get(&next?)?;
+        if let Some(n) = &style.num_id {
+            return Some((n.clone(), style.ilvl.clone().unwrap_or_else(|| "0".into())));
+        }
+        next = style.based_on.clone();
+    }
+    None
 }
 
 fn is_toc(names: &[String]) -> bool {
@@ -226,7 +304,8 @@ fn read_ppr(reader: &mut Reader<&[u8]>, para: &mut ParaState) {
             Event::Start(ref e) | Event::Empty(ref e) => {
                 match local(e.name()).as_str() {
                     "pStyle" => para.style = attr(e, "val"),
-                    "numPr" => para.list = true,
+                    "numId" => para.num_id = attr(e, "val"),
+                    "ilvl" => para.ilvl = attr(e, "val"),
                     _ => {}
                 }
                 if matches!(event, Event::Start(_)) {
@@ -274,7 +353,7 @@ fn read_rpr(reader: &mut Reader<&[u8]>, run: &mut RunState) {
     }
 }
 
-fn read_body(xml: &str, styles: &Styles, ignored: &mut Ignored) -> Vec<Para> {
+fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ignored) -> Vec<Para> {
     let mut reader = Reader::from_str(xml);
     let mut paragraphs: Vec<Para> = Vec::new();
     let mut para: Option<ParaState> = None;
@@ -306,10 +385,18 @@ fn read_body(xml: &str, styles: &Styles, ignored: &mut Ignored) -> Vec<Para> {
             let n = n.to_lowercase();
             n.starts_with("heading") || n == "title"
         });
-        if para.list && !heading_like {
-            ignored.list_paragraphs += 1;
+        // in a list: by a numbering of its own, or by its style; a bullet if the level of the list is one
+        let numbered = match (para.num_id.clone(), para.style.as_deref()) {
+            (Some(id), _) => Some((id, para.ilvl.clone().unwrap_or_else(|| "0".into()))),
+            (None, Some(style)) => style_numbering(styles, style),
+            _ => None,
         }
-        paragraphs.push(Para { styles: names, runs: para.runs });
+        .filter(|(id, _)| id != "0" && !heading_like);
+        let bullet = numbered.as_ref().is_some_and(|(id, ilvl)| numbering.is_bullet(id, ilvl));
+        if numbered.is_some() && !bullet {
+            ignored.list_paragraphs += 1; // (a numbered list: its text is kept, not its numbers)
+        }
+        paragraphs.push(Para { styles: names, runs: para.runs, bullet });
     };
 
     while let Ok(event) = reader.read_event() {
@@ -435,6 +522,7 @@ fn read_body(xml: &str, styles: &Styles, ignored: &mut Ignored) -> Vec<Para> {
 /// The notes of `word/footnotes.xml` or `word/endnotes.xml`: for each one its number (with `prefix` before it) and its paragraphs.
 /// The separators that Word keeps in the same file are not notes.
 fn read_notes(xml: &str, styles: &Styles, prefix: &str, into: &mut HashMap<String, Vec<Para>>) {
+    let numbering = Numbering::default(); // (a list in a note is only text)
     let mut reader = Reader::from_str(xml);
     while let Ok(event) = reader.read_event() {
         match event {
@@ -447,7 +535,7 @@ fn read_notes(xml: &str, styles: &Styles, prefix: &str, into: &mut HashMap<Strin
                     if let Some(id) = id {
                         let mut ignored = Ignored::default();
                         let inner = &xml[span.start as usize..span.end as usize];
-                        into.insert(format!("{prefix}{id}"), read_body(inner, styles, &mut ignored));
+                        into.insert(format!("{prefix}{id}"), read_body(inner, styles, &numbering, &mut ignored));
                     }
                 }
             }
@@ -476,7 +564,8 @@ pub fn read_docx(path: &Path) -> Result<DocxModel, AppError> {
 
     let mut ignored = Ignored::default();
     ignored.headers_and_footers = zip.file_names().filter(|n| (n.starts_with("word/header") || n.starts_with("word/footer")) && n.ends_with(".xml")).count();
-    let paragraphs = read_body(&document, &styles, &mut ignored);
+    let numbering = read_part(&mut zip, "word/numbering.xml").map(|xml| read_numbering(&xml)).unwrap_or_default();
+    let paragraphs = read_body(&document, &styles, &numbering, &mut ignored);
     let mut notes = HashMap::new();
     if let Some(xml) = read_part(&mut zip, "word/footnotes.xml") {
         read_notes(&xml, &styles, "", &mut notes);
@@ -509,13 +598,24 @@ mod tests {
 <w:style w:type="paragraph" w:styleId="Ecrits"><w:name w:val="Écrits tiers"/><w:basedOn w:val="Normal"/><w:rPr><w:i/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="TM1"><w:name w:val="toc 1"/><w:basedOn w:val="Normal"/></w:style>
 <w:style w:type="character" w:styleId="Fort"><w:name w:val="Strong"/><w:rPr><w:b/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Puce"><w:name w:val="List Bullet"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>
 </w:styles>"#;
+
+    const NUMBERING: &str = r#"<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>
+<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>
+<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>
+</w:numbering>"#;
 
     fn docx(body: &str) -> (tempfile::TempDir, std::path::PathBuf) {
         docx_with_notes(body, None, None)
     }
 
     fn docx_with_notes(body: &str, footnotes: Option<&str>, endnotes: Option<&str>) -> (tempfile::TempDir, std::path::PathBuf) {
+        docx_with_parts(body, footnotes, endnotes, None)
+    }
+
+    fn docx_with_parts(body: &str, footnotes: Option<&str>, endnotes: Option<&str>, numbering: Option<&str>) -> (tempfile::TempDir, std::path::PathBuf) {
         let dir = tempdir().unwrap();
         let path = dir.path().join("test.docx");
         let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
@@ -526,6 +626,10 @@ mod tests {
         zip.write_all(STYLES.as_bytes()).unwrap();
         zip.start_file("word/header1.xml", options).unwrap();
         zip.write_all(b"<w:hdr/>").unwrap();
+        if let Some(numbering) = numbering {
+            zip.start_file("word/numbering.xml", options).unwrap();
+            zip.write_all(numbering.as_bytes()).unwrap();
+        }
         for (name, root, notes) in [("word/footnotes.xml", "footnotes", footnotes), ("word/endnotes.xml", "endnotes", endnotes)] {
             if let Some(notes) = notes {
                 zip.start_file(name, options).unwrap();
@@ -599,7 +703,7 @@ mod tests {
     fn reads_a_real_document() {
         let Ok(path) = std::env::var("PV_DOCX") else { return };
         let model = read_docx(Path::new(&path)).unwrap();
-        println!("language {:?}, {} paragraphs, ignored {:?}", model.language, model.paragraphs.len(), model.ignored);
+        println!("language {:?}, {} paragraphs ({} bullets), ignored {:?}", model.language, model.paragraphs.len(), model.paragraphs.iter().filter(|p| p.bullet).count(), model.ignored);
         for s in model.styles.iter().take(12) {
             println!("  {:>5}  {}", s.count, s.name);
         }
@@ -619,6 +723,28 @@ mod tests {
         let texts = |key: &str| model.notes[key].iter().map(|p| p.runs.iter().map(|r| format!("{}{}", r.text, if r.em { "*" } else { "" })).collect::<String>()).collect::<Vec<_>>();
         assert_eq!(texts("2"), [" Voir ailleurs*", "Second paragraphe."]);
         assert_eq!(texts("e1"), [" Fin."]);
+    }
+
+    #[test]
+    fn the_items_of_a_list_of_bullets_are_told_from_a_numbered_list() {
+        let list = |style: Option<&str>, num: Option<(&str, &str)>, text: &str| {
+            let ppr = format!(
+                "<w:pPr>{}{}</w:pPr>",
+                style.map(|s| format!(r#"<w:pStyle w:val="{s}"/>"#)).unwrap_or_default(),
+                num.map(|(id, lvl)| format!(r#"<w:numPr><w:ilvl w:val="{lvl}"/><w:numId w:val="{id}"/></w:numPr>"#)).unwrap_or_default()
+            );
+            format!("<w:p>{ppr}<w:r><w:t>{text}</w:t></w:r></w:p>")
+        };
+        let body = list(None, Some(("1", "0")), "puce") // a bullet, by its own numbering
+            + &list(Some("Puce"), None, "puce du style") // a bullet, by its style
+            + &list(None, Some(("2", "0")), "numérotée") // a numbered list
+            + &list(None, Some(("1", "1")), "niveau deux") // the level of this list that is numbered
+            + &list(None, Some(("0", "0")), "plus de liste") // numId 0: not in a list
+            + &list(None, None, "texte");
+        let (_dir, path) = docx_with_parts(&body, None, None, Some(NUMBERING));
+        let model = read_docx(&path).unwrap();
+        assert_eq!(model.paragraphs.iter().map(|p| p.bullet).collect::<Vec<_>>(), [true, true, false, false, false, false]);
+        assert_eq!(model.ignored.list_paragraphs, 2); // (the two that are in a numbered list)
     }
 
     #[test]

@@ -4,7 +4,7 @@
 import { Fragment } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { blocksToDoc, docToBlocks } from "$lib/editor/convert";
-import { positionIn } from "$lib/editor/positions";
+import { positionIn, textblocks } from "$lib/editor/positions";
 import { schema } from "$lib/editor/schema";
 import { blockText, type Replacement, type Replacer } from "./engine";
 
@@ -13,12 +13,12 @@ import { blockText, type Replacement, type Replacer } from "./engine";
 export function replaceInBlock(markdown: string, replacements: Replacement[], notes = true): string[] {
   if (!replacements.length) return [markdown];
   const doc = blocksToDoc([markdown], { notes });
-  const block = doc.child(0);
+  const { node: block, pos: at } = textblocks(doc)[0]; // (the paragraph, or the one of the item of a list)
   let tr = EditorState.create({ doc }).tr;
   // from the end, so the positions of the ones before do not move
   for (const r of [...replacements].sort((a, b) => b.start - a.start)) {
-    const from = 1 + positionIn(block, r.start, false);
-    const to = 1 + positionIn(block, r.end, true);
+    const from = at + 1 + positionIn(block, r.start, false);
+    const to = at + 1 + positionIn(block, r.end, true);
     const marks = doc.resolve(from).nodeAfter?.marks ?? [];
     tr = r.text ? tr.replaceWith(from, to, Fragment.from(schema.text(r.text, marks))) : tr.delete(from, to);
   }

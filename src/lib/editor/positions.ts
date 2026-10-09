@@ -3,6 +3,17 @@
 // character, "\n"); highlighting and replacing need the positions in the document.
 import type { Node as PMNode } from "prosemirror-model";
 
+/** The textblocks of a document in reading order, each with its position (before it): an item of a list is one. */
+export function textblocks(doc: PMNode): { node: PMNode; pos: number }[] {
+  const out: { node: PMNode; pos: number }[] = [];
+  doc.descendants((node, pos) => {
+    if (!node.isTextblock) return true;
+    out.push({ node, pos });
+    return false;
+  });
+  return out;
+}
+
 /** The position inside a textblock of a character offset in its text. At a boundary between
  * two nodes, the start of a range takes the next node and the end takes the previous one. */
 export function positionIn(block: PMNode, offset: number, end: boolean): number {

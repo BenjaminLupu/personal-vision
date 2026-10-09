@@ -15,7 +15,7 @@ import type { TextLanguage } from "$lib/project/meta";
 import { plainText } from "$lib/project/inline";
 import { countScenes, excerpt, isAsterism, isScene } from "$lib/project/scenes";
 import { callLabels, countCalls, withNotesForCalls, type Note } from "$lib/project/notes";
-import { tidyEmpties } from "$lib/project/paragraphs";
+import { isListItem, listItemText, tidyEmpties } from "$lib/project/paragraphs";
 
 export type Scene = {
   id: string;
@@ -101,7 +101,8 @@ function initialChapters(): Chapter[] {
 export const signsOf = (chapter: Pick<Chapter, "scenes">, callsBefore = 0): number => {
   let calls = callsBefore;
   return chapter.scenes.reduce((n, s) => {
-    let signs = s.paragraphs.reduce((m, p) => m + plainText(p).length, 0);
+    // (the bullet of an item of a list counts for one sign: it is on the page)
+    let signs = s.paragraphs.reduce((m, p) => m + (isListItem(p) ? 1 + plainText(listItemText(p)).length : plainText(p).length), 0);
     if (!isAsterism(s)) {
       // footnotes (B11): the number of a call counts for its digits (`callsBefore` is how many calls come before the
       // chapter in the novel), and the text of the notes that have a call counts like the text of the scene

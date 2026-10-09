@@ -10,7 +10,7 @@ import type { Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
 import { countScenes, excerpt, isAsterism, isRaw } from "./scenes";
 import { callLabels, noteLines, relabel, splitNotes } from "./notes";
-import { blockLine } from "./paragraphs";
+import { blocksToLines } from "./paragraphs";
 
 export type Op =
   | { kind: "insert-chapter"; target: string | null; where: "before" | "after" } // null target: at the end
@@ -384,7 +384,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       const at = draft.scenes.findIndex((s) => s.id === op.id);
       const scene = draft.scenes[at];
       if (ctx.real && sceneHasText(scene)) {
-        const body = scene.paragraphs.map(blockLine).join("\n\n");
+        const body = blocksToLines(scene.paragraphs).join("\n").replace(/\n+$/, "");
         const notes = noteLines(scene.notes).join("\n");
         const raw = isRaw(scene); // a raw text has no title: it is told by its first words, and written without a heading
         archive.push({

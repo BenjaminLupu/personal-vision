@@ -4,7 +4,7 @@
 // transaction carrying the "search" meta) when the search changes.
 import { Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { leafTextOf, positionIn } from "./positions";
+import { leafTextOf, positionIn, textblocks } from "./positions";
 import { search } from "$lib/stores/search.svelte";
 
 /** `note`: the label of a footnote, when this editor holds the text of a note and not the text of the scene. */
@@ -17,8 +17,7 @@ export function searchPlugin(sceneId: string, note?: string): Plugin {
         const current = search.current;
         const decorations: Decoration[] = [];
         let ordinal = 0;
-        state.doc.forEach((block, offset) => {
-          if (!block.isTextblock) return;
+        for (const { node: block, pos: offset } of textblocks(state.doc)) {
           const text = block.textBetween(0, block.content.size, "\n", leafTextOf);
           for (const [start, end] of matcher(text)) {
             const isCurrent = current !== null && current.sceneId === sceneId && current.note === note && current.ordinal === ordinal;
@@ -29,7 +28,7 @@ export function searchPlugin(sceneId: string, note?: string): Plugin {
             );
             ordinal++;
           }
-        });
+        }
         return decorations.length ? DecorationSet.create(state.doc, decorations) : null;
       }
     }

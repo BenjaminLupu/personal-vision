@@ -11,7 +11,7 @@ import { DEFAULT_STYLE_MAP, canonicalStyle, type StyleMap } from "./styleMap";
 import type { ImportReport } from "./report";
 import { DEFAULT_TITLE } from "$lib/project/markdown";
 import { serializeProjectMeta, type TextLanguage } from "$lib/project/meta";
-import { tidyEmpties } from "$lib/project/paragraphs";
+import { LIST_MARK, isListItem, tidyEmpties } from "$lib/project/paragraphs";
 import type { Note } from "$lib/project/notes";
 import { filenameFor } from "$lib/project/plan";
 import { countScenes } from "$lib/project/scenes";
@@ -20,7 +20,8 @@ import { newChapterSlug, numberingFor, stylesFor } from "$lib/project/styles";
 
 /** A piece of text, or (`note`) the call of a note whose paragraphs are in `DocxModel.notes` under that key. */
 export type DocxRun = { text: string; em: boolean; strong: boolean; note?: string };
-export type DocxPara = { styles: string[]; runs: DocxRun[] };
+/** `bullet`: the paragraph is an item of a list of bullets. */
+export type DocxPara = { styles: string[]; runs: DocxRun[]; bullet?: boolean };
 export type DocxModel = {
   language: string | null;
   paragraphs: DocxPara[];
@@ -191,7 +192,9 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
     if (!role) notesLost += para.runs.length - known.length;
     const calls = known.filter((r) => r.note).map((r) => r.note!);
     const runs = known.map((r) => (r.note ? { ...r, note: noteLabel(r.note) } : r));
-    items.push({ role: "text", title: "", markdown: runsToMarkdown(tidyRuns(runs)), notes: calls.map((id) => ({ label: noteLabel(id), paragraphs: noteParagraphs(model.notes[id]) })) });
+    const markdown = runsToMarkdown(tidyRuns(runs));
+    // an item of a list of bullets is a block that starts with the bullet (B34)
+    items.push({ role: "text", title: "", markdown: para.bullet && markdown ? LIST_MARK + markdown : markdown, notes: calls.map((id) => ({ label: noteLabel(id), paragraphs: noteParagraphs(model.notes[id]) })) });
   }
 
   // 2. how they are laid out: chapters, scenes only (a project without chapters), or no structure at all
@@ -294,7 +297,8 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
         rawTexts: rawScenes.length,
         asterisms: kept.reduce((n, f) => n + f.scenes.filter((s) => s.kind === "asterism").length, 0),
         notes: kept.reduce((n, f) => n + f.scenes.reduce((m, s) => m + (s.notes?.length ?? 0), 0), 0),
-        rawParagraphs: rawScenes.reduce((n, s) => n + s.paragraphs.filter((p) => p !== "").length, 0)
+        rawParagraphs: rawScenes.reduce((n, s) => n + s.paragraphs.filter((p) => p !== "").length, 0),
+        listItems: kept.reduce((n, f) => n + f.scenes.reduce((m, s) => m + s.paragraphs.filter(isListItem).length, 0), 0)
       },
       ignored: model.ignored,
       styles: [...styleRoles].map(([name, v]) => ({ name, count: v.count, role: v.role })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),

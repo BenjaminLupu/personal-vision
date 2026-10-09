@@ -111,6 +111,9 @@ pub fn block_text(md: &str) -> String {
     if md == "&nbsp;" {
         return String::new(); // an empty paragraph (B26)
     }
+    if let Some(item) = md.strip_prefix("- ") {
+        return plain_text(item); // an item of a list (B34): the bullet is not text
+    }
     let hashes = md.chars().take_while(|&c| c == '#').count();
     if (3..=6).contains(&hashes) {
         let rest = &md[hashes..];
@@ -175,11 +178,14 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
         if block.is_empty() {
             return;
         }
+        // (the next lines of an item of a list are indented: that is not part of its text)
+        let item = block[0].starts_with("- ");
+        let lines: Vec<String> = block.iter().enumerate().map(|(i, l)| if item && i > 0 { l.strip_prefix("  ").or_else(|| l.strip_prefix(' ')).unwrap_or(l).to_string() } else { l.clone() }).collect();
         let mut joined = String::new();
-        for (i, line) in block.iter().enumerate() {
+        for (i, line) in lines.iter().enumerate() {
             if i == 0 {
                 joined = line.clone();
-            } else if block[i - 1].ends_with("  ") {
+            } else if lines[i - 1].ends_with("  ") {
                 joined = joined.trim_end_matches(' ').to_string() + "\n" + line;
             } else {
                 joined = joined + " " + line;
@@ -222,7 +228,12 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
                 }
             }
             _ if line.trim().is_empty() => flush(&mut block, &mut scenes, &mut current),
-            _ => block.push(line.to_string()),
+            _ => {
+                if line.starts_with("- ") {
+                    flush(&mut block, &mut scenes, &mut current); // an item of a list (B34) is a block of its own
+                }
+                block.push(line.to_string());
+            }
         }
     }
     flush(&mut block, &mut scenes, &mut current);
@@ -710,6 +721,14 @@ mod tests {
     fn a_line_nbsp_is_an_empty_paragraph() {
         assert_eq!(block_text("&nbsp;"), "");
         assert_eq!(block_text("Texte &nbsp; suite"), "Texte &nbsp; suite"); // only a line of its own is one
+    }
+
+    #[test]
+    fn the_items_of_a_list_are_blocks_whose_text_has_no_bullet() {
+        let scenes = parse_scenes("# C\n\n## -1- Une\n\nAvant.\n\n- un\n- deux  \n  sur deux lignes\n\nAprès.\n");
+        assert_eq!(scenes[0].paragraphs, ["Avant.", "- un", "- deux\nsur deux lignes", "Après."]);
+        assert_eq!(block_text("- un *mot*"), "un mot");
+        assert_eq!(block_text("\\- pas une puce"), "- pas une puce");
     }
 
     #[test]

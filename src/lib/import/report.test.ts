@@ -44,7 +44,7 @@ describe("the report of an import", () => {
     const text = reportSummary(report);
     expect(text).toContain("« livre.docx » est maintenant un nouveau projet : 2 chapitres, 2 scènes, 1 astérisme, 1 note de bas de page.");
     expect(text).not.toContain("0 texte brut");
-    expect(text).toContain("Laissé de côté : 182 commentaires, 2 tableaux, 1 image ou dessin, 3 paragraphes de listes");
+    expect(text).toContain("Laissé de côté : 182 commentaires, 2 tableaux, 1 image ou dessin, 3 paragraphes de listes numérotées");
     expect(text).toContain("Les modifications suivies ont été acceptées");
     expect(text).toContain("• 1 paragraphe dans le style de l’astérisme a du texte");
     expect(text).toContain("• Styles du fichier de correspondance que le document n’a pas : “Titre 4”.");

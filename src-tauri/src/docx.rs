@@ -31,6 +31,9 @@ pub struct Block {
     pub center: bool,
     #[serde(default, rename = "pageBreakBefore")]
     pub page_break_before: bool,
+    /// An item of a list of bullets (B34): a Word list, not a character at the start of the line.
+    #[serde(default)]
+    pub bullet: bool,
     pub runs: Vec<Run>,
 }
 
@@ -52,7 +55,7 @@ fn default_language() -> String {
     "fr-FR".into()
 }
 
-const STYLES: [&str; 8] = ["Normal", "Title", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6"];
+const STYLES: [&str; 9] = ["Normal", "Title", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6", "ListParagraph"];
 
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -75,11 +78,16 @@ fn paragraph(block: &Block) -> Result<String, AppError> {
         return Err(AppError::new("invalid-export", format!("Style inconnu dans l'export : {}", block.style)));
     }
     let mut xml = String::from("<w:p><w:pPr>");
-    if block.style != "Normal" {
+    if block.bullet {
+        xml.push_str("<w:pStyle w:val=\"ListParagraph\"/>");
+    } else if block.style != "Normal" {
         let _ = write!(xml, "<w:pStyle w:val=\"{}\"/>", block.style);
     }
     if block.page_break_before {
         xml.push_str("<w:pageBreakBefore/>");
+    }
+    if block.bullet {
+        xml.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>"); // the one list of bullets of the file
     }
     if block.center {
         xml.push_str("<w:jc w:val=\"center\"/>");
@@ -138,6 +146,7 @@ fn styles_xml(language: &str) -> String {
 <w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\" w:eastAsia=\"Calibri\" w:cs=\"Calibri\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\"{lang}\" w:eastAsia=\"en-US\" w:bidi=\"ar-SA\"/></w:rPr></w:rPrDefault>\
 <w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>\
 <w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>\
+<w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"34\"/><w:qFormat/><w:pPr><w:ind w:left=\"720\"/><w:contextualSpacing/></w:pPr></w:style>\
 <w:style w:type=\"paragraph\" w:styleId=\"Title\"><w:name w:val=\"Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"10\"/><w:qFormat/>\
 <w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:contextualSpacing/></w:pPr>\
 <w:rPr><w:rFonts w:ascii=\"Calibri Light\" w:hAnsi=\"Calibri Light\" w:cs=\"Calibri Light\"/><w:spacing w:val=\"-10\"/><w:kern w:val=\"28\"/><w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/></w:rPr></w:style>\
@@ -157,6 +166,7 @@ const CONTENT_TYPES: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone
 <Default Extension=\"xml\" ContentType=\"application/xml\"/>\
 <Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>\
 <Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>\
+<Override PartName=\"/word/numbering.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml\"/>\
 <Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>\
 </Types>";
 
@@ -169,7 +179,16 @@ const ROOT_RELS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"y
 const DOCUMENT_RELS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
 <Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
 <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>\
+<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/>\
 </Relationships>";
+
+/// The list of bullets (B34): one level, a round bullet, the item indented with its bullet hanging.
+const NUMBERING: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
+<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">\
+<w:abstractNum w:abstractNumId=\"0\"><w:multiLevelType w:val=\"hybridMultilevel\"/>\
+<w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"\u{2022}\"/><w:lvlJc w:val=\"left\"/>\
+<w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\" w:hint=\"default\"/></w:rPr></w:lvl>\
+</w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num></w:numbering>";
 
 fn core_xml(title: &str, author: &str) -> String {
     format!(
@@ -189,6 +208,7 @@ pub fn build(export: &Export) -> Result<Vec<u8>, AppError> {
         ("word/document.xml", document_xml(export)?),
         ("word/_rels/document.xml.rels", DOCUMENT_RELS.to_string()),
         ("word/styles.xml", styles_xml(&export.language)),
+        ("word/numbering.xml", NUMBERING.to_string()),
         ("docProps/core.xml", core_xml(&export.title, &export.author)),
     ];
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -224,7 +244,7 @@ mod tests {
         Run { text: text.into(), ..Default::default() }
     }
     fn block(style: &str, runs: Vec<Run>) -> Block {
-        Block { style: style.into(), center: false, page_break_before: false, runs }
+        Block { style: style.into(), center: false, page_break_before: false, bullet: false, runs }
     }
     fn part(bytes: &[u8], name: &str) -> String {
         let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
@@ -239,7 +259,7 @@ mod tests {
         let zip = zip::ZipArchive::new(Cursor::new(&bytes[..])).unwrap();
         let mut names: Vec<_> = zip.file_names().map(str::to_owned).collect();
         names.sort();
-        assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/styles.xml"]);
+        assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/numbering.xml", "word/styles.xml"]);
         assert!(part(&bytes, "docProps/core.xml").contains("<dc:title>Le Grand Jeu</dc:title><dc:creator>Benjamin</dc:creator>"));
         assert!(part(&bytes, "word/styles.xml").contains("w:lang w:val=\"fr-FR\""));
     }
@@ -247,10 +267,10 @@ mod tests {
     #[test]
     fn styles_emphasis_centering_and_page_breaks_are_written() {
         let blocks = vec![
-            Block { style: "Heading1".into(), center: false, page_break_before: true, runs: vec![run("Chapitre 1 – L’arrivée")] },
+            Block { style: "Heading1".into(), center: false, page_break_before: true, bullet: false, runs: vec![run("Chapitre 1 – L’arrivée")] },
             block("Heading2", vec![run("-1- Le port")]),
             block("Normal", vec![run("Il dit "), Run { text: "non".into(), em: true, ..Default::default() }, run(" et "), Run { text: "oui".into(), strong: true, ..Default::default() }]),
-            Block { style: "Normal".into(), center: true, page_break_before: false, runs: vec![run("*")] },
+            Block { style: "Normal".into(), center: true, page_break_before: false, bullet: false, runs: vec![run("*")] },
             block("Normal", vec![run("ligne"), Run { br: true, ..Default::default() }, run("suite")]),
         ];
         let xml = part(&build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), blocks }).unwrap(), "word/document.xml");
@@ -267,6 +287,18 @@ mod tests {
     fn text_is_escaped_and_spaces_are_kept() {
         let xml = part(&build(&Export { title: "A & B".into(), author: String::new(), language: "fr-FR".into(), blocks: vec![block("Normal", vec![run("« a < b & c » \u{1} ")])] }).unwrap(), "word/document.xml");
         assert!(xml.contains("« a &lt; b &amp; c »  </w:t>"), "{xml}");
+    }
+
+    #[test]
+    fn the_items_of_a_list_are_word_bullets() {
+        let item = Block { style: "Normal".into(), center: false, page_break_before: false, bullet: true, runs: vec![run("un")] };
+        let bytes = build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), blocks: vec![block("Normal", vec![run("Avant")]), item] }).unwrap();
+        let xml = part(&bytes, "word/document.xml");
+        assert!(xml.contains("<w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>"));
+        assert_eq!(xml.matches("<w:numPr>").count(), 1); // (the paragraph before is not in the list)
+        assert!(part(&bytes, "word/numbering.xml").contains("<w:numFmt w:val=\"bullet\"/>"));
+        assert!(part(&bytes, "word/_rels/document.xml.rels").contains("numbering.xml"));
+        assert!(part(&bytes, "[Content_Types].xml").contains("numbering+xml"));
     }
 
     #[test]

@@ -1,7 +1,7 @@
 import { stripPrefix, type Numbering } from "./styles";
 import { ASTERISM_LINE, RAW_LINE } from "./scenes";
 import { NOTE_DEFINITION, withNotesForCalls, type Note } from "./notes";
-import { EMPTY_LINE, tidyEmpties } from "./paragraphs";
+import { EMPTY_LINE, LIST_MARK, isListItem, tidyEmpties } from "./paragraphs";
 
 export const DEFAULT_TITLE = "…"; // GUIDE.md, decision 84
 
@@ -44,9 +44,10 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
 
   const flushBlock = () => {
     if (!block.length) return;
-    // consecutive lines are one paragraph; a line ending in two spaces is a hard break
-    const joined = block.reduce(
-      (acc, line, i) => (i === 0 ? line : / {2}$/.test(block[i - 1]) ? acc.replace(/ +$/, "") + "\n" + line : acc + " " + line),
+    // consecutive lines are one paragraph; a line ending in two spaces is a hard break (the next lines of an item of a list are indented)
+    const lines = isListItem(block[0]) ? block.map((l, i) => (i === 0 ? l : l.replace(/^ {1,2}/, ""))) : block;
+    const joined = lines.reduce(
+      (acc, line, i) => (i === 0 ? line : / {2}$/.test(lines[i - 1]) ? acc.replace(/ +$/, "") + "\n" + line : acc + " " + line),
       ""
     );
     const text = joined.trim();
@@ -114,6 +115,7 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
       }
       note = null; // not indented: the note is over, this is the text of the scene again
     }
+    if (line.startsWith(LIST_MARK)) flushBlock(); // an item of a list (B34) is a block of its own
     block.push(line);
   }
   flushBlock();

@@ -4,6 +4,7 @@ import { Selection, type EditorState } from "prosemirror-state";
 import type { MarkType } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import { toggleMark } from "prosemirror-commands";
+import { liftListItem, wrapInList } from "prosemirror-schema-list";
 import { schema } from "$lib/editor/schema";
 import { docToBlocks } from "$lib/editor/convert";
 import { cutTransaction, pasteTransaction, selectedPlainText } from "$lib/editor/clipboard";
@@ -21,6 +22,13 @@ function callPos(view: EditorView, label: string): number {
   return found;
 }
 
+/** The cursor is in an item of a list. */
+function inList(state: EditorState): boolean {
+  const sel = state.selection;
+  for (let d = sel.$from.depth; d > 0; d--) if (sel.$from.node(d).type === schema.nodes.bullet_list) return true;
+  return false;
+}
+
 function markActive(state: EditorState, type: MarkType): boolean {
   // (not destructured: `$from` as a variable name is reserved by Svelte in this file type)
   const sel = state.selection;
@@ -33,6 +41,8 @@ class ActiveEditor {
   view = $state.raw<EditorView | null>(null);
   strong = $state(false);
   em = $state(false);
+  /** The cursor is in an item of a list (B34). */
+  list = $state(false);
 
   /** Every mounted scene editor, so a click in the navigation can put the cursor in one. */
   private views = new Map<string, EditorView>();
@@ -85,7 +95,7 @@ class ActiveEditor {
     if (!sceneId) return null;
     const { doc, selection } = view.state;
     const pos = selection.$head.pos;
-    const blocks = (from: number, to: number) => docToBlocks(schema.topNodeType.create(null, doc.slice(from, to).content));
+    const blocks = (from: number, to: number) => docToBlocks(schema.topNodeType.create(null, doc.cut(from, to).content));
     return { sceneId, before: blocks(0, pos), after: blocks(pos, doc.content.size) };
   }
 
@@ -128,6 +138,17 @@ class ActiveEditor {
   refresh(state: EditorState) {
     this.strong = markActive(state, schema.marks.strong);
     this.em = markActive(state, schema.marks.em);
+    this.list = inList(state);
+  }
+  /** Liste à puces (B34): the paragraphs of the selection become the items of a list, or, when the cursor is in a list, leave it. */
+  toggleList(): boolean {
+    const view = this.view;
+    if (!view) return false;
+    const command = inList(view.state) ? liftListItem(schema.nodes.list_item) : wrapInList(schema.nodes.bullet_list);
+    const done = command(view.state, view.dispatch);
+    view.focus();
+    this.refresh(view.state);
+    return done;
   }
   /** Note: puts the call of a new footnote at the end of the selection (B11). Its note is made, empty, when the scene is reported to the document. */
   insertNote(): boolean {

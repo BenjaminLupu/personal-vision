@@ -421,8 +421,6 @@ msgstr "Navigation"
 msgid "New"
 msgstr "Nouveau"
 
-msgid "New project"
-msgstr "Nouveau projet"
 
 msgid "New project: choose an empty folder"
 msgstr "Nouveau projet : choisissez un dossier vide"
@@ -1076,20 +1074,12 @@ msgid_plural "{n} raw texts"
 msgstr[0] "{n} texte brut"
 msgstr[1] "{n} textes bruts"
 
-msgid "Do you have a file of correspondence of the styles for this document?"
-msgstr "Avez-vous un fichier de correspondance des styles pour ce document ?"
 
-msgid "Without one, the styles of Word are used: “Title” for the title of the book, “Heading 1” for the chapters, “Heading 2” for the scenes."
-msgstr "Sans fichier, on utilise les styles de Word : « Titre » pour le titre du livre, « Titre 1 » pour les chapitres, « Titre 2 » pour les scènes."
 
 msgid "Choose a file…"
 msgstr "Choisir un fichier…"
 
-msgid "No: the styles of Word"
-msgstr "Non : les styles de Word"
 
-msgid "File of correspondence: {error}"
-msgstr "Fichier de correspondance : {error}"
 
 
 msgid "Choose the file of correspondence of the styles"
@@ -1201,10 +1191,6 @@ msgid_plural "{n} images or drawings"
 msgstr[0] "{n} image ou dessin"
 msgstr[1] "{n} images ou dessins"
 
-msgid "{n} paragraph of a list (its text is kept, not its bullet or number)"
-msgid_plural "{n} paragraphs of lists (their text is kept, not their bullets or numbers)"
-msgstr[0] "{n} paragraphe de liste (son texte est gardé, pas sa puce ni son numéro)"
-msgstr[1] "{n} paragraphes de listes (leur texte est gardé, pas leurs puces ni leurs numéros)"
 
 msgid "{n} paragraph of a table of contents"
 msgid_plural "{n} paragraphs of tables of contents"
@@ -1255,3 +1241,58 @@ msgid "{n} endnote was made a footnote."
 msgid_plural "{n} endnotes were made footnotes."
 msgstr[0] "{n} note de fin est devenue une note de bas de page."
 msgstr[1] "{n} notes de fin sont devenues des notes de bas de page."
+
+msgid "Not chosen yet"
+msgstr "Pas encore choisi"
+
+msgid "File of correspondence (optional)"
+msgstr "Fichier de correspondance (facultatif)"
+
+msgid "Says which styles are the title of the book, the chapters, the scenes and the asterisms."
+msgstr "Dit quels styles sont le titre du livre, les chapitres, les scènes et les astérismes."
+
+msgid "None: the styles of Word are used"
+msgstr "Aucun : les styles de Word sont utilisés"
+
+msgid "Remove the file of correspondence"
+msgstr "Retirer le fichier de correspondance"
+
+msgid "The file of correspondence cannot be used: {error}"
+msgstr "Le fichier de correspondance est inutilisable : {error}"
+
+msgid "An empty folder (the box lets you create one)."
+msgstr "Un dossier vide (la boîte permet d’en créer un)."
+
+msgid "Choose a folder…"
+msgstr "Choisir un dossier…"
+
+msgid "Importing…"
+msgstr "Import en cours…"
+
+msgid "The project was made, but it could not be opened."
+msgstr "Le projet a été créé, mais il n’a pas pu être ouvert."
+
+msgid "the file is not valid YAML ({detail})"
+msgstr "le fichier n’est pas du YAML valide ({detail})"
+
+msgid "the file must list roles: project-title, chapter, scene, asterism"
+msgstr "le fichier doit lister des rôles : project-title, chapter, scene, asterism"
+
+msgid "“{key}” is not a role (project-title, chapter, scene, asterism)"
+msgstr "« {key} » n’est pas un rôle (project-title, chapter, scene, asterism)"
+
+msgid "the style “{name}” is both {first} and {second}"
+msgstr "le style « {name} » est à la fois {first} et {second}"
+
+msgid "Bulleted list"
+msgstr "Liste à puces"
+
+msgid "{n} paragraph of a numbered list (its text is kept, not its number)"
+msgid_plural "{n} paragraphs of numbered lists (their text is kept, not their numbers)"
+msgstr[0] "{n} paragraphe de liste numérotée (son texte est gardé, pas son numéro)"
+msgstr[1] "{n} paragraphes de listes numérotées (leur texte est gardé, pas leurs numéros)"
+
+msgid "{n} list item"
+msgid_plural "{n} list items"
+msgstr[0] "{n} élément de liste"
+msgstr[1] "{n} éléments de liste"

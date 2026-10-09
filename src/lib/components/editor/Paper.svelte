@@ -9,7 +9,7 @@
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import { search } from "$lib/stores/search.svelte";
-  import { newProject, openProject, openProjectFromDialog } from "$lib/project/session";
+  import { importWord, newProject, openProject, openProjectFromDialog } from "$lib/project/session";
   import { recent } from "$lib/stores/recent.svelte";
   import { splitPath } from "$lib/project/recent";
   import { runStructure } from "$lib/project/structure";
@@ -210,8 +210,9 @@
     <div class="empty-state">
       <p class="empty-title">{t("No project open")}</p>
       <div class="empty-actions">
-        <button class="btn" onclick={() => void openProjectFromDialog()}>{t("Open a project")}</button>
-        <button class="btn primary" onclick={() => void newProject()}>{t("New project")}</button>
+        <button class="btn primary" onclick={() => void newProject()}>{t("New")}</button>
+        <button class="btn" onclick={() => void openProjectFromDialog()}>{t("Open")}</button>
+        <button class="btn" onclick={() => void importWord()}>{t("Import")}</button>
       </div>
       {#if recent.paths.length}
         <!-- the projects opened lately (BACKLOG.md, B5): the name of the folder, and where it is -->

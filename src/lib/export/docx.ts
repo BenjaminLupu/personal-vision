@@ -4,6 +4,7 @@
 import { parseInline } from "$lib/project/inline";
 import { bareLabel, chapterWord, prefixFor, type Numbering } from "$lib/project/styles";
 import { isAsterism, isRaw } from "$lib/project/scenes";
+import { isListItem, listItemText } from "$lib/project/paragraphs";
 
 export type ExportScene = { kind?: string; title: string; paragraphs: string[] };
 /** `raw`: a raw text between chapters (B27): no chapter heading, no page break. */
@@ -19,7 +20,7 @@ export type ExportInput = {
 };
 
 export type Run = { text: string; em?: boolean; strong?: boolean; br?: boolean };
-export type Block = { style: string; center?: boolean; pageBreakBefore?: boolean; runs: Run[] };
+export type Block = { style: string; center?: boolean; pageBreakBefore?: boolean; bullet?: boolean; runs: Run[] };
 export type ExportDoc = { title: string; author: string; language: string; blocks: Block[] };
 
 const FREE_HEADING = /^(#{3,6})[ \t]+(.*)$/;
@@ -77,6 +78,12 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
       for (const paragraph of scene.paragraphs) {
         if (paragraph === "") {
           push({ style: "Normal", runs: [] }); // an empty paragraph (B26)
+          continue;
+        }
+        if (isListItem(paragraph)) {
+          // an item of a list of bullets (B34)
+          const item = runsOf(listItemText(paragraph));
+          if (item.length) push({ style: "Normal", bullet: true, runs: item });
           continue;
         }
         const free = FREE_HEADING.exec(paragraph);

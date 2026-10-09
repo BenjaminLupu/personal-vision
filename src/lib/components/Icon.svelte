@@ -22,6 +22,7 @@
   import Dot from "@lucide/svelte/icons/dot";
   import Trash from "@lucide/svelte/icons/trash-2";
   import SquareDashed from "@lucide/svelte/icons/square-dashed";
+  import List from "@lucide/svelte/icons/list";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Copy from "@lucide/svelte/icons/copy";
 
@@ -50,6 +51,7 @@
     dot: Dot,
     trash: Trash,
     raw: SquareDashed,
+    list: List,
     folder: FolderOpen,
     copy: Copy
   } satisfies Record<string, Component<LucideProps>>;

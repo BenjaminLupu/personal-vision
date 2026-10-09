@@ -9,6 +9,7 @@
   import { history, undo, redo } from "prosemirror-history";
   import { keymap } from "prosemirror-keymap";
   import { baseKeymap, toggleMark } from "prosemirror-commands";
+  import { splitListItem } from "prosemirror-schema-list";
   import "prosemirror-view/style/prosemirror.css";
   import { schema } from "$lib/editor/schema";
   import { blocksToDoc, docToBlocks, textToSlice } from "$lib/editor/convert";
@@ -100,7 +101,8 @@
             "Mod-b": toggleMark(schema.marks.strong),
             "Mod-i": toggleMark(schema.marks.em),
             // no second empty paragraph in a row: the author asks for one empty paragraph, not for several (B26)
-            Enter: (state) => enterIsRedundant(state),
+            // Enter in a list is a new item, and on an empty item it ends the list (B34)
+            Enter: (state, dispatch) => enterIsRedundant(state) || splitListItem(schema.nodes.list_item)(state, dispatch),
             "Shift-Enter": (state, dispatch) => {
               dispatch?.(state.tr.replaceSelectionWith(schema.nodes.hard_break.create()).scrollIntoView());
               return true;
@@ -257,6 +259,18 @@
   }
   .scene-editor :global(.ProseMirror-focused .fn-ref.ProseMirror-selectednode::after) {
     background: color-mix(in srgb, var(--note) 24%, transparent);
+  }
+  /* a list of bullets (B34): its items are closer to each other than paragraphs are, and have no first-line indent */
+  .scene-editor :global(.ProseMirror ul) {
+    margin: 0 0 12px;
+    padding-left: 2.2em;
+  }
+  .scene-editor :global(.ProseMirror li) {
+    margin: 0 0 3px;
+  }
+  .scene-editor :global(.ProseMirror li p) {
+    margin: 0;
+    text-indent: 0;
   }
   /* every paragraph has its first-line indent, the first of a scene included */
   .scene-editor :global(.ProseMirror p) {

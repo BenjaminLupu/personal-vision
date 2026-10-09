@@ -4,7 +4,7 @@
 // into those blocks, and `project/serialize.ts` writes them back.
 import { Fragment, Slice, type Mark, type Node as PMNode } from "prosemirror-model";
 import { parseInline } from "$lib/project/inline";
-import { EMPTY_LINE, tidyEmpties } from "$lib/project/paragraphs";
+import { EMPTY_LINE, LIST_MARK, isListItem, listItemText, tidyEmpties } from "$lib/project/paragraphs";
 import { schema } from "./schema";
 
 const HEADING_BLOCK = /^(#{3,6})[ \t]+(.*)$/;
@@ -31,14 +31,28 @@ function inlineNodes(md: string, notes: boolean): PMNode[] {
   return nodes;
 }
 
-/** `notes: false` is for the text of a footnote, where a call to another note is not allowed (it stays literal text). */
-export function blocksToDoc(blocks: string[], options: { notes?: boolean } = {}): PMNode {
+/** `notes: false` is for the text of a footnote, where a call to another note is not allowed (it stays literal text), and
+ * `lists: false` for the same text, where there are no lists. Blocks that are items of a list (B34) are put in one list. */
+export function blocksToDoc(blocks: string[], options: { notes?: boolean; lists?: boolean } = {}): PMNode {
   const notes = options.notes !== false;
-  const out: PMNode[] = blocks.map((block) => {
+  const lists = options.lists !== false;
+  const out: PMNode[] = [];
+  let items: PMNode[] = [];
+  const endList = () => {
+    if (items.length) out.push(schema.nodes.bullet_list.create(null, items));
+    items = [];
+  };
+  for (const block of blocks) {
+    if (lists && isListItem(block)) {
+      items.push(schema.nodes.list_item.create(null, schema.nodes.paragraph.create(null, inlineNodes(listItemText(block), notes))));
+      continue;
+    }
+    endList();
     const heading = HEADING_BLOCK.exec(block);
-    if (heading) return schema.nodes.heading.create({ level: heading[1].length }, inlineNodes(heading[2], notes));
-    return schema.nodes.paragraph.create(null, inlineNodes(block, notes));
-  });
+    if (heading) out.push(schema.nodes.heading.create({ level: heading[1].length }, inlineNodes(heading[2], notes)));
+    else out.push(schema.nodes.paragraph.create(null, inlineNodes(block, notes)));
+  }
+  endList();
   // a scene always has somewhere to type
   return schema.nodes.doc.create(null, out.length ? out : [schema.nodes.paragraph.create()]);
 }
@@ -126,6 +140,14 @@ export function runsToMarkdown(runs: { text: string; em: boolean; strong: boolea
 export function docToBlocks(doc: PMNode, options: { empty?: boolean } = {}): string[] {
   const blocks: string[] = [];
   doc.forEach((node) => {
+    if (node.type === schema.nodes.bullet_list) {
+      // an item of a list is a block that starts with the bullet; an item with nothing in it is not kept
+      node.forEach((item) => {
+        const text = serializeInline(item.firstChild!).trim();
+        if (text) blocks.push(LIST_MARK + text);
+      });
+      return;
+    }
     const text = serializeInline(node).trim();
     if (!text) {
       if (options.empty !== false && node.type === schema.nodes.paragraph) blocks.push("");

@@ -97,12 +97,6 @@ export async function showMessage(text: string, title: string): Promise<void> {
   await message(text, { title, kind: "info" });
 }
 
-/** A question with two answers of its own (neither is "Cancel"); a plain browser confirm outside the app. */
-export async function askBetween(message: string, title: string, okLabel: string, cancelLabel: string): Promise<boolean> {
-  if (!inTauri()) return window.confirm(message);
-  return ask(message, { title, kind: "info", okLabel, cancelLabel });
-}
-
 /** Asks before a global replacement; a plain browser confirm outside the app. */
 export async function confirmReplaceAll(message: string): Promise<boolean> {
   if (!inTauri()) return window.confirm(message);

@@ -10,6 +10,7 @@
 // The names are the ones Word shows. A style based on one of them counts as it. A role that the file does not mention keeps
 // Word's own style for it (Title, Heading 1, Heading 2), unless the file gives that style to another role.
 import { parse } from "yaml";
+import { t } from "$lib/i18n";
 
 /** The names of the styles (as Word names them) that mean each role. */
 export type StyleMap = { title: string[]; chapter: string[]; scene: string[]; asterism: string[] };
@@ -45,17 +46,17 @@ export function parseStyleMap(text: string): StyleMapResult {
   try {
     data = parse(text);
   } catch (e) {
-    throw new Error(`the file is not valid YAML (${e instanceof Error ? e.message.split("\n")[0] : String(e)})`);
+    throw new Error(t("the file is not valid YAML ({detail})", { detail: e instanceof Error ? e.message.split("\n")[0] : String(e) }));
   }
   if (data === null || data === undefined) return { map: DEFAULT_STYLE_MAP, problems: [] };
-  if (typeof data !== "object" || Array.isArray(data)) throw new Error("the file must list roles: project-title, chapter, scene, asterism");
+  if (typeof data !== "object" || Array.isArray(data)) throw new Error(t("the file must list roles: project-title, chapter, scene, asterism"));
 
   const problems: string[] = [];
   const given: Partial<Record<Role, string[]>> = {};
   for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
     const role = KEYS[key];
     if (!role) {
-      problems.push(`“${key}” is not a role (project-title, chapter, scene, asterism)`);
+      problems.push(t("“{key}” is not a role (project-title, chapter, scene, asterism)", { key }));
       continue;
     }
     const names = (Array.isArray(value) ? value : [value]).filter((v) => v !== null && v !== undefined).map((v) => String(v).trim()).filter(Boolean);
@@ -67,7 +68,7 @@ export function parseStyleMap(text: string): StyleMapResult {
   for (const role of Object.keys(given) as Role[]) {
     for (const name of given[role]!) {
       const known = owner.get(canonicalStyle(name));
-      if (known && known !== role) throw new Error(`the style “${name}” is both ${known} and ${role}`);
+      if (known && known !== role) throw new Error(t("the style “{name}” is both {first} and {second}", { name, first: known, second: role }));
       owner.set(canonicalStyle(name), role);
     }
   }

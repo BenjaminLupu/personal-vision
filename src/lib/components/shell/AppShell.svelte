@@ -12,6 +12,7 @@
   import NavigationPanel from "$lib/components/nav/NavigationPanel.svelte";
   import Paper from "$lib/components/editor/Paper.svelte";
   import NotePane from "$lib/components/editor/NotePane.svelte";
+  import ImportDialog from "./ImportDialog.svelte";
   import RightPanel from "$lib/components/right-panel/RightPanel.svelte";
 
   let mainEl: HTMLDivElement | undefined = $state();
@@ -174,6 +175,8 @@
 
   <StatusBar />
 </div>
+
+<ImportDialog />
 
 <style>
   .app {

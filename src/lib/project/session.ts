@@ -14,8 +14,8 @@ import { DEFAULT_TITLE, parseChapter, type ParsedChapter } from "./markdown";
 import { newChapterSlug, numberingFor, parseNumbering, stylesFor, type Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
 import { buildImport, DEFAULT_STYLE_MAP, type StyleMap } from "$lib/import/docx";
-import { parseStyleMap } from "$lib/import/styleMap";
 import { reportMarkdown, reportSummary, type ImportReport } from "$lib/import/report";
+import { importDialog } from "$lib/stores/importDialog.svelte";
 import { parseProjectMeta, serializeProjectMeta, type TextLanguage } from "./meta";
 import { filenameFor } from "./plan";
 import { clearGlobalUndo } from "$lib/search/apply";
@@ -125,82 +125,40 @@ export async function newProject() {
   await openProject(path);
 }
 
-const STYLE_MAP_KEY = "pv-import-style-map";
-const lastStyleMap = (): string | undefined => {
-  try {
-    return localStorage.getItem(STYLE_MAP_KEY) ?? undefined;
-  } catch {
-    return undefined;
-  }
-};
-const rememberStyleMap = (path: string) => {
-  try {
-    localStorage.setItem(STYLE_MAP_KEY, path);
-  } catch {
-    /* unavailable: it will not be remembered */
-  }
-};
-
-/** The styles of the document that mean a title, a chapter, a scene, an asterism: asked for at each import (BACKLOG.md, B29).
- * Null when the import is given up; the styles of Word when the author has no file of correspondence. */
-async function chooseStyleMap(): Promise<{ map: StyleMap; problems: string[]; file?: string } | null> {
-  const message =
-    t("Do you have a file of correspondence of the styles for this document?") +
-    "\n\n" +
-    t("Without one, the styles of Word are used: “Title” for the title of the book, “Heading 1” for the chapters, “Heading 2” for the scenes.");
-  if (!(await api.askBetween(message, t("Import"), t("Choose a file…"), t("No: the styles of Word")))) return { map: DEFAULT_STYLE_MAP, problems: [] };
-  const file = await api.pickStyleMapFile(lastStyleMap());
-  if (!file) return null;
-  try {
-    const parsed = parseStyleMap(await api.readTextFile(file));
-    rememberStyleMap(file);
-    return { ...parsed, file };
-  } catch (e) {
-    toast.show(t("File of correspondence: {error}", { error: api.describeError(e) }));
-    return null;
-  }
-}
-
-/** Importer: a Word document becomes a new project (BACKLOG.md, B28), in an empty folder chosen in the native box. Nothing
- * existing is touched: what is open is saved and replaced, as for a new project. */
+/** Importer: opens the window of the import (BACKLOG.md, B28): the Word document, the file of correspondence of the styles
+ * (optional) and the folder of the new project, chosen there; `performImport` does it when the author says Import. */
 export async function importWord() {
   if (!api.inTauri()) {
     toast.show(t("Importing a document needs the application (not the browser)."));
     return;
   }
   if (!(await confirmLeaving(t("Change project")))) return;
-  const file = await api.pickDocxFile();
-  if (!file) return;
-  const styles = await chooseStyleMap();
-  if (!styles) return;
-  const path = await api.pickProjectFolder(t("Import: choose an empty folder for the new project"));
-  if (!path) return;
-  if (doc.hasUnsaved && !(await save.saveAll())) {
-    toast.show(t("Import cancelled: some changes could not be saved."));
-    return;
-  }
+  importDialog.show();
+}
+
+/** A Word document becomes a new project in the empty folder chosen, with the styles of the file of correspondence if there is
+ * one. Nothing existing is touched: what is open is saved and replaced, as for a new project. Resolves to what the report
+ * says, or to why the import did not happen. */
+export async function performImport(options: { docx: string; folder: string; styleMap: { file: string; map: StyleMap; problems: string[] } | null }): Promise<{ summary: string } | { error: string }> {
+  if (doc.hasUnsaved && !(await save.saveAll())) return { error: t("Import cancelled: some changes could not be saved.") };
+  const styles = options.styleMap ?? { file: null, map: DEFAULT_STYLE_MAP, problems: [] as string[] };
   let result;
   try {
-    result = buildImport(await api.importDocx(file), { interfaceLanguage: settings.language, styleMap: styles.map });
+    result = buildImport(await api.importDocx(options.docx), { interfaceLanguage: settings.language, styleMap: styles.map });
   } catch (e) {
-    toast.show(api.describeError(e));
-    return;
+    return { error: api.describeError(e) };
   }
-  if (!result) {
-    toast.show(t("There is no text to import in this document."));
-    return;
-  }
+  if (!result) return { error: t("There is no text to import in this document.") };
   // the report (BACKLOG.md, B31): kept in the project, and shown once the project is open
-  const report: ImportReport = { ...result.report, source: splitPath(file).name, styleMapFile: styles.file ? splitPath(styles.file).name : null, problems: styles.problems };
+  const report: ImportReport = { ...result.report, source: splitPath(options.docx).name, styleMapFile: styles.file ? splitPath(styles.file).name : null, problems: styles.problems };
   try {
     const [first, ...more] = result.files;
-    await api.createProject(path, first.filename, first.text, result.meta, result.styles, more, reportMarkdown(report));
+    await api.createProject(options.folder, first.filename, first.text, result.meta, result.styles, more, reportMarkdown(report));
   } catch (e) {
-    toast.show(api.describeError(e));
-    return;
+    return { error: api.describeError(e) };
   }
-  if (!(await openProject(path))) return;
-  await api.showMessage(reportSummary(report), t("Import report"));
+  if (!(await openProject(options.folder))) return { error: t("The project was made, but it could not be opened.") };
+  return { summary: reportSummary(report) };
 }
 
 /** Fermer: the project is closed, the editor stays and goes back to its empty state. What was typed

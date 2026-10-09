@@ -6,7 +6,7 @@ import { t } from "$lib/i18n";
 import { Fragment, type Mark } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { blocksToDoc, docToBlocks } from "$lib/editor/convert";
-import { positionIn } from "$lib/editor/positions";
+import { positionIn, textblocks } from "$lib/editor/positions";
 import { schema } from "$lib/editor/schema";
 import { parseInline, plainText } from "$lib/project/inline";
 import { blockText } from "$lib/search/engine";
@@ -87,9 +87,9 @@ function nodesFor(afterMarkdown: string, inherited: readonly Mark[]) {
  * result — the whole block was the deleted passage — is no block at all. */
 export function replaceRange(markdown: string, start: number, end: number, afterMarkdown: string): string[] {
   const doc = blocksToDoc([markdown]);
-  const block = doc.child(0);
-  const from = 1 + positionIn(block, start, false);
-  const to = 1 + positionIn(block, end, true);
+  const { node: block, pos: at } = textblocks(doc)[0]; // (the paragraph, or the one of the item of a list)
+  const from = at + 1 + positionIn(block, start, false);
+  const to = at + 1 + positionIn(block, end, true);
   const inherited = from === to ? doc.resolve(from).marks() : (doc.resolve(from).nodeAfter?.marks ?? []);
   const nodes = nodesFor(afterMarkdown, inherited);
   let tr = EditorState.create({ doc }).tr;

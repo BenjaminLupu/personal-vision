@@ -4,7 +4,7 @@
 // meta) when the proposals change. Nothing here touches the text.
 import { Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { leafTextOf, positionIn } from "./positions";
+import { leafTextOf, positionIn, textblocks } from "./positions";
 import { exchange } from "$lib/stores/exchange.svelte";
 import { parseInline, plainText } from "$lib/project/inline";
 
@@ -40,8 +40,7 @@ export function changesPlugin(sceneId: string): Plugin {
         if (!items.length) return null;
         const currentKey = exchange.current?.key;
         const hotKey = exchange.hotKey;
-        const blocks: { node: import("prosemirror-model").Node; offset: number }[] = [];
-        state.doc.forEach((node, offset) => blocks.push({ node, offset }));
+        const blocks = textblocks(state.doc).map(({ node, pos }) => ({ node, offset: pos }));
         const decorations: Decoration[] = [];
         for (const item of items) {
           const { place, change, key } = item;

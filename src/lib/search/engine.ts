@@ -4,6 +4,7 @@
 // query is always taken literally: there are no regular expressions.
 import { plainText } from "$lib/project/inline";
 import { callLabels } from "$lib/project/notes";
+import { isListItem, listItemText } from "$lib/project/paragraphs";
 
 export type SearchOptions = {
   caseSensitive: boolean;
@@ -21,6 +22,7 @@ const HEADING_BLOCK = /^#{3,6}[ \t]+(.*)$/;
 /** What the reader sees of a block of a scene: its text without the Markdown marks, hard
  * breaks as "\n". It is also what a ProseMirror textblock holds, so ranges mean the same in both. */
 export function blockText(markdown: string, options: { notes?: boolean } = {}): string {
+  if (isListItem(markdown)) return plainText(listItemText(markdown), options); // the bullet is not searched
   const heading = HEADING_BLOCK.exec(markdown);
   return plainText(heading ? heading[1] : markdown, options);
 }

@@ -115,6 +115,17 @@
     >
     <button
       class="format-btn"
+      title={t("Bulleted list")}
+      aria-label={t("Bulleted list")}
+      aria-pressed={activeEditor.list}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => {
+        if (!activeEditor.toggleList()) toast.show(t("Put the cursor in the text first."));
+      }}><Icon name="list" size={17} /></button
+    >
+    <button
+      class="format-btn"
       title={t("Start a scene here")}
       aria-label={t("Start a scene here")}
       disabled={exchange.locked}
