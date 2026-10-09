@@ -3,6 +3,8 @@
 import { tick } from "svelte";
 import { doc } from "$lib/stores/document.svelte";
 import { exchange } from "$lib/stores/exchange.svelte";
+import { notesPane } from "$lib/stores/notesPane.svelte";
+import { revealNote } from "$lib/editor/revealNote";
 
 let seq = 0;
 
@@ -24,6 +26,15 @@ export async function revealChange(key: string | null) {
   if (!item?.place || !item.chapterId) return;
   const scene = doc.findScene(item.place.sceneId);
   if (!scene) return;
+  if (item.place.note) {
+    // a modification in a footnote: the note opens in the pane (the page goes to its call), where the modification shows
+    notesPane.show({ sceneId: item.place.sceneId, label: item.place.note }, false);
+    await revealNote({ sceneId: item.place.sceneId, label: item.place.note });
+    await tick();
+    await new Promise((r) => requestAnimationFrame(r));
+    document.querySelector(`[data-chg="${CSS.escape(item.key)}"]`)?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    return;
+  }
   const mine = ++seq;
   doc.navigating = true; // nothing else may move the scroll position meanwhile
   try {

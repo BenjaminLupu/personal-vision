@@ -85,10 +85,12 @@ class ExchangeStore {
         const found = locate(doc.chapters, change);
         if (found.ok) {
           const { place } = found;
+          // the notes of a scene come after its text, in the order of the notes
+          const noteAt = place.note ? (doc.findScene(place.sceneId)?.notes ?? []).findIndex((n) => n.label === place.note) : -1;
           out.push({
             key, batch: batch.name, change, place, reason: "",
             chapterId: doc.chapterOf(place.sceneId)?.id ?? null,
-            sort: [order.get(place.sceneId) ?? 0, place.block, place.start]
+            sort: [order.get(place.sceneId) ?? 0, place.note ? 1_000_000 + Math.max(noteAt, 0) * 1000 + place.block : place.block, place.start]
           });
         } else {
           out.push({ key, batch: batch.name, change, place: null, reason: found.reason, chapterId: null, sort: [Infinity, 0, 0] });
@@ -260,7 +262,14 @@ class ExchangeStore {
           skipped++;
           continue;
         }
-        doc.replaceSceneBlocks(scene.id, applyChange(scene.paragraphs, item.place, item.change));
+        if (item.place.note) {
+          const note = scene.notes?.find((n) => n.label === item.place!.note);
+          if (!note) {
+            skipped++;
+            continue;
+          }
+          doc.replaceNoteText(scene.id, note.label, applyChange(note.paragraphs, item.place, item.change));
+        } else doc.replaceSceneBlocks(scene.id, applyChange(scene.paragraphs, item.place, item.change));
       }
       // keep the panel where it is: on the next one, not back at the first
       if (this.currentKey === key) this.currentKey = null;

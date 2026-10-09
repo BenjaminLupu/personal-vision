@@ -76,6 +76,7 @@ A proposal replaces a short passage (`before`) with another (`after`), inside **
 - **`why`**: one sentence that explains the change, **in the author's language**. It is shown to the author.
 - **`scene`**: the heading of the scene as written in the file, for example `"-4- La tempête"`. **`file`**: the name of the chapter file.
 - A proposal touches **one scene only** and never changes the structure (no scene or chapter created, deleted, moved or renamed).
+- **Footnotes.** A footnote is part of the scene it is called in: its text, at the end of the scene as `[^label]: text`, can be proofread like any other paragraph, with the same fields (`scene` is the scene that calls the note). Read the notes with the scene. **Never** put a call (`[^label]`) or the start of a definition (`[^label]:`) in `around_before`, `before`, `after` or `around_after`: they are not text. Never add, delete or move a note or its call, and keep the passage to replace on one side of a call (the words around it may cross one, because a call is not text). The passage (with the words around it) must be found **once in the scene, its notes included**: widen the words around it if the same words are also in a note.
 - Put every text between **double quotes** in the YAML and escape `\` and `"`.
 - Ids `c1`, `c2`… unique within the batch. At most 500 changes per batch.
 

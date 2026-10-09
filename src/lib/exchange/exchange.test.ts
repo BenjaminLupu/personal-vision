@@ -205,6 +205,42 @@ describe("finding the passage", () => {
   });
 });
 
+describe("footnotes (B11)", () => {
+  const book = (paragraphs: string[], notes: { label: string; paragraphs: string[] }[]) => [{ id: "c", filename: "01-a.md", unloaded: false, scenes: [{ id: "s", title: "Une", paragraphs, notes }] }];
+  const change = (over: Partial<(typeof BATCH_CHANGES)[number]>) => ({ ...BATCH_CHANGES[0], file: "01-a.md", scene: "Une", ...over });
+
+  it("finds a passage in the text of a note, and says in which note", () => {
+    const chapters = book(["Il dit non.[^a]", "Autre."], [{ label: "a", paragraphs: ["Voir le chapitre précédant.", "Suite."] }]);
+    const found = locate(chapters, change({ aroundBefore: "chapitre ", before: "précédant", after: "précédent", aroundAfter: "." }));
+    expect(found).toEqual({ ok: true, place: { sceneId: "s", block: 0, start: 17, end: 26, note: "a" } });
+    const second = locate(chapters, change({ aroundBefore: "", before: "Suite", after: "La suite", aroundAfter: "." }));
+    expect(second).toMatchObject({ ok: true, place: { block: 1, note: "a" } });
+  });
+
+  it("looks through the text and the notes together: a passage found in both is ambiguous", () => {
+    const chapters = book(["Le vent tourna.[^a]"], [{ label: "a", paragraphs: ["Le vent tourna."] }]);
+    expect(locate(chapters, change({ aroundBefore: "", before: "vent", after: "souffle", aroundAfter: " tourna" }))).toEqual({ ok: false, reason: "ce passage apparaît plusieurs fois dans la scène" });
+  });
+
+  it("does not take the call of a note for text, and does not let a passage cross one", () => {
+    const chapters = book(["Il dit non[^a] sans regarder."], [{ label: "a", paragraphs: ["x"] }]);
+    // the call is not text: the words around it read as one
+    expect(locate(chapters, change({ aroundBefore: "Il dit ", before: "non", after: "oui", aroundAfter: " sans" }))).toMatchObject({ ok: true, place: { start: 7, end: 10 } });
+    // a passage that covers the call would lose it
+    expect(locate(chapters, change({ aroundBefore: "Il dit ", before: "non sans", after: "oui", aroundAfter: " regarder" }))).toEqual({ ok: false, reason: "ce passage traverse l’appel d’une note" });
+    // the words around may cross it
+    expect(locate(chapters, change({ aroundBefore: "dit non sans ", before: "regarder", after: "voir", aroundAfter: "." }))).toMatchObject({ ok: true });
+  });
+
+  it("makes the change in the paragraphs of the note", () => {
+    const chapters = book(["Texte.[^a]"], [{ label: "a", paragraphs: ["Voir le chapitre précédant."] }]);
+    const c = change({ aroundBefore: "chapitre ", before: "précédant", after: "précédent", aroundAfter: "." });
+    const found = locate(chapters, c);
+    if (!found.ok) throw new Error(found.reason);
+    expect(applyChange(chapters[0].scenes[0].notes[0].paragraphs, found.place, c)).toEqual(["Voir le chapitre précédent."]);
+  });
+});
+
 describe("making the change", () => {
   it("replaces the passage and keeps the emphasis around it", () => {
     expect(replaceRange("Il dit *non* sans regarder.", 7, 10, "oui")).toEqual(["Il dit *oui* sans regarder."]);

@@ -793,6 +793,9 @@ msgstr "ce n'est pas une modification"
 msgid "this passage appears several times in the scene"
 msgstr "ce passage apparaît plusieurs fois dans la scène"
 
+msgid "this passage crosses the call of a footnote"
+msgstr "ce passage traverse l’appel d’une note"
+
 msgid "This project is already open in another PersonalVision window."
 msgstr "Ce projet est déjà ouvert dans une autre fenêtre de PersonalVision."
 

@@ -32,11 +32,12 @@ function wrap(tag: "em" | "strong", child: Node): HTMLElement {
   return el;
 }
 
-export function changesPlugin(sceneId: string): Plugin {
+/** `noteLabel`: the editor is the one of a footnote (B11), which shows the proposals about that note and no others. */
+export function changesPlugin(sceneId: string, noteLabel?: string): Plugin {
   return new Plugin({
     props: {
       decorations(state) {
-        const items = exchange.placed.filter((c) => c.place!.sceneId === sceneId);
+        const items = exchange.placed.filter((c) => c.place!.sceneId === sceneId && c.place!.note === noteLabel);
         if (!items.length) return null;
         const currentKey = exchange.current?.key;
         const hotKey = exchange.hotKey;

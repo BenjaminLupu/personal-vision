@@ -9,14 +9,16 @@ import { blocksToDoc, docToBlocks } from "$lib/editor/convert";
 import { positionIn, textblocks } from "$lib/editor/positions";
 import { schema } from "$lib/editor/schema";
 import { parseInline, plainText } from "$lib/project/inline";
-import { blockText } from "$lib/search/engine";
+import { blockBody } from "$lib/search/engine";
+import type { Note } from "$lib/project/notes";
 import { isAsterism } from "$lib/project/scenes";
 import type { Change } from "./format";
 
-type SceneLike = { id: string; title: string; kind?: string; paragraphs: string[] };
+type SceneLike = { id: string; title: string; kind?: string; paragraphs: string[]; notes?: Note[] };
 type ChapterLike = { id: string; filename?: string; unloaded: boolean; scenes: SceneLike[] };
 
-export type Place = { sceneId: string; block: number; start: number; end: number };
+/** `note`: the label of the footnote the passage is in (B11); without it, the passage is in the text of the scene. */
+export type Place = { sceneId: string; block: number; start: number; end: number; note?: string };
 export type Located = { ok: true; place: Place } | { ok: false; reason: string };
 
 /** A chapter file without its rank: `02-la-traversee.md` and `03-la-traversee.md` are the same chapter. */
@@ -51,7 +53,39 @@ export function findScene(chapters: ChapterLike[], change: Pick<Change, "file" |
   return { reason: t("several scenes are called “{title}”", { title }) };
 }
 
-/** The place of the passage in its scene: the words around it, with it, found exactly once. */
+/** What stands for the call of a footnote in the text where a passage is looked for: a call is no text, and no passage may cross one. */
+const CALL = String.fromCharCode(0xe000); // (a character of the private use area: it is in no text)
+
+/** The text of a block as the reader sees it, with `CALL` where a footnote call stands. */
+const textWithCalls = (markdown: string) =>
+  parseInline(blockBody(markdown))
+    .map((s) => (s.note ? CALL : s.br ? "\n" : s.text))
+    .join("");
+
+/** Where `needle` is found in the blocks: the block, the offset in the text without calls (the one a range means), and whether a call stands inside the passage to replace (the words around it may cross one). */
+function hitsIn(blocks: string[], needle: string, lead: number, length: number): { block: number; at: number; crossesCall: boolean }[] {
+  const out: { block: number; at: number; crossesCall: boolean }[] = [];
+  blocks.forEach((paragraph, block) => {
+    const marked = textWithCalls(paragraph);
+    const plain = marked.replaceAll(CALL, "");
+    // the offsets of the calls in the text without them: a call at offset k stands between the characters k - 1 and k
+    const calls: number[] = [];
+    let seen = 0;
+    for (let i = 0; i < marked.length; i++) {
+      if (marked[i] === CALL) calls.push(i - seen++);
+    }
+    for (let at = plain.indexOf(needle); at !== -1; at = plain.indexOf(needle, at + 1)) {
+      out.push({ block, at, crossesCall: calls.some((k) => k > at + lead && k < at + lead + length) });
+    }
+  });
+  return out;
+}
+
+/**
+ * The place of the passage in its scene: the words around it, with it, found exactly once. The text of the scene and
+ * the text of its footnotes are looked through together (B11). A passage that crosses the call of a note is refused:
+ * the call would be lost.
+ */
 export function locate(chapters: ChapterLike[], change: Change): Located {
   const found = findScene(chapters, change);
   if (!("scene" in found)) return { ok: false, reason: found.reason };
@@ -60,15 +94,15 @@ export function locate(chapters: ChapterLike[], change: Change): Located {
   if (!needle) return { ok: false, reason: t("there is no text to find the place") };
   const lead = plainText(change.aroundBefore).length;
   const length = plainText(change.before).length;
-  const hits: Place[] = [];
-  scene.paragraphs.forEach((paragraph, block) => {
-    const text = blockText(paragraph);
-    for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + 1)) {
-      hits.push({ sceneId: scene.id, block, start: at + lead, end: at + lead + length });
-    }
-  });
-  if (hits.length === 1) return { ok: true, place: hits[0] };
-  return { ok: false, reason: hits.length ? t("this passage appears several times in the scene") : t("the passage has changed since the proposal") };
+  const note = (label: string | undefined) => (label === undefined ? {} : { note: label });
+  const hits: (Place & { crossesCall: boolean })[] = [];
+  for (const h of hitsIn(scene.paragraphs, needle, lead, length)) hits.push({ sceneId: scene.id, block: h.block, start: h.at + lead, end: h.at + lead + length, crossesCall: h.crossesCall });
+  for (const n of scene.notes ?? [])
+    for (const h of hitsIn(n.paragraphs, needle, lead, length)) hits.push({ sceneId: scene.id, block: h.block, start: h.at + lead, end: h.at + lead + length, crossesCall: h.crossesCall, ...note(n.label) });
+  if (hits.length !== 1) return { ok: false, reason: hits.length ? t("this passage appears several times in the scene") : t("the passage has changed since the proposal") };
+  const { crossesCall, ...place } = hits[0];
+  if (crossesCall) return { ok: false, reason: t("this passage crosses the call of a footnote") };
+  return { ok: true, place };
 }
 
 /** The nodes for the new text: the emphasis it is written with, or, when it has none, the emphasis around it. */

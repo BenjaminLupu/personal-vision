@@ -16,6 +16,7 @@
   import { notesPane } from "$lib/stores/notesPane.svelte";
   import { search } from "$lib/stores/search.svelte";
   import { searchPlugin } from "$lib/editor/searchPlugin";
+  import { changesPlugin } from "$lib/editor/changesPlugin";
 
   let { sceneId, label, paragraphs, onescape }: { sceneId: string; label: string; paragraphs: string[]; onescape: () => void } = $props();
 
@@ -38,6 +39,13 @@
     void search.current;
     editor?.dispatch(editor.state.tr.setMeta("search", true));
   });
+  // The modifications Claude proposed for this note are shown in its text, like those of a scene.
+  $effect(() => {
+    void exchange.placed;
+    void exchange.current;
+    void exchange.hotKey;
+    editor?.dispatch(editor.state.tr.setMeta("changes", true));
+  });
   // The pane asks for the focus when a note is opened by a click or by the Note button.
   $effect(() => {
     if (notesPane.focusRequest) editor?.focus();
@@ -51,6 +59,7 @@
         plugins: [
           history(),
           searchPlugin(sceneId, label),
+          changesPlugin(sceneId, label),
           keymap({
             "Mod-z": undo,
             "Mod-y": redo,
@@ -126,6 +135,24 @@
   }
   .note-editor :global(.search-hit.current) {
     background: var(--hit-current);
+  }
+  /* proposed modifications, as in the text of a scene: red struck-through text, then the new text in green */
+  .note-editor :global(.chg-del) {
+    color: var(--del-text);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+  .note-editor :global(.chg-ins) {
+    color: var(--ins-text);
+  }
+  .note-editor :global(.chg-del + .chg-ins) {
+    margin-left: 3px;
+  }
+  .note-editor :global(.chg-del.hot),
+  .note-editor :global(.chg-ins.hot) {
+    outline: 1px solid color-mix(in srgb, var(--chg) 45%, transparent);
+    outline-offset: 2px;
+    border-radius: 2px;
   }
   .note-editor :global(.ProseMirror p) {
     margin: 0 0 6px;

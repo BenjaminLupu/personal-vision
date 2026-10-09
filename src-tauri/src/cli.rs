@@ -20,6 +20,8 @@ const MAX_CHANGES: usize = 500;
 const MAX_TEXT: usize = 2000;
 const DEFAULT_MINUTES: i64 = 10;
 const ACK_WAIT_SECONDS: u64 = 10;
+/// Stands for the call of a footnote when a passage is looked for (a character of the private use area: it is in no text).
+const CALL_MARK: char = '\u{E000}';
 
 // ---------------------------------------------------------------------------------------------
 // the text of a project, as far as the check needs it
@@ -27,6 +29,22 @@ const ACK_WAIT_SECONDS: u64 = 10;
 /// Plain text of a Markdown paragraph: `*`/`**` marks and backslash escapes removed, an unclosed mark
 /// kept as written, a hard break as "\n". The same reading as `parseInline` in the interface.
 pub fn plain_text(md: &str) -> String {
+    plain_text_marking(md, None)
+}
+
+/// The call of a footnote (`[^label]`, B11) is not text: it is left out, or, with `mark`, stands as that character.
+fn note_call_end(chars: &[char], i: usize) -> Option<usize> {
+    if chars.get(i) != Some(&'[') || chars.get(i + 1) != Some(&'^') {
+        return None;
+    }
+    let mut j = i + 2;
+    while j < chars.len() && (chars[j].is_ascii_alphanumeric() || chars[j] == '_' || chars[j] == '-') {
+        j += 1;
+    }
+    (j > i + 2 && chars.get(j) == Some(&']')).then_some(j)
+}
+
+fn plain_text_marking(md: &str, mark: Option<char>) -> String {
     #[derive(Default)]
     struct Span {
         text: String,
@@ -49,6 +67,12 @@ pub fn plain_text(md: &str) -> String {
         if c == '\\' && i + 1 < chars.len() {
             i += 1;
             buf.push(chars[i]);
+        } else if let Some(end) = note_call_end(&chars, i) {
+            flush(&mut spans, &mut buf, em, strong);
+            if let Some(m) = mark {
+                spans.push(Span { text: m.to_string(), em: false, strong: false });
+            }
+            i = end;
         } else if c == '\n' {
             flush(&mut spans, &mut buf, em, strong);
             spans.push(Span { text: "\n".into(), em: false, strong: false });
@@ -108,20 +132,25 @@ pub fn plain_text(md: &str) -> String {
 
 /// What the reader sees of a block (a paragraph, or a free heading of level 3 to 6).
 pub fn block_text(md: &str) -> String {
+    block_text_marking(md, None)
+}
+
+/// `block_text`, with the calls of footnotes standing as `mark` when there is one.
+fn block_text_marking(md: &str, mark: Option<char>) -> String {
     if md == "&nbsp;" {
         return String::new(); // an empty paragraph (B26)
     }
     if let Some(item) = md.strip_prefix("- ") {
-        return plain_text(item); // an item of a list (B34): the bullet is not text
+        return plain_text_marking(item, mark); // an item of a list (B34): the bullet is not text
     }
     let hashes = md.chars().take_while(|&c| c == '#').count();
     if (3..=6).contains(&hashes) {
         let rest = &md[hashes..];
         if rest.starts_with([' ', '\t']) {
-            return plain_text(rest.trim_start_matches([' ', '\t']));
+            return plain_text_marking(rest.trim_start_matches([' ', '\t']), mark);
         }
     }
-    plain_text(md)
+    plain_text_marking(md, mark)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,6 +162,8 @@ pub struct Scene {
     /// A raw text (B27): text without title or number, that proposals cannot be about.
     pub raw: bool,
     pub paragraphs: Vec<String>,
+    /// The footnotes of the scene (B11): for each one, the paragraphs of its text.
+    pub notes: Vec<Vec<String>>,
 }
 
 /// The `#`-heading at the start of a line: its level and its text (None when the line is not a heading).
@@ -173,14 +204,36 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
     let mut current: Option<usize> = None;
     let mut block: Vec<String> = Vec::new();
     let mut seen_title = false;
+    let mut in_note = false;
 
-    fn flush(block: &mut Vec<String>, scenes: &mut Vec<Scene>, current: &mut Option<usize>) {
+    fn flush(block: &mut Vec<String>, scenes: &mut Vec<Scene>, current: &mut Option<usize>, in_note: &mut bool) {
         if block.is_empty() {
             return;
         }
-        // (the next lines of an item of a list are indented: that is not part of its text)
+        // a footnote (B11): `[^label]: text`, its next paragraphs indented by four spaces
+        let definition = block[0].strip_prefix("[^").and_then(|rest| {
+            let end = rest.find("]:")?;
+            let label = &rest[..end];
+            (!label.is_empty() && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')).then(|| rest[end + 2..].strip_prefix([' ', '\t']).unwrap_or(&rest[end + 2..]).to_string())
+        });
+        let continues_note = definition.is_none() && *in_note && block[0].starts_with("    ");
+        // (the next lines of an item of a list are indented, those of a note too: that is not part of their text)
         let item = block[0].starts_with("- ");
-        let lines: Vec<String> = block.iter().enumerate().map(|(i, l)| if item && i > 0 { l.strip_prefix("  ").or_else(|| l.strip_prefix(' ')).unwrap_or(l).to_string() } else { l.clone() }).collect();
+        let indent = |l: &str, n: usize| -> String {
+            let spaces = l.chars().take_while(|&c| c == ' ').count().min(n);
+            l[spaces..].to_string()
+        };
+        let lines: Vec<String> = block
+            .iter()
+            .enumerate()
+            .map(|(i, l)| match (&definition, i) {
+                (Some(text), 0) => text.clone(),
+                (Some(_), _) => indent(l, 4),
+                _ if continues_note => indent(l, 4),
+                _ if item && i > 0 => indent(l, 2),
+                _ => l.clone(),
+            })
+            .collect();
         let mut joined = String::new();
         for (i, line) in lines.iter().enumerate() {
             if i == 0 {
@@ -192,29 +245,41 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
             }
         }
         let idx = *current.get_or_insert_with(|| {
-            scenes.push(Scene { number: None, title: "…".into(), asterism: false, raw: false, paragraphs: vec![] });
+            scenes.push(Scene { number: None, title: "…".into(), asterism: false, raw: false, paragraphs: vec![], notes: vec![] });
             scenes.len() - 1
         });
-        scenes[idx].paragraphs.push(joined.trim().to_string());
+        let text = joined.trim().to_string();
+        if definition.is_some() {
+            scenes[idx].notes.push(if text.is_empty() { vec![] } else { vec![text] });
+            *in_note = true;
+        } else if continues_note && !scenes[idx].notes.is_empty() {
+            scenes[idx].notes.last_mut().unwrap().push(text);
+        } else {
+            scenes[idx].paragraphs.push(text);
+            *in_note = false;
+        }
         block.clear();
     }
 
     for line in text.replace("\r\n", "\n").replace('\r', "\n").split('\n') {
         if line.trim() == "<!-- raw -->" {
-            flush(&mut block, &mut scenes, &mut current);
-            scenes.push(Scene { number: None, title: "[raw text]".into(), asterism: false, raw: true, paragraphs: vec![] });
+            flush(&mut block, &mut scenes, &mut current, &mut in_note);
+            in_note = false;
+            scenes.push(Scene { number: None, title: "[raw text]".into(), asterism: false, raw: true, paragraphs: vec![], notes: vec![] });
             current = Some(scenes.len() - 1);
             continue;
         }
         if line.trim() == "* * *" {
-            flush(&mut block, &mut scenes, &mut current);
-            scenes.push(Scene { number: None, title: "*".into(), asterism: true, raw: false, paragraphs: vec![] });
+            flush(&mut block, &mut scenes, &mut current, &mut in_note);
+            in_note = false;
+            scenes.push(Scene { number: None, title: "*".into(), asterism: true, raw: false, paragraphs: vec![], notes: vec![] });
             current = None;
             continue;
         }
         match heading(line) {
             Some((level, raw)) if level <= 2 => {
-                flush(&mut block, &mut scenes, &mut current);
+                flush(&mut block, &mut scenes, &mut current, &mut in_note);
+                in_note = false;
                 if level == 1 {
                     if !seen_title {
                         seen_title = true;
@@ -223,20 +288,20 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
                     }
                 } else {
                     let title = scene_title(raw);
-                    scenes.push(Scene { number: scene_number(raw), title: if title.is_empty() { "…".into() } else { title }, asterism: false, raw: false, paragraphs: vec![] });
+                    scenes.push(Scene { number: scene_number(raw), title: if title.is_empty() { "…".into() } else { title }, asterism: false, raw: false, paragraphs: vec![], notes: vec![] });
                     current = Some(scenes.len() - 1);
                 }
             }
-            _ if line.trim().is_empty() => flush(&mut block, &mut scenes, &mut current),
+            _ if line.trim().is_empty() => flush(&mut block, &mut scenes, &mut current, &mut in_note),
             _ => {
                 if line.starts_with("- ") {
-                    flush(&mut block, &mut scenes, &mut current); // an item of a list (B34) is a block of its own
+                    flush(&mut block, &mut scenes, &mut current, &mut in_note); // an item of a list (B34) is a block of its own
                 }
                 block.push(line.to_string());
             }
         }
     }
-    flush(&mut block, &mut scenes, &mut current);
+    flush(&mut block, &mut scenes, &mut current, &mut in_note);
     scenes
 }
 
@@ -389,15 +454,33 @@ fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, S
     if needle.is_empty() {
         return Ok(0);
     }
+    // the passage to replace, in bytes of the text without calls: it must not have the call of a footnote inside
+    let lead = plain_text(&change.around_before).len();
+    let length = plain_text(&change.before).len();
     let mut hits = 0;
-    for paragraph in &scene.paragraphs {
+    let mut crossing = false;
+    for paragraph in scene.paragraphs.iter().chain(scene.notes.iter().flatten()) {
         let text = block_text(paragraph);
+        // where the calls stand in that text
+        let mut calls = Vec::new();
+        let mut offset = 0;
+        for c in block_text_marking(paragraph, Some(CALL_MARK)).chars() {
+            if c == CALL_MARK {
+                calls.push(offset);
+            } else {
+                offset += c.len_utf8();
+            }
+        }
         let mut from = 0;
         while let Some(at) = text[from..].find(&needle) {
             hits += 1;
             let start = from + at;
+            crossing |= calls.iter().any(|&k| k > start + lead && k < start + lead + length);
             from = start + text[start..].chars().next().map_or(1, char::len_utf8);
         }
+    }
+    if hits == 1 && crossing {
+        return Err("the passage to replace has the call of a footnote (“[^…]”) inside it: keep it on one side of the call".into());
     }
     Ok(hits)
 }
@@ -739,6 +822,32 @@ mod tests {
         let alone = parse_scenes("<!-- raw -->\n\nTout le texte.\n");
         assert_eq!(alone.len(), 1);
         assert!(alone[0].raw);
+    }
+
+    #[test]
+    fn the_footnotes_of_a_scene_are_read_apart_from_its_paragraphs() {
+        let scenes = parse_scenes(
+            "# C\n\n## -1- Une\n\nIl dit non[^a] sans regarder.\n\n[^a]: Voir le chapitre précédant.  \n    Deuxième ligne.\n\n    Second paragraphe.\n\nAutre paragraphe.\n\n## -2- Deux\n\n    Pas une suite.\n",
+        );
+        assert_eq!(scenes[0].paragraphs, ["Il dit non[^a] sans regarder.", "Autre paragraphe."]);
+        assert_eq!(scenes[0].notes, [vec!["Voir le chapitre précédant.\nDeuxième ligne.".to_string(), "Second paragraphe.".to_string()]]);
+        assert_eq!(scenes[1].paragraphs, ["Pas une suite."]); // (a new scene ends the note)
+        assert_eq!(plain_text("Il dit non[^a] sans regarder."), "Il dit non sans regarder.");
+        assert_eq!(plain_text("un \\[^a] crochet"), "un [^a] crochet"); // (an escaped call is text)
+        assert_eq!(plain_text("[^] et [^a b]"), "[^] et [^a b]");
+    }
+
+    #[test]
+    fn a_passage_is_found_in_a_note_but_not_across_a_call() {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join("01-a.md"), "# A\n\n## -1- Une\n\nIl dit non[^a] sans regarder.\n\n[^a]: Voir le chapitre précédant.\n").unwrap();
+        let chapters = read_chapters(dir.path()).unwrap();
+        let draft = |before: &str, around_before: &str, around_after: &str| format!("changes:\n  - id: c1\n    file: 01-a.md\n    scene: \"-1- Une\"\n    around_before: \"{around_before}\"\n    before: \"{before}\"\n    after: \"x\"\n    around_after: \"{around_after}\"\n");
+        assert!(check_draft(&draft("précédant", "chapitre ", "."), &chapters).is_ok());
+        assert!(check_draft(&draft("non", "Il dit ", " sans"), &chapters).is_ok()); // (the call is not text)
+        let across = check_draft(&draft("non sans", "Il dit ", " regarder"), &chapters).unwrap_err();
+        assert!(across[0].contains("call of a footnote"), "{across:?}");
+        assert!(check_draft(&draft("regarder", "dit non sans ", "."), &chapters).is_ok()); // (the words around may cross it)
     }
 
     fn project() -> tempfile::TempDir {

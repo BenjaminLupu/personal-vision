@@ -4,6 +4,7 @@
   // validate / refuse), or all at once. The same grammar as Chercher/remplacer.
   import Icon from "$lib/components/Icon.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
+  import { notesPane } from "$lib/stores/notesPane.svelte";
   import { doc } from "$lib/stores/document.svelte";
   import { parseInline, plainText } from "$lib/project/inline";
   import { revealChange } from "$lib/exchange/reveal";
@@ -21,7 +22,9 @@
     if (!place || !scene) return "";
     const chapter = doc.chapterOf(place.sceneId);
     const head = chapter && !doc.hideChapters ? `${doc.chapterLabel(chapter.id)} · ` : "";
-    return head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
+    const label = head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
+    // a modification in a footnote says which note
+    return place.note ? `${label} · ${t("Note {n}", { n: notesPane.numberOf({ sceneId: place.sceneId, label: place.note }) })}` : label;
   });
 
   const text = (markdown: string) => parseInline(markdown).map((s) => (s.br ? "\n" : s.text)).join("");

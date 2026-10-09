@@ -22,9 +22,14 @@ const HEADING_BLOCK = /^#{3,6}[ \t]+(.*)$/;
 /** What the reader sees of a block of a scene: its text without the Markdown marks, hard
  * breaks as "\n". It is also what a ProseMirror textblock holds, so ranges mean the same in both. */
 export function blockText(markdown: string, options: { notes?: boolean } = {}): string {
-  if (isListItem(markdown)) return plainText(listItemText(markdown), options); // the bullet is not searched
+  return plainText(blockBody(markdown), options);
+}
+
+/** The Markdown of a block without what is not text: the bullet of a list item, the `###` of a free heading. */
+export function blockBody(markdown: string): string {
+  if (isListItem(markdown)) return listItemText(markdown); // the bullet is not searched
   const heading = HEADING_BLOCK.exec(markdown);
-  return plainText(heading ? heading[1] : markdown, options);
+  return heading ? heading[1] : markdown;
 }
 
 /** Text without accents, and for each character of the result the index it had in the original. */
