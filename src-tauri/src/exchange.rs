@@ -110,6 +110,28 @@ pub fn delete(root: &Path, rel: &str) -> Result<(), AppError> {
     }
 }
 
+/// The date a lock expires at (its `expires:` line), when the text of the lock has one that can be read.
+fn lock_expiry(text: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+    let line = text.lines().find_map(|l| l.trim().strip_prefix("expires:"))?;
+    let value = line.split('#').next()?.trim().trim_matches(|c| c == '"' || c == '\'');
+    chrono::DateTime::parse_from_rfc3339(value).ok()
+}
+
+/// Removes the lock if it has run out (its `expires` is not after `now`): an application that is open is the one place
+/// that can always delete the file, while Claude, with only a tool to write files, may not be able to lift its own lock.
+/// A lock that is still held, or that cannot be read, is left alone. Says whether a file was removed.
+pub fn sweep_lock(root: &Path, now: chrono::DateTime<chrono::Utc>) -> Result<bool, AppError> {
+    let path = path_of(root, LOCK)?;
+    let Some(text) = read(&path) else { return Ok(false) };
+    match lock_expiry(&text) {
+        Some(expires) if expires.with_timezone(&chrono::Utc) <= now => {
+            delete(root, LOCK)?;
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
 /// Moves a fully treated batch from `proposals/` to `archive/`.
 pub fn archive(root: &Path, name: &str) -> Result<(), AppError> {
     let from = path_of(root, &format!("{PROPOSALS}/{name}"))?;
@@ -190,6 +212,28 @@ mod tests {
         delete(dir.path(), "lock.yaml").unwrap();
         delete(dir.path(), "lock.yaml").unwrap();
         assert_eq!(read_all(dir.path()).lock, None);
+    }
+
+    #[test]
+    fn a_lock_that_has_run_out_is_removed_and_one_that_is_held_is_not() {
+        use chrono::{TimeZone, Utc};
+        let now = Utc.with_ymd_and_hms(2026, 10, 10, 8, 50, 0).unwrap(); // 10:50 in Paris
+        let lock = |expires: &str| format!("version: 1\nsession: a1f3\nby: Claude\ntask: x\nstarted: 2026-10-10T10:40:00+02:00\nexpires: {expires}\n");
+        for (expires, removed) in [
+            ("2026-10-10T10:41:45+02:00", true),
+            ("\"2026-10-10T10:50:00+02:00\"", true), // (exactly now: it has run out)
+            ("2026-10-10T08:49:59Z", true),
+            ("2026-10-10T10:50:01+02:00", false),
+            ("2026-10-10T08:51:00Z # in a minute", false),
+            ("not a date", false),
+        ] {
+            let dir = tempdir().unwrap();
+            write(dir.path(), "lock.yaml", &lock(expires)).unwrap();
+            assert_eq!(sweep_lock(dir.path(), now).unwrap(), removed, "{expires}");
+            assert_eq!(read_all(dir.path()).lock.is_none(), removed, "{expires}");
+        }
+        // no lock: nothing to do
+        assert!(!sweep_lock(tempdir().unwrap().path(), now).unwrap());
     }
 
     #[test]

@@ -55,6 +55,8 @@ export type ExchangeFiles = {
 export const readExchange = () => invoke<ExchangeFiles>("read_exchange");
 export const writeExchange = (name: string, text: string) => invoke<void>("write_exchange", { name, text });
 export const deleteExchange = (name: string) => invoke<void>("delete_exchange", { name });
+/** Removes the lock of Claude if it has run out; says whether a file was removed. */
+export const sweepLock = () => invoke<boolean>("sweep_lock");
 /** A batch whose changes are all decided leaves `proposals/` for `archive/`. */
 export const archiveBatch = (name: string) => invoke<void>("archive_batch", { name });
 

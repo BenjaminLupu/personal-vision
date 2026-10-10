@@ -63,6 +63,7 @@ class ExchangeStore {
   hotKey = $state<string | null>(null);
 
   private ticker: ReturnType<typeof setInterval> | undefined;
+  private sweeping = false;
   private wasLocked = false;
   /** The proposals already seen, so that only a new one counts as an arrival; the first reading of a project only takes stock. */
   private known = new Set<string>();
@@ -168,6 +169,7 @@ class ExchangeStore {
     this.watchTime();
     this.settle();
     this.noteArrivals();
+    await this.sweepLock();
     // a batch whose changes were all decided but not moved yet (the application stopped in between)
     if (this.batches.some((b) => b.changes.every((c) => this.decisions[decisionKey(b.name, c.id)]))) await this.persist();
   }
@@ -208,6 +210,24 @@ class ExchangeStore {
     }
   }
 
+  /**
+   * A lock that has run out is ignored, but the file stays: Claude, with only a tool that writes files, cannot always delete
+   * it. The application can, so it does (the file is then read again by the watcher of the folder). It is done after the end
+   * of the work was noticed (`settle`), which looks at the lock.
+   */
+  private async sweepLock() {
+    const lock = this.lock;
+    if (!lock || lockHeld(lock, Date.now()) || this.sweeping) return;
+    this.sweeping = true;
+    try {
+      await api.sweepLock();
+    } catch {
+      /* the file stays: it is ignored all the same */
+    } finally {
+      this.sweeping = false;
+    }
+  }
+
   /** The clock only runs while there is a lock to watch. */
   private watchTime() {
     const needed = !!this.lock && lockHeld(this.lock, Date.now());
@@ -215,6 +235,7 @@ class ExchangeStore {
       this.ticker = setInterval(() => {
         this.settle();
         this.watchTime(); // stops itself once the lock is gone or has run out
+        void this.sweepLock();
       }, 1000);
     } else if (!needed && this.ticker) {
       clearInterval(this.ticker);

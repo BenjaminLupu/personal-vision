@@ -27,7 +27,7 @@ started: 2026-10-03T14:02:11+02:00
 expires: 2026-10-03T14:12:11+02:00   # in 10 minutes; push it back if you will be long
 ```
 
-Dates are in ISO 8601 format with the time zone (`date -Iseconds`, `Get-Date -Format o`). A lock whose `expires` has passed is ignored by PersonalVision.
+Dates are in ISO 8601 format with the time zone (`date -Iseconds`, `Get-Date -Format o`). A lock whose `expires` has passed is ignored by PersonalVision, which, when it is open, removes the file itself. So, to lift your lock when you have no way to delete a file, **write it again with an `expires` in the past** (the real time now minus a minute) and read it back.
 
 ## lock-ack.yaml (read only)
 

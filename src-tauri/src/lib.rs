@@ -185,6 +185,14 @@ fn delete_exchange(name: String, state: State<AppState>) -> Result<(), AppError>
     exchange::delete(&open.root, &name)
 }
 
+/// Removes the lock of Claude when it has run out (it is ignored anyway): Claude may have no way to delete it.
+#[tauri::command]
+fn sweep_lock(state: State<AppState>) -> Result<bool, AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    exchange::sweep_lock(&open.root, chrono::Utc::now())
+}
+
 #[tauri::command]
 fn archive_batch(name: String, state: State<AppState>) -> Result<(), AppError> {
     let guard = state.project.lock().unwrap();
@@ -249,7 +257,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, read_text_file, open_project_folder, open_document, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, read_text_file, open_project_folder, open_document, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
