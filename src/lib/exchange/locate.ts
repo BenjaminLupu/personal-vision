@@ -15,8 +15,8 @@ import type { Note } from "$lib/project/notes";
 import { isAsterism } from "$lib/project/scenes";
 import type { Change } from "./format";
 
-type SceneLike = { id: string; title: string; kind?: string; paragraphs: string[]; notes?: Note[] };
-type ChapterLike = { id: string; name?: string; filename?: string; unloaded: boolean; scenes: SceneLike[] };
+export type SceneLike = { id: string; title: string; kind?: string; paragraphs: string[]; notes?: Note[] };
+export type ChapterLike = { id: string; name?: string; filename?: string; unloaded: boolean; scenes: SceneLike[] };
 
 /** `note`: the label of the footnote the passage is in (B11); without it, the passage is in the text of the scene. */
 export type Place = { sceneId: string; block: number; start: number; end: number; note?: string; count?: number; title?: "chapter" | "scene" | "project"; call?: string };
@@ -176,6 +176,74 @@ export function insertCall(markdown: string, offset: number, label: string): str
   const from = at + 1 + positionIn(block, offset, false);
   const tr = EditorState.create({ doc }).tr.insert(from, schema.nodes.footnote_ref.create({ label }));
   return docToBlocks(tr.doc, { empty: false })[0] ?? markdown;
+}
+
+/**
+ * How a scene is named in a proposal or a comment: its running number among the scenes of the novel, and its title (a raw text, which
+ * has no title: its rank among the raw texts of its chapter file). Null when the scene is not in the chapters.
+ */
+export function sceneLabelOf(chapters: ChapterLike[], sceneId: string): { file: string; label: string } | null {
+  let n = 0;
+  for (const c of chapters) {
+    let raws = 0;
+    for (const s of c.scenes) {
+      if (isAsterism(s)) continue;
+      n++;
+      if (s.kind === "raw") raws++;
+      if (s.id === sceneId) return { file: c.filename ?? "", label: s.kind === "raw" ? rawLabel(raws) : `-${n}- ${s.title}` };
+    }
+  }
+  return null;
+}
+
+/**
+ * Where a comment is anchored: the passage it is about, by the words around it (plain text, as the reader sees it). It is found
+ * like the place of a proposal, once in the scene (or in the footnote it names), only a passage may cross the call of a note.
+ */
+export type Anchor = {
+  file: string;
+  scene: string;
+  aroundBefore: string;
+  text: string;
+  aroundAfter: string;
+  /** The label of the footnote the passage is in; without it, the passage is in the text of the scene. */
+  note?: string;
+  /** A comment on a title: of the scene, of the chapter of `file`, or of the project (the text is not looked for). */
+  title?: "scene" | "chapter" | "project";
+  /** The paragraph it was in when the comment was made: it tells the same passage in two paragraphs apart. */
+  paragraph?: number;
+};
+
+/** The place of the passage of a comment, or why it is not found any more (the comment is then an orphan: it is never lost). */
+export function locateAnchor(chapters: ChapterLike[], anchor: Anchor): Located {
+  if (anchor.title === "project") {
+    const first = chapters.find((c) => !c.unloaded && c.scenes.length)?.scenes[0];
+    return first ? { ok: true, place: { sceneId: first.id, block: -1, start: 0, end: 0, title: "project" } } : { ok: false, reason: t("the chapter has no scene") };
+  }
+  if (anchor.title === "chapter") {
+    const found = findChapter(chapters, anchor.file);
+    if (!("chapter" in found)) return { ok: false, reason: found.reason };
+    const first = found.chapter.scenes[0];
+    return first ? { ok: true, place: { sceneId: first.id, block: -1, start: 0, end: 0, title: "chapter" } } : { ok: false, reason: t("the chapter has no scene") };
+  }
+  // (a scene whose title was changed is still told by its number: the passage has to be found in it, once, all the same)
+  const found = findScene(chapters, { file: anchor.file, scene: anchor.scene, by: "comment" });
+  if (!("scene" in found)) return { ok: false, reason: found.reason };
+  const { scene } = found;
+  if (anchor.title === "scene") return { ok: true, place: { sceneId: scene.id, block: -1, start: 0, end: 0, title: "scene" } };
+  const blocks = anchor.note !== undefined ? scene.notes?.find((n) => n.label === anchor.note)?.paragraphs : scene.paragraphs;
+  if (!blocks) return { ok: false, reason: t("the footnote no longer exists") };
+  const needle = anchor.aroundBefore + anchor.text + anchor.aroundAfter;
+  if (!needle) return { ok: false, reason: t("there is no text to find the place") };
+  const lead = anchor.aroundBefore.length;
+  let hits = hitsIn(blocks, needle, lead, anchor.text.length);
+  if (hits.length > 1 && anchor.paragraph !== undefined) {
+    const near = hits.filter((h) => h.block === anchor.paragraph);
+    if (near.length === 1) hits = near;
+  }
+  if (hits.length !== 1) return { ok: false, reason: hits.length ? t("this passage appears several times in the scene") : t("the passage has changed since the comment") };
+  const h = hits[0];
+  return { ok: true, place: { sceneId: scene.id, block: h.block, start: h.at + lead, end: h.at + lead + anchor.text.length, ...(anchor.note !== undefined ? { note: anchor.note } : {}) } };
 }
 
 /** The paragraphs of a change of whole paragraphs: separated by a blank line, an empty one written `&nbsp;`. */

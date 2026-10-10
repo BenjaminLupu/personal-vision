@@ -23,6 +23,7 @@ import { filenameFor } from "./plan";
 import { clearGlobalUndo } from "$lib/search/apply";
 import { exchange } from "$lib/stores/exchange.svelte";
 import { directEdits } from "$lib/stores/directEdits.svelte";
+import { comments } from "$lib/stores/comments.svelte";
 import { recent } from "$lib/stores/recent.svelte";
 import { splitPath } from "./recent";
 import * as api from "./api";
@@ -56,7 +57,9 @@ async function load(info: api.ProjectInfo) {
   doc.loadProject({ path: info.path, name: info.name, provider: info.provider }, chapters, numbering, parseProjectMeta(info.meta), info.meta);
   exchange.reset();
   directEdits.clear();
+  comments.reset();
   await exchange.refresh().catch(() => {}); // what Claude left or is doing
+  await comments.load();
   const unreadable = chapters.filter((c) => c.note).length;
   if (warning) toast.show(warning);
   else if (unreadable) toast.show(tn(unreadable, "{n} chapter cannot be read (not a UTF-8 file?).", "{n} chapters cannot be read (not UTF-8 files?)."));
@@ -205,6 +208,7 @@ export async function closeProject() {
   save.reset();
   exchange.reset();
   directEdits.clear();
+  comments.reset();
 }
 
 /** Folds a change made outside the app into the open project. */
@@ -216,10 +220,15 @@ async function syncExternal(paths: string[]) {
   const changed: { chapter: Chapter; text: string }[] = [];
 
   let exchangeChanged = false;
+  let commentsChanged = false;
   for (const path of paths) {
     if (path === "resources/styles.yaml") continue;
     if (path.startsWith("resources/ai/")) {
       exchangeChanged = true; // Claude's files: read together once the others are dealt with
+      continue;
+    }
+    if (path === "resources/comments.yaml") {
+      commentsChanged = true; // read again below, once the other files are dealt with
       continue;
     }
     if (path === "resources/project.yaml") {
@@ -246,6 +255,7 @@ async function syncExternal(paths: string[]) {
   }
 
   if (exchangeChanged) await exchange.refresh();
+  if (commentsChanged) await comments.reload();
   // a chapter that changes while Claude is at work (or has just finished) was not changed through the proposals
   const behindProposals = exchange.claudeWindow();
 

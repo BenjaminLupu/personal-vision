@@ -570,4 +570,20 @@ mod tests {
         assert_eq!(fs::read_to_string(root.join("01-a.md")).unwrap(), "changé");
         assert!(!root.join("02-b.md").exists());
     }
+
+    #[test]
+    fn a_file_of_resources_is_read_written_and_removed_by_its_plain_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        assert_eq!(read_resource(root, "comments.yaml"), None);
+        write_resource(root, "comments.yaml", "\u{feff}version: 1\n").unwrap();
+        assert_eq!(read_resource(root, "comments.yaml").as_deref(), Some("version: 1\n")); // (the byte order mark is dropped)
+        // (a name that is not a plain file of resources/ is not read, and not removed)
+        assert_eq!(read_resource(root, "../project.yaml"), None);
+        assert_eq!(read_resource(root, ".hidden"), None);
+        assert!(remove_resource(root, "../x").is_err());
+        remove_resource(root, "comments.yaml").unwrap();
+        remove_resource(root, "comments.yaml").unwrap(); // (already gone: fine)
+        assert_eq!(read_resource(root, "comments.yaml"), None);
+    }
 }

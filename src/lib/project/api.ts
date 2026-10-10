@@ -71,6 +71,10 @@ export async function pickSkillFile(): Promise<string | null> {
 /** The novel as a Word file (see src/lib/export/docx.ts for what `model` holds). */
 export const exportDocx = (path: string, model: unknown) => invoke<void>("export_docx", { path, export: model });
 
+/** The comments of the project: the text of `resources/comments.yaml` (null: there is none). */
+export const readComments = () => invoke<string | null>("read_comments");
+export const writeComments = (text: string) => invoke<void>("write_comments", { text });
+
 /** The Word template of the project: its styles and the text of the file of the roles (null: no template). */
 export type ExportTemplateInfo = { styles: { id: string; name: string; kind: string; basedOn?: string | null; numbered: boolean }[]; roles: string | null };
 export const exportTemplate = () => invoke<ExportTemplateInfo | null>("export_template");

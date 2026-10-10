@@ -244,6 +244,21 @@ fn export_template(state: State<AppState>) -> Result<Option<TemplateInfo>, AppEr
     template_info(&open.root)
 }
 
+/// The comments of the project (BACKLOG.md, B32): the text of `resources/comments.yaml`, when it is there.
+#[tauri::command]
+fn read_comments(state: State<AppState>) -> Result<Option<String>, AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    Ok(project::read_resource(&open.root, "comments.yaml"))
+}
+
+#[tauri::command]
+fn write_comments(text: String, state: State<AppState>) -> Result<(), AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    project::write_resource(&open.root, "comments.yaml", &text)
+}
+
 /// Keeps a copy of a Word document in the project as its template for the export.
 #[tauri::command]
 fn choose_export_template(source: String, state: State<AppState>) -> Result<Option<TemplateInfo>, AppError> {
@@ -321,7 +336,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, set_chapters_readonly, export_template, choose_export_template, remove_export_template, write_export_styles, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, read_text_file, open_project_folder, open_document, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, set_chapters_readonly, export_template, read_comments, write_comments, choose_export_template, remove_export_template, write_export_styles, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, read_text_file, open_project_folder, open_document, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -1641,3 +1641,18 @@ msgid "{n} chapter title was read from the line that follows an empty chapter pa
 msgid_plural "{n} chapter titles were read from the line that follows an empty chapter paragraph."
 msgstr[0] "{n} titre de chapitre a été lu sur la ligne qui suit un paragraphe de chapitre vide."
 msgstr[1] "{n} titres de chapitre ont été lus sur la ligne qui suit un paragraphe de chapitre vide."
+
+msgid "the file of the comments is not valid YAML: {error}"
+msgstr "le fichier des commentaires n’est pas un YAML valide : {error}"
+
+msgid "the file of the comments has no list of comments"
+msgstr "le fichier des commentaires n’a pas de liste de commentaires"
+
+msgid "comment {n} of the file is not read (no author, no place, or an id already used)"
+msgstr "le commentaire {n} du fichier n’est pas lu (pas d’auteur, pas de lieu, ou un identifiant déjà pris)"
+
+msgid "the footnote no longer exists"
+msgstr "la note n’existe plus"
+
+msgid "the passage has changed since the comment"
+msgstr "le passage a changé depuis le commentaire"
