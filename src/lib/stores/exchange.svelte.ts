@@ -7,6 +7,7 @@ import { applyChange, blocksOf, insertCall, locate, type Place } from "$lib/exch
 import { callLabels, newLabel, withoutCall } from "$lib/project/notes";
 import {
   decisionKey,
+  claudeWindowOpen,
   lockHeld,
   parseAck,
   parseBatch,
@@ -64,6 +65,10 @@ class ExchangeStore {
 
   private ticker: ReturnType<typeof setInterval> | undefined;
   private sweeping = false;
+  /** When Claude last held its lock (0: never this time): a chapter that changes within a minute of it was written behind the proposals. */
+  private lastHeld = 0;
+  /** Whether the chapter files are read-only now (null: not known yet, for this project). */
+  private protectedFiles: boolean | null = null;
   private wasLocked = false;
   /** The proposals already seen, so that only a new one counts as an arrival; the first reading of a project only takes stock. */
   private known = new Set<string>();
@@ -77,6 +82,11 @@ class ExchangeStore {
   /** Claude is working on the text: it is read-only. */
   get locked(): boolean {
     return lockHeld(this.lock, this.now) && !this.takenOver(this.lock);
+  }
+
+  /** Claude is at work, or just was: a change of a chapter file now was not made through the proposals. */
+  claudeWindow(): boolean {
+    return claudeWindowOpen(this.lock, this.lastHeld, Date.now());
   }
 
   /** Every proposal not yet decided, with where it belongs now (or why it no longer belongs anywhere). */
@@ -246,7 +256,9 @@ class ExchangeStore {
   /** Notices when Claude's work on the text starts or ends. */
   private settle() {
     this.now = Date.now();
+    if (lockHeld(this.lock, this.now)) this.lastHeld = this.now;
     const locked = this.locked;
+    this.protect(locked);
     if (locked) {
       this.wasLock = this.lock;
       this.ending = null;
@@ -256,6 +268,32 @@ class ExchangeStore {
       this.ending = { task: lock?.task ?? "", how };
     }
     this.wasLocked = locked;
+  }
+
+  /**
+   * While Claude holds its lock the chapter files are read-only, so that a write that does not go through the proposals is
+   * refused by the system and Claude sees it at once; they are writable again when the lock is lifted, run out, or taken back.
+   * Done once per change (and once when a project is opened, so that a file left read-only by a crash is freed).
+   */
+  private protect(locked: boolean) {
+    if (!api.inTauri() || !doc.project || this.protectedFiles === locked) return;
+    this.protectedFiles = locked;
+    const names = doc.chapters.filter((c) => !c.unloaded && c.filename).map((c) => c.filename!);
+    void api.setChaptersReadOnly(names, locked).catch(() => {
+      this.protectedFiles = null; // (tried again at the next reading)
+    });
+  }
+
+  /** Frees the chapter files before the project (or the window) is closed: none is left read-only. */
+  async release() {
+    if (this.protectedFiles !== true || !api.inTauri() || !doc.project) return;
+    this.protectedFiles = false;
+    const names = doc.chapters.filter((c) => !c.unloaded && c.filename).map((c) => c.filename!);
+    try {
+      await api.setChaptersReadOnly(names, false);
+    } catch {
+      /* it is done again when the project is opened */
+    }
   }
 
   /** "Reprendre la main": tells Claude to stop (it reads this before each deposit), and the text is the author's again. */
@@ -370,6 +408,8 @@ class ExchangeStore {
     this.wasLock = null;
     this.acknowledged = "";
     this.warned.clear();
+    this.lastHeld = 0;
+    this.protectedFiles = null;
   }
 }
 

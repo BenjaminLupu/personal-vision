@@ -66,6 +66,40 @@ pub fn read_chapter(root: &Path, provider: &dyn SyncProvider, name: &str, force:
     Ok(text.strip_prefix('\u{feff}').map(str::to_owned).unwrap_or(text))
 }
 
+/// Makes a file writable again when it is read-only (the application made its chapters read-only while Claude held its
+/// lock): the application is the one that is always allowed to write them, and a rename over a read-only file is refused.
+fn make_writable(path: &Path) {
+    if let Ok(meta) = fs::metadata(path) {
+        let mut permissions = meta.permissions();
+        if permissions.readonly() {
+            #[allow(clippy::permissions_set_readonly_false)]
+            permissions.set_readonly(false);
+            let _ = fs::set_permissions(path, permissions);
+        }
+    }
+}
+
+/// Makes chapter files read-only, or writable again. While Claude holds its lock the text is not to be changed behind the
+/// proposals: a write by anything else is then refused by the system, and Claude sees it at once. Names that are not
+/// chapters are refused; a file that is not there is passed over. Says how many files were changed.
+pub fn set_chapters_readonly(root: &Path, names: &[String], readonly: bool) -> Result<usize, AppError> {
+    let mut changed = 0;
+    for name in names {
+        let path = chapter_path(root, name)?;
+        let Ok(meta) = fs::metadata(&path) else { continue };
+        let mut permissions = meta.permissions();
+        if permissions.readonly() == readonly {
+            continue;
+        }
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(readonly);
+        if fs::set_permissions(&path, permissions).is_ok() {
+            changed += 1;
+        }
+    }
+    Ok(changed)
+}
+
 /// Writes a chapter without ever leaving a half-written file: the text goes to
 /// a temporary file in the same folder, which then replaces the original.
 pub fn write_chapter(root: &Path, name: &str, text: &str) -> Result<(), AppError> {
@@ -76,6 +110,7 @@ pub fn write_chapter(root: &Path, name: &str, text: &str) -> Result<(), AppError
         file.write_all(text.as_bytes())?;
         file.sync_all()?;
     }
+    make_writable(&path);
     if let Err(e) = fs::rename(&tmp, &path) {
         let _ = fs::remove_file(&tmp);
         return Err(e.into());
@@ -171,6 +206,7 @@ pub fn apply_changes(root: &Path, changes: &Changes) -> Result<(), AppError> {
     // renaming over an existing file replaces it, so chapters can swap names
     let mut first_error = None;
     for (tmp, target) in temps {
+        make_writable(&target);
         if let Err(e) = fs::rename(&tmp, &target) {
             let _ = fs::remove_file(&tmp);
             first_error.get_or_insert(e);
@@ -182,6 +218,7 @@ pub fn apply_changes(root: &Path, changes: &Changes) -> Result<(), AppError> {
 
     let targets: HashSet<&str> = changes.write.iter().map(|w| w.filename.as_str()).collect();
     for r in changes.remove.iter().filter(|r| !targets.contains(r.as_str())) {
+        make_writable(&root.join(r));
         match fs::remove_file(root.join(r)) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -475,5 +512,42 @@ mod tests {
         assert_eq!(clean_path(PathBuf::from(r"\\?\C:\Users\x")), PathBuf::from(r"C:\Users\x"));
         assert_eq!(clean_path(PathBuf::from(r"\\?\UNC\srv\share")), PathBuf::from(r"\\?\UNC\srv\share"));
         assert_eq!(clean_path(PathBuf::from(r"C:\Users\x")), PathBuf::from(r"C:\Users\x"));
+    }
+
+    #[test]
+    fn chapters_are_made_read_only_and_writable_again_and_only_chapters() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::write(root.join("01-a.md"), "un").unwrap();
+        fs::write(root.join("02-b.md"), "deux").unwrap();
+        let names = vec!["01-a.md".to_string(), "02-b.md".to_string(), "03-absent.md".to_string()];
+        assert_eq!(set_chapters_readonly(root, &names, true).unwrap(), 2);
+        assert!(fs::metadata(root.join("01-a.md")).unwrap().permissions().readonly());
+        // a write by something else is refused
+        assert!(fs::write(root.join("01-a.md"), "autre").is_err());
+        // the application's own write goes through
+        write_chapter(root, "01-a.md", "nouveau").unwrap();
+        assert_eq!(fs::read_to_string(root.join("01-a.md")).unwrap(), "nouveau");
+        // already as asked: nothing to do
+        assert_eq!(set_chapters_readonly(root, &names, true).unwrap(), 1);
+        assert_eq!(set_chapters_readonly(root, &names, false).unwrap(), 2);
+        assert!(!fs::metadata(root.join("02-b.md")).unwrap().permissions().readonly());
+        // what is not a chapter name is refused
+        assert!(set_chapters_readonly(root, &["../x.md".to_string()], true).is_err());
+        assert!(set_chapters_readonly(root, &["notes.txt".to_string()], true).is_err());
+    }
+
+    #[test]
+    fn a_structure_change_goes_through_over_read_only_chapters() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::write(root.join("01-a.md"), "un").unwrap();
+        fs::write(root.join("02-b.md"), "deux").unwrap();
+        let names = vec!["01-a.md".to_string(), "02-b.md".to_string()];
+        set_chapters_readonly(root, &names, true).unwrap();
+        let changes = Changes { write: vec![FileWrite { filename: "01-a.md".into(), text: "changé".into() }], remove: vec!["02-b.md".into()], archive: vec![] };
+        apply_changes(root, &changes).unwrap();
+        assert_eq!(fs::read_to_string(root.join("01-a.md")).unwrap(), "changé");
+        assert!(!root.join("02-b.md").exists());
     }
 }

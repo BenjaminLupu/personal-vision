@@ -55,6 +55,8 @@ export type ExchangeFiles = {
 export const readExchange = () => invoke<ExchangeFiles>("read_exchange");
 export const writeExchange = (name: string, text: string) => invoke<void>("write_exchange", { name, text });
 export const deleteExchange = (name: string) => invoke<void>("delete_exchange", { name });
+/** Makes the chapters read-only while Claude holds its lock, and writable again after; says how many files were changed. */
+export const setChaptersReadOnly = (names: string[], readonly: boolean) => invoke<number>("set_chapters_readonly", { names, readonly });
 /** Removes the lock of Claude if it has run out; says whether a file was removed. */
 export const sweepLock = () => invoke<boolean>("sweep_lock");
 /** A batch whose changes are all decided leaves `proposals/` for `archive/`. */

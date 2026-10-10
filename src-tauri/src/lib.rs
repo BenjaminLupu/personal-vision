@@ -178,6 +178,14 @@ fn write_exchange(name: String, text: String, state: State<AppState>) -> Result<
     exchange::write(&open.root, &name, &text)
 }
 
+/// Makes the chapters read-only while Claude holds its lock, and writable again afterwards (see `project::set_chapters_readonly`).
+#[tauri::command]
+fn set_chapters_readonly(names: Vec<String>, readonly: bool, state: State<AppState>) -> Result<usize, AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    project::set_chapters_readonly(&open.root, &names, readonly)
+}
+
 #[tauri::command]
 fn delete_exchange(name: String, state: State<AppState>) -> Result<(), AppError> {
     let guard = state.project.lock().unwrap();
@@ -257,7 +265,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, read_text_file, open_project_folder, open_document, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, set_chapters_readonly, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, read_text_file, open_project_folder, open_document, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

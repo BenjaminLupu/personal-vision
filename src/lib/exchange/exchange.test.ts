@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decisionKey, lockHeld, parseAck, parseBatch, parseDecisions, parseHandled, parseLock, serializeAck, serializeDecisions } from "./format";
+import { CLAUDE_GRACE_MS, claudeWindowOpen, decisionKey, lockHeld, parseAck, parseBatch, parseDecisions, parseHandled, parseLock, serializeAck, serializeDecisions } from "./format";
 import { applyChange, findScene, locate, parseSceneLabel, replaceRange } from "./locate";
 
 const NOW = Date.parse("2026-10-03T14:05:00+02:00");
@@ -273,5 +273,27 @@ describe("the changes of Word documents that were dealt with", () => {
     expect(parseDecisions(text)).toEqual({ "lot/c1": "accepted" });
     expect(parseHandled(serializeDecisions({}))).toEqual([]); // (nothing written when there is nothing)
     expect(serializeDecisions({})).not.toContain("word");
+  });
+});
+
+describe("the moment when a change of a chapter was not made through the proposals", () => {
+  const lock = { session: "a1f3", by: "Claude", task: "x", started: "2026-10-03T14:02:11+02:00", expires: "2026-10-03T14:12:11+02:00" };
+  const held = Date.parse("2026-10-03T14:05:00+02:00");
+  const after = (ms: number) => Date.parse("2026-10-03T14:12:11+02:00") + ms;
+
+  it("is open while Claude holds its lock", () => {
+    expect(claudeWindowOpen(lock, 0, held)).toBe(true);
+  });
+
+  it("stays open for a minute after the lock was lifted or ran out, and then closes", () => {
+    const lastHeld = Date.parse("2026-10-03T14:12:00+02:00");
+    expect(claudeWindowOpen(null, lastHeld, lastHeld + 1000)).toBe(true);
+    expect(claudeWindowOpen(lock, lastHeld, after(CLAUDE_GRACE_MS - 1000 - 11_000))).toBe(true);
+    expect(claudeWindowOpen(null, lastHeld, lastHeld + CLAUDE_GRACE_MS)).toBe(false);
+  });
+
+  it("is not open when Claude never held a lock", () => {
+    expect(claudeWindowOpen(null, 0, held)).toBe(false);
+    expect(claudeWindowOpen(lock, 0, after(1000))).toBe(false);
   });
 });

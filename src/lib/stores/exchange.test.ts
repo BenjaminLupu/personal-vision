@@ -7,7 +7,8 @@ const files = vi.hoisted(() => ({
   decisions: null as string | null,
   proposals: [] as { name: string; text: string }[],
   archived: [] as string[],
-  writes: [] as { name: string; text: string }[]
+  writes: [] as { name: string; text: string }[],
+  readOnly: [] as { names: string[]; readonly: boolean }[]
 }));
 vi.mock("$lib/project/api", () => ({
   inTauri: () => true,
@@ -18,7 +19,9 @@ vi.mock("$lib/project/api", () => ({
     if (name === "lock-ack.yaml") files.ack = text;
     if (name === "decisions.yaml") files.decisions = text;
   },
-  archiveBatch: async (name: string) => void files.archived.push(name)
+  archiveBatch: async (name: string) => void files.archived.push(name),
+  setChaptersReadOnly: async (names: string[], readonly: boolean) => void files.readOnly.push({ names, readonly }),
+  sweepLock: async () => false
 }));
 
 import { exchange } from "./exchange.svelte";
@@ -75,7 +78,7 @@ function openProject() {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
-  Object.assign(files, { lock: null, ack: null, decisions: null, proposals: [], archived: [], writes: [] });
+  Object.assign(files, { lock: null, ack: null, decisions: null, proposals: [], archived: [], writes: [], readOnly: [] });
   exchange.reset();
   openProject();
 });
@@ -93,6 +96,23 @@ describe("Claude's lock", () => {
     expect(files.ack).toContain("state: locked");
     await exchange.refresh();
     expect(files.writes.filter((w) => w.name === "lock-ack.yaml")).toHaveLength(1);
+  });
+
+  it("makes the chapter files read-only while it is held, and writable again after", async () => {
+    await exchange.refresh();
+    expect(files.readOnly).toEqual([{ names: ["01-la-traversee.md"], readonly: false }]); // (a file left read-only by a crash is freed)
+    files.lock = lockText("2026-10-03T14:05:30+02:00");
+    await exchange.refresh();
+    expect(files.readOnly.at(-1)).toEqual({ names: ["01-la-traversee.md"], readonly: true });
+    await exchange.refresh();
+    expect(files.readOnly).toHaveLength(2); // (once per change)
+    await exchange.takeBack();
+    expect(files.readOnly.at(-1)).toEqual({ names: ["01-la-traversee.md"], readonly: false });
+    expect(exchange.claudeWindow()).toBe(true); // (a change of a chapter just now was made while Claude worked)
+    await vi.advanceTimersByTimeAsync(31_000); // (the lock has run out)
+    expect(exchange.claudeWindow()).toBe(true); // (still a minute)
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(exchange.claudeWindow()).toBe(false);
   });
 
   it("is lifted when Claude removes it, and the end is noted", async () => {

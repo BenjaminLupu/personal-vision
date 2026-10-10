@@ -67,6 +67,15 @@ export function parseLock(text: string | null | undefined): Lock | null {
 /** A lock is held until its expiry; Claude pushes it back at each step, so one that ran out was abandoned. */
 export const lockHeld = (lock: Lock | null, now: number = Date.now()): boolean => !!lock && Date.parse(lock.expires) > now;
 
+/** How long after a lock a change of a chapter still counts as made while Claude was working (the files arrive a moment later). */
+export const CLAUDE_GRACE_MS = 60_000;
+
+/**
+ * Whether Claude is, or has just been, at work on the text: it holds its lock, or held it less than a minute ago (`lastHeld`,
+ * a time, 0 for never). A change of a chapter file at that moment was not made through the proposals.
+ */
+export const claudeWindowOpen = (lock: Lock | null, lastHeld: number, now: number = Date.now()): boolean => lockHeld(lock, now) || (lastHeld > 0 && now - lastHeld < CLAUDE_GRACE_MS);
+
 export function parseAck(text: string | null | undefined): Ack | null {
   const o = read(text);
   if (!o) return null;

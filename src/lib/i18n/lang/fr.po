@@ -1521,3 +1521,32 @@ msgid "{n} proposal on the same words as another"
 msgid_plural "{n} proposals on the same words as another"
 msgstr[0] "{n} proposition sur les mêmes mots qu’une autre"
 msgstr[1] "{n} propositions sur les mêmes mots qu’une autre"
+
+msgid "A chapter was changed directly while Claude was working."
+msgid_plural "{n} chapters were changed directly while Claude was working."
+msgstr[0] "Un chapitre a été modifié directement pendant que Claude travaillait."
+msgstr[1] "{n} chapitres ont été modifiés directement pendant que Claude travaillait."
+
+msgid "It did not go through the proposals: {files}."
+msgstr "Cela n’est pas passé par les propositions : {files}."
+
+msgid "Restore the previous text"
+msgstr "Remettre le texte d’avant"
+
+msgid "Keep the changes"
+msgstr "Garder les modifications"
+
+msgid "Put back the text that these chapters had before Claude wrote in them? What Claude wrote directly will be lost."
+msgstr "Remettre le texte que ces chapitres avaient avant que Claude y écrive ? Ce que Claude a écrit directement sera perdu."
+
+msgid "Restore"
+msgstr "Remettre"
+
+msgid "The previous text is back."
+msgstr "Le texte d’avant est revenu."
+
+msgid "“{file}” has been edited since: it is not restored."
+msgstr "« {file} » a été modifié depuis : il n’est pas remis."
+
+msgid "Files of the project were created or removed while Claude was working, without going through the proposals."
+msgstr "Des fichiers du projet ont été créés ou supprimés pendant que Claude travaillait, sans passer par les propositions."

@@ -22,6 +22,7 @@ import { parseProjectMeta, serializeProjectMeta, type TextLanguage } from "./met
 import { filenameFor } from "./plan";
 import { clearGlobalUndo } from "$lib/search/apply";
 import { exchange } from "$lib/stores/exchange.svelte";
+import { directEdits } from "$lib/stores/directEdits.svelte";
 import { recent } from "$lib/stores/recent.svelte";
 import { splitPath } from "./recent";
 import * as api from "./api";
@@ -54,6 +55,7 @@ async function load(info: api.ProjectInfo) {
   const chapters = await Promise.all(info.chapters.map((f) => readOne(f, numbering)));
   doc.loadProject({ path: info.path, name: info.name, provider: info.provider }, chapters, numbering, parseProjectMeta(info.meta), info.meta);
   exchange.reset();
+  directEdits.clear();
   await exchange.refresh().catch(() => {}); // what Claude left or is doing
   const unreadable = chapters.filter((c) => c.note).length;
   if (warning) toast.show(warning);
@@ -68,6 +70,7 @@ export async function openProject(path: string): Promise<boolean> {
     toast.show(t("Opening cancelled: some changes could not be saved."));
     return false;
   }
+  await exchange.release(); // (no chapter of the project being left stays read-only)
   try {
     const info = await api.openProjectAt(path);
     await load(info);
@@ -195,11 +198,13 @@ export async function closeProject() {
     toast.show(t("Closing cancelled: some changes could not be saved."));
     return;
   }
+  await exchange.release();
   await api.closeProject(); // releases the lock on the folder and stops watching it
   doc.reset();
   clearGlobalUndo();
   save.reset();
   exchange.reset();
+  directEdits.clear();
 }
 
 /** Folds a change made outside the app into the open project. */
@@ -241,6 +246,8 @@ async function syncExternal(paths: string[]) {
   }
 
   if (exchangeChanged) await exchange.refresh();
+  // a chapter that changes while Claude is at work (or has just finished) was not changed through the proposals
+  const behindProposals = exchange.claudeWindow();
 
   if (structural && !paths.includes("resources/styles.yaml")) {
     // our own structure changes also show up as files appearing and disappearing:
@@ -250,6 +257,7 @@ async function syncExternal(paths: string[]) {
   }
 
   if (structural) {
+    if (behindProposals) toast.show(t("Files of the project were created or removed while Claude was working, without going through the proposals."), { lasts: 10000 });
     if (doc.hasUnsaved) {
       toast.show(t("Project files changed elsewhere: save, then reopen the project (Ctrl+O)."));
     } else if (await openProject(project.path)) {
@@ -267,10 +275,40 @@ async function syncExternal(paths: string[]) {
         continue;
       }
     }
+    const before = chapter.savedText;
     const parsed = parseChapter(text, doc.numbering);
     doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), text, parsed.raw === true);
-    toast.show(t("“{file}” reloaded: changed outside the application.", { file: chapter.filename ?? "" }));
+    if (behindProposals && before !== undefined) {
+      // kept with its previous text, so that the author can put it back (the banner of the page says it)
+      directEdits.note(chapter.filename ?? "", before);
+    } else {
+      toast.show(t("“{file}” reloaded: changed outside the application.", { file: chapter.filename ?? "" }));
+    }
   }
+}
+
+/** Puts back the text that the chapters had before Claude wrote in them directly (the banner of the page offers it). */
+export async function undoDirectEdits() {
+  const left: typeof directEdits.list = [];
+  for (const edit of directEdits.list) {
+    const chapter = doc.chapters.find((c) => c.filename === edit.filename);
+    if (!chapter || chapter.unloaded) continue;
+    if (chapter.dirty) {
+      toast.show(t("“{file}” has been edited since: it is not restored.", { file: edit.filename }));
+      left.push(edit);
+      continue;
+    }
+    try {
+      await api.writeChapter(edit.filename, edit.before);
+      const parsed = parseChapter(edit.before, doc.numbering);
+      doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), edit.before, parsed.raw === true);
+    } catch (e) {
+      toast.show(api.describeError(e));
+      left.push(edit);
+    }
+  }
+  directEdits.list = left;
+  if (!left.length) toast.show(t("The previous text is back."));
 }
 
 /** Opens the folder given on the command line, if any, follows changes made
@@ -297,7 +335,10 @@ export async function startProjectSession(): Promise<() => void> {
     if (!doc.hasUnsaved && !exchange.locked) return;
     event.preventDefault();
     if (!(await confirmLeaving(t("Close anyway")))) return;
-    if (!doc.hasUnsaved || (await save.saveAll()) || (await api.askQuitAnyway())) await win.destroy();
+    if (!doc.hasUnsaved || (await save.saveAll()) || (await api.askQuitAnyway())) {
+      await exchange.release(); // (the chapters are not left read-only)
+      await win.destroy();
+    }
   });
 
   return () => {

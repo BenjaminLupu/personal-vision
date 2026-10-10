@@ -19,6 +19,7 @@
   import * as api from "$lib/project/api";
   import SceneEditor from "./SceneEditor.svelte";
   import ClaudeBanner from "./ClaudeBanner.svelte";
+  import DirectEditBanner from "./DirectEditBanner.svelte";
   import ChangeGutter from "./ChangeGutter.svelte";
   import ChangePopover from "./ChangePopover.svelte";
   import EditableTitle from "./EditableTitle.svelte";
@@ -230,6 +231,7 @@
     </div>
   {:else}
   <ClaudeBanner />
+  <DirectEditBanner />
   <article class="paper" lang={doc.language} style:--zoom={formatState.screenZoom / 100}>
     <div class="top-sentinel" bind:this={topSentinel}></div>
     <ChangeGutter />
