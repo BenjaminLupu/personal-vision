@@ -7,6 +7,7 @@ mod instance_lock;
 mod project;
 mod skill;
 mod sync_provider;
+mod template;
 mod watcher;
 
 use error::AppError;
@@ -208,10 +209,65 @@ fn archive_batch(name: String, state: State<AppState>) -> Result<(), AppError> {
     exchange::archive(&open.root, &name)
 }
 
-/// Writes the novel as a `.docx` at `path` (what goes in it is worked out by the interface).
+/// Writes the novel as a `.docx` at `path` (what goes in it is worked out by the interface). When the export asks for the
+/// styles of the template of the project, they are those of its copy in `resources/`.
 #[tauri::command]
-fn export_docx(path: String, export: docx::Export) -> Result<(), AppError> {
-    docx::write(std::path::Path::new(&path), &export)
+fn export_docx(path: String, export: docx::Export, state: State<AppState>) -> Result<(), AppError> {
+    let template = if export.template.is_some() {
+        let guard = state.project.lock().unwrap();
+        let open = guard.as_ref().ok_or_else(no_project)?;
+        template::load(&open.root)?
+    } else {
+        None
+    };
+    docx::write(std::path::Path::new(&path), &export, template.as_ref())
+}
+
+/// What the interface needs to know of the Word template of the project (null: there is none): the file's styles and the
+/// text of the file that says which style is used for each role of the novel.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TemplateInfo {
+    styles: Vec<template::TemplateStyle>,
+    /// The text of `resources/export-styles.yaml`, when there is one.
+    roles: Option<String>,
+}
+
+fn template_info(root: &std::path::Path) -> Result<Option<TemplateInfo>, AppError> {
+    Ok(template::load(root)?.map(|t| TemplateInfo { styles: t.styles, roles: project::read_resource(root, "export-styles.yaml") }))
+}
+
+#[tauri::command]
+fn export_template(state: State<AppState>) -> Result<Option<TemplateInfo>, AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    template_info(&open.root)
+}
+
+/// Keeps a copy of a Word document in the project as its template for the export.
+#[tauri::command]
+fn choose_export_template(source: String, state: State<AppState>) -> Result<Option<TemplateInfo>, AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    template::install(&open.root, std::path::Path::new(&source))?;
+    template_info(&open.root)
+}
+
+/// Takes the template (and the file of its styles) out of the project.
+#[tauri::command]
+fn remove_export_template(state: State<AppState>) -> Result<(), AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    template::remove(&open.root)?;
+    project::remove_resource(&open.root, "export-styles.yaml")
+}
+
+/// Writes the file that says which style of the template each role of the novel uses.
+#[tauri::command]
+fn write_export_styles(text: String, state: State<AppState>) -> Result<(), AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    project::write_resource(&open.root, "export-styles.yaml", &text)
 }
 
 /// Writes the skill for Claude Desktop (a zip to import in Claude's settings) at `path`.
@@ -265,7 +321,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, set_chapters_readonly, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, read_text_file, open_project_folder, open_document, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, set_chapters_readonly, export_template, choose_export_template, remove_export_template, write_export_styles, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, read_text_file, open_project_folder, open_document, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

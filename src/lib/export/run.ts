@@ -12,6 +12,7 @@ import { parseChapter } from "$lib/project/markdown";
 import * as api from "$lib/project/api";
 import { proofingOf } from "$lib/project/meta";
 import { buildExport, type ExportChapter } from "./docx";
+import { conformance, guessRoles, parseRoles, resolveTemplate, templateName, type ResolvedTemplate, type TemplateReport } from "./template";
 import { withProposals, wordDate, type ProposalInput, type ProposalReport } from "./proposals";
 
 /** A file name that every system accepts. */
@@ -59,6 +60,19 @@ export async function exportDocx() {
     choice = asked;
   }
 
+  // the Word template of the project, when it has one: the document is written with its styles (the file of the roles says which)
+  let styles: { template: ResolvedTemplate; report: TemplateReport; name: string } | null = null;
+  try {
+    const info = await api.exportTemplate();
+    if (info) {
+      const roles = info.roles ? parseRoles(info.roles) : guessRoles(info.styles);
+      styles = { ...resolveTemplate(info.styles, roles), name: templateName(info.roles) || "export-template.docx" };
+    }
+  } catch (e) {
+    toast.show(t("The Word template of the project cannot be used — {error}", { error: api.describeError(e) }));
+    return;
+  }
+
   try {
     const chapters: ExportChapter[] = [];
     for (const c of doc.chapters) {
@@ -67,7 +81,7 @@ export async function exportDocx() {
         chapters.push({ name: parsed.name, scenes: parsed.scenes, raw: parsed.raw });
       } else chapters.push({ name: c.name, scenes: c.scenes, raw: c.raw });
     }
-    let model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters }, settings.author, proofingOf(doc.language));
+    let model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters, template: styles?.template }, settings.author, proofingOf(doc.language));
     let included: ProposalReport | null = null;
     if (choice.claude || choice.word) {
       const items: ProposalInput[] = [];
@@ -88,11 +102,16 @@ export async function exportDocx() {
     await api.exportDocx(path, model);
     const file = path.split(/[\\/]/).pop() ?? "";
     // the name of the file is a link: a click opens the document, and the message stays long enough to be reached
-    const how = included?.exported ? ` — ${tn(included.exported, "{n} proposal as a tracked change", "{n} proposals as tracked changes")}` : "";
+    const how = (included?.exported ? ` — ${tn(included.exported, "{n} proposal as a tracked change", "{n} proposals as tracked changes")}` : "") + (styles ? ` — ${t("template “{name}”", { name: styles.name })}` : "");
     toast.show(t("Novel exported: {file}", { file }) + how, {
       lasts: 8000,
       link: { text: file, run: () => void api.openDocument(path).catch((e) => toast.show(t("Cannot open the document — {error}", { error: api.describeError(e) }))) }
     });
+    // the check of the template: a style that it has not got is the text style, said once the document is written
+    if (styles) {
+      const problems = conformance(styles.report);
+      if (problems.length) await api.showMessage([t("Some styles of the template are missing or do not number:"), ...problems.map((l) => `• ${l}`)].join("\n"), t("Export (.docx)"));
+    }
     if (included) {
       const left = leftOut(included);
       if (left.length) await api.showMessage([t("Some proposals are not in the document:"), ...left.map((l) => `• ${l}`)].join("\n"), t("Export (.docx)"));

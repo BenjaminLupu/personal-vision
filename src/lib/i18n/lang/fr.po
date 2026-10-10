@@ -1537,3 +1537,102 @@ msgstr "« {file} » a été modifié depuis : il n’est pas remis."
 
 msgid "Files of the project were created or removed while Claude was working, without going through the proposals."
 msgstr "Des fichiers du projet ont été créés ou supprimés pendant que Claude travaillait, sans passer par les propositions."
+
+msgid "the file of styles is not valid YAML: {error}"
+msgstr "le fichier des styles n’est pas un YAML valide : {error}"
+
+msgid "the file of styles must be a list of “role: style”"
+msgstr "le fichier des styles doit être une liste de « rôle : style »"
+
+msgid "# The styles of the Word template “{file}” that the export uses, one for each role of the novel."
+msgstr "# Les styles du modèle Word « {file} » que l’export utilise, un pour chaque rôle du roman."
+
+msgid "# A style is named as Word shows it (“Heading 1”, “Chapitre”). A role that is left empty uses the text style."
+msgstr "# Un style est nommé comme Word l’affiche (« Titre 1 », « Chapitre »). Un rôle laissé vide utilise le style du texte."
+
+msgid "# The numbers of the chapters and the scenes are Word's: the styles of the template carry them, they are not written in the text."
+msgstr "# Les numéros des chapitres et des scènes sont ceux de Word : les styles du modèle les portent, ils ne sont pas écrits dans le texte."
+
+msgid "the title of the book"
+msgstr "le titre du livre"
+
+msgid "a chapter (its number comes from the style)"
+msgstr "un chapitre (son numéro vient du style)"
+
+msgid "the title of a chapter, in a paragraph after it (leave empty: the title is in the chapter paragraph)"
+msgstr "le titre d’un chapitre, dans un paragraphe qui suit (vide : le titre est dans le paragraphe du chapitre)"
+
+msgid "a scene: its title"
+msgstr "une scène : son titre"
+
+msgid "the paragraphs of the text"
+msgstr "les paragraphes du texte"
+
+msgid "the asterism between two scenes (leave empty: centred text)"
+msgstr "l’astérisme entre deux scènes (vide : texte centré)"
+
+msgid "an item of a list of bullets"
+msgstr "un élément d’une liste à puces"
+
+msgid "the text of a footnote"
+msgstr "le texte d’une note de bas de page"
+
+msgid "the number of a footnote call"
+msgstr "le numéro d’un appel de note"
+
+msgid "The Word template of the project cannot be used — {error}"
+msgstr "Le modèle Word du projet ne peut pas être utilisé — {error}"
+
+msgid "template “{name}”"
+msgstr "modèle « {name} »"
+
+msgid "Some styles of the template are missing or do not number:"
+msgstr "Des styles du modèle manquent ou ne numérotent pas :"
+
+msgid "title of a chapter"
+msgstr "titre d’un chapitre"
+
+msgid "list item"
+msgstr "élément de liste"
+
+msgid "text of a footnote"
+msgstr "texte d’une note"
+
+msgid "number of a footnote call"
+msgstr "numéro d’un appel de note"
+
+msgid "{role}: the style “{style}” is not in the template (the text style is used)"
+msgstr "{role} : le style « {style} » n’est pas dans le modèle (le style du texte est utilisé)"
+
+msgid "{role}: the style does not number by itself (the number is written in the text)"
+msgstr "{role} : le style ne numérote pas tout seul (le numéro est écrit dans le texte)"
+
+msgid "Word export"
+msgstr "Export Word"
+
+msgid "Word template"
+msgstr "Modèle Word"
+
+msgid "None: the export uses the default styles of Word. Choose a .docx whose styles the export will use (the numbers of the chapters and scenes are then Word's)."
+msgstr "Aucun : l’export utilise les styles par défaut de Word. Choisissez un .docx dont l’export utilisera les styles (les numéros des chapitres et des scènes sont alors ceux de Word)."
+
+msgid "“{name}”: the export uses its styles. The file resources/export-styles.yaml, in the project folder, says which style is used for each part."
+msgstr "« {name} » : l’export utilise ses styles. Le fichier resources/export-styles.yaml, dans le dossier du projet, dit quel style sert pour chaque partie."
+
+msgid "Replace…"
+msgstr "Remplacer…"
+
+msgid "Choose…"
+msgstr "Choisir…"
+
+msgid "Remove"
+msgstr "Retirer"
+
+msgid "Replace the Word template of the project? The file of its styles is written again."
+msgstr "Remplacer le modèle Word du projet ? Le fichier de ses styles est écrit de nouveau."
+
+msgid "“{name}” is now the Word template of the project."
+msgstr "« {name} » est maintenant le modèle Word du projet."
+
+msgid "The Word template cannot be used — {error}"
+msgstr "Le modèle Word ne peut pas être utilisé — {error}"

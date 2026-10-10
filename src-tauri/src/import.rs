@@ -107,12 +107,12 @@ struct Style {
 
 type Styles = HashMap<String, Style>;
 
-fn local(name: QName) -> String {
+pub(crate) fn local(name: QName) -> String {
     name.local_name().as_ref().to_string()
 }
 
 /// The value of an attribute (`w:val`), by its local name.
-fn attr(e: &BytesStart, key: &str) -> Option<String> {
+pub(crate) fn attr(e: &BytesStart, key: &str) -> Option<String> {
     e.attributes().flatten().find(|a| a.key.local_name().as_ref() == key).and_then(|a| a.normalized_value(XmlVersion::Implicit1_0).ok().map(|v| v.into_owned()))
 }
 
@@ -121,7 +121,7 @@ fn on(e: &BytesStart) -> bool {
     !matches!(attr(e, "val").as_deref(), Some("0" | "false" | "off"))
 }
 
-fn read_part(zip: &mut zip::ZipArchive<File>, name: &str) -> Option<String> {
+pub(crate) fn read_part(zip: &mut zip::ZipArchive<File>, name: &str) -> Option<String> {
     let mut file = zip.by_name(name).ok()?;
     let mut text = String::new();
     file.read_to_string(&mut text).ok()?;

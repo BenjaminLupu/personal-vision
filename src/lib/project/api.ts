@@ -70,6 +70,14 @@ export async function pickSkillFile(): Promise<string | null> {
 
 /** The novel as a Word file (see src/lib/export/docx.ts for what `model` holds). */
 export const exportDocx = (path: string, model: unknown) => invoke<void>("export_docx", { path, export: model });
+
+/** The Word template of the project: its styles and the text of the file of the roles (null: no template). */
+export type ExportTemplateInfo = { styles: { id: string; name: string; kind: string; basedOn?: string | null; numbered: boolean }[]; roles: string | null };
+export const exportTemplate = () => invoke<ExportTemplateInfo | null>("export_template");
+/** Keeps a copy of a Word document in the project as its template. */
+export const chooseExportTemplate = (source: string) => invoke<ExportTemplateInfo | null>("choose_export_template", { source });
+export const removeExportTemplate = () => invoke<void>("remove_export_template");
+export const writeExportStyles = (text: string) => invoke<void>("write_export_styles", { text });
 export async function pickExportFile(defaultName: string): Promise<string | null> {
   return save({ title: t("Export the novel"), defaultPath: defaultName, filters: [{ name: t("Word document"), extensions: ["docx"] }] });
 }

@@ -280,6 +280,26 @@ pub fn write_resource(root: &Path, name: &str, text: &str) -> Result<(), AppErro
     Ok(())
 }
 
+/// The text of a file of `resources/` (a plain name, no folder), when it is there.
+pub fn read_resource(root: &Path, name: &str) -> Option<String> {
+    if name.contains(['/', '\\', '\0']) || name.starts_with('.') {
+        return None;
+    }
+    let text = fs::read_to_string(root.join("resources").join(name)).ok()?;
+    Some(text.strip_prefix('\u{feff}').map(str::to_owned).unwrap_or(text))
+}
+
+/// Removes a file of `resources/`; one that is not there is fine.
+pub fn remove_resource(root: &Path, name: &str) -> Result<(), AppError> {
+    if name.contains(['/', '\\', '\0']) || name.starts_with('.') {
+        return Err(AppError::new("invalid-name", format!("Nom de fichier invalide : {name}")));
+    }
+    match fs::remove_file(root.join("resources").join(name)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
+}
+
 pub fn read_styles(root: &Path) -> Option<String> {
     fs::read_to_string(root.join("resources").join("styles.yaml")).ok()
 }

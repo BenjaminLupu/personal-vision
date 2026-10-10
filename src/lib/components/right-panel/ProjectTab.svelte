@@ -6,6 +6,53 @@
   import { toast } from "$lib/stores/toast.svelte";
   import * as api from "$lib/project/api";
   import { splitPath } from "$lib/project/recent";
+  import { conformance, guessRoles, parseRoles, resolveTemplate, serializeRoles, templateName } from "$lib/export/template";
+
+  // The Word template of the export: a copy of a .docx kept in the project, whose styles the export writes with.
+  let template = $state<{ name: string; problems: string[] } | null>(null);
+  async function loadTemplate() {
+    if (!doc.project || !api.inTauri()) {
+      template = null;
+      return;
+    }
+    try {
+      const info = await api.exportTemplate();
+      if (!info) {
+        template = null;
+        return;
+      }
+      const roles = info.roles ? parseRoles(info.roles) : guessRoles(info.styles);
+      template = { name: templateName(info.roles) || "export-template.docx", problems: conformance(resolveTemplate(info.styles, roles).report) };
+    } catch (e) {
+      template = { name: "", problems: [api.describeError(e)] };
+    }
+  }
+  $effect(() => {
+    void doc.project?.path;
+    void loadTemplate();
+  });
+  async function chooseTemplate() {
+    const path = await api.pickDocxFile();
+    if (!path) return;
+    if (template && !(await api.confirmAction(t("Replace the Word template of the project? The file of its styles is written again."), t("Replace"), t("Replace")))) return;
+    try {
+      const info = await api.chooseExportTemplate(path);
+      const name = splitPath(path).name;
+      if (info) await api.writeExportStyles(serializeRoles(guessRoles(info.styles), name));
+      await loadTemplate();
+      toast.show(t("“{name}” is now the Word template of the project.", { name }));
+    } catch (e) {
+      toast.show(t("The Word template cannot be used — {error}", { error: api.describeError(e) }));
+    }
+  }
+  async function removeTemplate() {
+    try {
+      await api.removeExportTemplate();
+      await loadTemplate();
+    } catch (e) {
+      toast.show(api.describeError(e));
+    }
+  }
 
   // The folder of the project: its name, where it is, and two buttons (show it in the file manager, copy its path).
   const folder = $derived(doc.project ? splitPath(doc.project.path) : null);
@@ -194,7 +241,45 @@
 
 </div>
 
+<div class="panel-section">
+  <div class="panel-section-label">{t("Word export")}</div>
+  <div class="option">
+    <div class="option-text">
+      <span class="option-label">{t("Word template")}</span>
+      <span class="option-hint">
+        {#if !template}
+          {t("None: the export uses the default styles of Word. Choose a .docx whose styles the export will use (the numbers of the chapters and scenes are then Word's).")}
+        {:else}
+          {t("“{name}”: the export uses its styles. The file resources/export-styles.yaml, in the project folder, says which style is used for each part.", { name: template.name })}
+        {/if}
+      </span>
+      {#if template && template.problems.length}
+        <span class="option-hint problems">
+          {#each template.problems as problem}<span>{problem}</span>{/each}
+        </span>
+      {/if}
+    </div>
+    <div class="template-actions">
+      <button class="btn" disabled={!usable} onclick={() => void chooseTemplate()}>{template ? t("Replace…") : t("Choose…")}</button>
+      {#if template}<button class="btn" onclick={() => void removeTemplate()}>{t("Remove")}</button>{/if}
+    </div>
+  </div>
+</div>
+
 <style>
+  .template-actions {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .problems {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 4px;
+    color: var(--warn);
+  }
   .folder {
     display: flex;
     align-items: center;

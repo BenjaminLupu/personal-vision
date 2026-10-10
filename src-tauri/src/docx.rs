@@ -4,6 +4,7 @@
 //! names; the author's styles of the editor are not used. No template, no images.
 
 use crate::error::AppError;
+use crate::template::Template;
 use serde::Deserialize;
 use std::fmt::Write as _;
 use std::fs;
@@ -89,8 +90,19 @@ pub struct Block {
     pub runs: Vec<Run>,
 }
 
-#[derive(Debug, Deserialize)]
+/// The styles of the template that the notes use (the others are in the blocks: each says its own).
+#[derive(Debug, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplateUse {
+    pub footnote_text: String,
+    pub footnote_reference: String,
+}
+
+#[derive(Debug, Deserialize, Default)]
 pub struct Export {
+    /// Present: the styles are those of the template of the project (`template.rs`), not Word's default ones.
+    #[serde(default)]
+    pub template: Option<TemplateUse>,
     /// The title of the document, for the file's properties (empty: none).
     #[serde(default)]
     pub title: String,
@@ -115,6 +127,26 @@ fn default_language() -> String {
 
 const STYLES: [&str; 9] = ["Normal", "Title", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6", "ListParagraph"];
 
+/// The numbering of our bullets when the template has no list of its own for them (ids that cannot meet the template's).
+const OWN_LIST: u32 = 9001;
+
+/// What the writing of a paragraph needs to know of the styles in use.
+struct Ids<'a> {
+    footnote_text: &'a str,
+    footnote_reference: &'a str,
+    template: Option<&'a Template>,
+}
+
+impl Ids<'_> {
+    fn known(&self, style: &str) -> bool {
+        match self.template {
+            // (a style of ours that the template has not got is added to its styles)
+            Some(t) => t.has(style) || default_definition(style).is_some(),
+            None => STYLES.contains(&style),
+        }
+    }
+}
+
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -134,7 +166,7 @@ fn escape(text: &str) -> String {
 /// The runs of a paragraph: text with its emphasis, a hard break, or the call of a footnote. A run that is a tracked change
 /// is wrapped in `w:ins` (text put in) or `w:del` (text taken out, written as `w:delText`); `revision` gives the next id of a
 /// change. The ends of the range of a comment are marks between the runs, the end followed by the reference to the comment.
-fn runs_xml(runs: &[Run], revision: &mut u32) -> String {
+fn runs_xml(runs: &[Run], revision: &mut u32, ids: &Ids) -> String {
     let mut xml = String::new();
     for run in runs {
         if let Some(mark) = &run.comment {
@@ -153,7 +185,7 @@ fn runs_xml(runs: &[Run], revision: &mut u32) -> String {
         let deleted = tracked.is_some_and(|r| r.kind == "del");
         xml.push_str("<w:r>");
         if let Some(id) = run.note {
-            let _ = write!(xml, "<w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteReference w:id=\"{id}\"/></w:r>");
+            let _ = write!(xml, "<w:rPr><w:rStyle w:val=\"{}\"/></w:rPr><w:footnoteReference w:id=\"{id}\"/></w:r>", escape(ids.footnote_reference));
         } else {
             if run.em || run.strong {
                 xml.push_str("<w:rPr>");
@@ -181,21 +213,22 @@ fn runs_xml(runs: &[Run], revision: &mut u32) -> String {
     xml
 }
 
-fn paragraph(block: &Block, revision: &mut u32) -> Result<String, AppError> {
-    if !STYLES.contains(&block.style.as_str()) {
+fn paragraph(block: &Block, revision: &mut u32, ids: &Ids) -> Result<String, AppError> {
+    if !ids.known(&block.style) {
         return Err(AppError::new("invalid-export", format!("Style inconnu dans l'export : {}", block.style)));
     }
     let mut xml = String::from("<w:p><w:pPr>");
-    if block.bullet {
+    if block.bullet && ids.template.is_none() {
         xml.push_str("<w:pStyle w:val=\"ListParagraph\"/>");
     } else if block.style != "Normal" {
-        let _ = write!(xml, "<w:pStyle w:val=\"{}\"/>", block.style);
+        let _ = write!(xml, "<w:pStyle w:val=\"{}\"/>", escape(&block.style));
     }
     if block.page_break_before {
         xml.push_str("<w:pageBreakBefore/>");
     }
     if block.bullet {
-        xml.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>"); // the one list of bullets of the file
+        let list = if ids.template.is_some() { OWN_LIST } else { 1 };
+        let _ = write!(xml, "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"{list}\"/></w:numPr>"); // the one list of bullets of the file
     }
     if block.center {
         xml.push_str("<w:jc w:val=\"center\"/>");
@@ -206,15 +239,15 @@ fn paragraph(block: &Block, revision: &mut u32) -> Result<String, AppError> {
         let _ = write!(xml, "<w:rPr><w:{} w:id=\"{}\" w:author=\"{}\" w:date=\"{}\"/></w:rPr>", rev.kind, *revision, escape(&rev.author), escape(&rev.date));
     }
     xml.push_str("</w:pPr>");
-    xml.push_str(&runs_xml(&block.runs, revision));
+    xml.push_str(&runs_xml(&block.runs, revision, ids));
     xml.push_str("</w:p>");
     Ok(xml)
 }
 
-fn document_xml(export: &Export, revision: &mut u32) -> Result<String, AppError> {
+fn document_xml(export: &Export, revision: &mut u32, ids: &Ids) -> Result<String, AppError> {
     let mut body = String::new();
     for block in &export.blocks {
-        body.push_str(&paragraph(block, revision)?);
+        body.push_str(&paragraph(block, revision, ids)?);
     }
     Ok(format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
@@ -226,12 +259,14 @@ fn document_xml(export: &Export, revision: &mut u32) -> Result<String, AppError>
 
 /// The footnotes (B11): the two separators that Word itself writes, then one note per call. The first paragraph of a note
 /// starts with its number (`footnoteRef`, which Word fills in) and a space; a note without text is that mark alone.
-fn footnotes_xml(notes: &[Note], revision: &mut u32) -> String {
+fn footnotes_xml(notes: &[Note], revision: &mut u32, ids: &Ids) -> String {
     let separator = |kind: &str, id: i32, mark: &str| {
         format!("<w:footnote w:type=\"{kind}\" w:id=\"{id}\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:r><w:{mark}/></w:r></w:p></w:footnote>")
     };
     let mut body = separator("separator", -1, "separator") + &separator("continuationSeparator", 0, "continuationSeparator");
-    let mark = "<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r>";
+    let reference = escape(ids.footnote_reference);
+    let text_style = escape(ids.footnote_text);
+    let mark = format!("<w:r><w:rPr><w:rStyle w:val=\"{reference}\"/></w:rPr><w:footnoteRef/></w:r>");
     for note in notes {
         // a note that is put in by a proposal: its number and the space after it are put in too
         let lead_text = format!("{mark}<w:r><w:t xml:space=\"preserve\"> </w:t></w:r>");
@@ -245,11 +280,11 @@ fn footnotes_xml(notes: &[Note], revision: &mut u32) -> String {
         };
         let _ = write!(body, "<w:footnote w:id=\"{}\">", note.id);
         if note.paragraphs.is_empty() {
-            let _ = write!(body, "<w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr>{mark}</w:p>");
+            let _ = write!(body, "<w:p><w:pPr><w:pStyle w:val=\"{text_style}\"/></w:pPr>{mark}</w:p>");
         }
         for (i, runs) in note.paragraphs.iter().enumerate() {
             let lead = if i == 0 { lead_text.clone() } else { String::new() };
-            let _ = write!(body, "<w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr>{lead}{}</w:p>", runs_xml(runs, revision));
+            let _ = write!(body, "<w:p><w:pPr><w:pStyle w:val=\"{text_style}\"/></w:pPr>{lead}{}</w:p>", runs_xml(runs, revision, ids));
         }
         body.push_str("</w:footnote>");
     }
@@ -276,6 +311,56 @@ fn comments_xml(comments: &[Comment]) -> String {
 const SETTINGS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
 <w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">\
 <w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr></w:settings>";
+
+/// Our own definition of a style that the document refers to and that the template does not have.
+fn default_definition(id: &str) -> Option<&'static str> {
+    match id {
+        "ListParagraph" => Some("<w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"34\"/><w:qFormat/><w:pPr><w:ind w:left=\"720\"/><w:contextualSpacing/></w:pPr></w:style>"),
+        "FootnoteText" => Some("<w:style w:type=\"paragraph\" w:styleId=\"FootnoteText\"><w:name w:val=\"footnote text\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"99\"/><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:rPr><w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/></w:rPr></w:style>"),
+        "FootnoteReference" => Some("<w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:uiPriority w:val=\"99\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>"),
+        _ => None,
+    }
+}
+
+/// The styles and the numbering of the document when the author's template is used: its own `styles.xml` and `numbering.xml`,
+/// with, added, what the document refers to and the template does not have (the notes' styles, our list of bullets).
+fn template_parts(template: &Template, ids: &Ids, bullets: bool, list_paragraph: bool) -> (String, String) {
+    let mut styles = template.styles_xml.clone();
+    let mut missing = String::new();
+    for id in [ids.footnote_text, ids.footnote_reference, "ListParagraph"] {
+        // ("ListParagraph" only when a paragraph of the document refers to it)
+        if id == "ListParagraph" && !list_paragraph {
+            continue;
+        }
+        if !template.has(id) {
+            if let Some(def) = default_definition(id) {
+                missing.push_str(def);
+            }
+        }
+    }
+    if let Some(at) = styles.rfind("</w:styles>") {
+        styles.insert_str(at, &missing);
+    }
+    // our bullets, when the paragraphs have to carry their own list: an abstract list before the numbers, and a number
+    let abstract_list = format!("<w:abstractNum w:abstractNumId=\"{OWN_LIST}\"><w:multiLevelType w:val=\"hybridMultilevel\"/><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"\u{2022}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum>");
+    let number = format!("<w:num w:numId=\"{OWN_LIST}\"><w:abstractNumId w:val=\"{OWN_LIST}\"/></w:num>");
+    let numbering = match &template.numbering_xml {
+        Some(xml) if bullets => {
+            let mut xml = xml.clone();
+            let first_number = xml.find("<w:num ").or_else(|| xml.rfind("</w:numbering>"));
+            if let Some(at) = first_number {
+                xml.insert_str(at, &abstract_list);
+            }
+            if let Some(at) = xml.rfind("</w:numbering>") {
+                xml.insert_str(at, &number);
+            }
+            xml
+        }
+        Some(xml) => xml.clone(),
+        None => format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">{abstract_list}{number}</w:numbering>"),
+    };
+    (styles, numbering)
+}
 
 /// Word's default styles (the classic Office look): Normal, Title and the six heading levels.
 fn styles_xml(language: &str) -> String {
@@ -364,10 +449,27 @@ fn core_xml(title: &str, author: &str) -> String {
 }
 
 /// The file, as bytes.
-pub fn build(export: &Export) -> Result<Vec<u8>, AppError> {
+pub fn build(export: &Export, template: Option<&Template>) -> Result<Vec<u8>, AppError> {
+    if export.template.is_some() && template.is_none() {
+        return Err(AppError::new("no-template", "This project has no Word template."));
+    }
+    let used = export.template.as_ref().filter(|_| template.is_some());
+    let ids = Ids {
+        footnote_text: used.map_or("FootnoteText", |u| u.footnote_text.as_str()),
+        footnote_reference: used.map_or("FootnoteReference", |u| u.footnote_reference.as_str()),
+        template,
+    };
     let comments = !export.comments.is_empty();
     let mut content_types = CONTENT_TYPES.to_string();
     let mut document_rels = DOCUMENT_RELS.to_string();
+    if let Some(theme) = template.and_then(|t| t.theme.as_ref()).filter(|b| !b.is_empty()) {
+        let _ = theme;
+        content_types = content_types.replace("</Types>", "<Override PartName=\"/word/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/></Types>");
+        document_rels = document_rels.replace(
+            "</Relationships>",
+            "<Relationship Id=\"rId7\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"theme/theme1.xml\"/></Relationships>",
+        );
+    }
     if comments {
         content_types = content_types.replace("</Types>", "<Override PartName=\"/word/comments.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml\"/></Types>");
         document_rels = document_rels.replace(
@@ -377,15 +479,19 @@ pub fn build(export: &Export) -> Result<Vec<u8>, AppError> {
     }
     // (the ids of the changes do not meet the ids of the comments; the text of the notes goes on from the document's)
     let mut revision = export.comments.iter().map(|c| c.id).max().map_or(0, |m| m + 1) + 100;
-    let document = document_xml(export, &mut revision)?;
+    let document = document_xml(export, &mut revision, &ids)?;
+    let (styles, numbering) = match template {
+        Some(t) => template_parts(t, &ids, export.blocks.iter().any(|b| b.bullet), export.blocks.iter().any(|b| b.style == "ListParagraph")),
+        None => (styles_xml(&export.language), NUMBERING.to_string()),
+    };
     let mut parts = vec![
         ("[Content_Types].xml", content_types),
         ("_rels/.rels", ROOT_RELS.to_string()),
         ("word/document.xml", document),
         ("word/_rels/document.xml.rels", document_rels),
-        ("word/styles.xml", styles_xml(&export.language)),
-        ("word/numbering.xml", NUMBERING.to_string()),
-        ("word/footnotes.xml", footnotes_xml(&export.notes, &mut revision)),
+        ("word/styles.xml", styles),
+        ("word/numbering.xml", numbering),
+        ("word/footnotes.xml", footnotes_xml(&export.notes, &mut revision, &ids)),
         ("word/settings.xml", SETTINGS.to_string()),
         ("word/footer1.xml", FOOTER.to_string()),
         ("docProps/core.xml", core_xml(&export.title, &export.author)),
@@ -393,6 +499,7 @@ pub fn build(export: &Export) -> Result<Vec<u8>, AppError> {
     if comments {
         parts.push(("word/comments.xml", comments_xml(&export.comments)));
     }
+    let theme_bytes: Vec<u8> = template.and_then(|t| t.theme.clone()).unwrap_or_default();
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     let io = |e: zip::result::ZipError| AppError::new("io", e.to_string());
@@ -400,13 +507,17 @@ pub fn build(export: &Export) -> Result<Vec<u8>, AppError> {
         zip.start_file(name, options).map_err(io)?;
         zip.write_all(xml.as_bytes())?;
     }
+    if !theme_bytes.is_empty() {
+        zip.start_file("word/theme/theme1.xml", options).map_err(io)?;
+        zip.write_all(&theme_bytes)?;
+    }
     Ok(zip.finish().map_err(io)?.into_inner())
 }
 
 /// Writes the document at `path`, replacing a file that is already there. Nothing is left half-written:
 /// the bytes go to a hidden file next to it, which then takes its place.
-pub fn write(path: &Path, export: &Export) -> Result<(), AppError> {
-    let bytes = build(export)?;
+pub fn write(path: &Path, export: &Export, template: Option<&Template>) -> Result<(), AppError> {
+    let bytes = build(export, template)?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let tmp = path.with_file_name(format!(".{name}.tmp"));
     fs::write(&tmp, bytes)?;
@@ -422,6 +533,9 @@ mod tests {
     use super::*;
     use std::io::Read;
 
+    fn build_plain(export: &Export) -> Result<Vec<u8>, AppError> {
+        build(export, None)
+    }
     fn run(text: &str) -> Run {
         Run { text: text.into(), ..Default::default() }
     }
@@ -437,7 +551,7 @@ mod tests {
 
     #[test]
     fn the_file_has_every_part_a_word_document_needs() {
-        let bytes = build(&Export { title: "Le Grand Jeu".into(), author: "Benjamin".into(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks: vec![block("Normal", vec![run("Bonjour")])] }).unwrap();
+        let bytes = build_plain(&Export { title: "Le Grand Jeu".into(), author: "Benjamin".into(), language: "fr-FR".into(), template: None, comments: vec![], notes: vec![], blocks: vec![block("Normal", vec![run("Bonjour")])] }).unwrap();
         let zip = zip::ZipArchive::new(Cursor::new(&bytes[..])).unwrap();
         let mut names: Vec<_> = zip.file_names().map(str::to_owned).collect();
         names.sort();
@@ -455,7 +569,7 @@ mod tests {
             Block { style: "Normal".into(), center: true, page_break_before: false, bullet: false, mark: None, runs: vec![run("*")] },
             block("Normal", vec![run("ligne"), Run { br: true, ..Default::default() }, run("suite")]),
         ];
-        let xml = part(&build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], blocks, notes: vec![] }).unwrap(), "word/document.xml");
+        let xml = part(&build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], blocks, notes: vec![] }).unwrap(), "word/document.xml");
         assert!(xml.contains("<w:pStyle w:val=\"Heading1\"/><w:pageBreakBefore/>"));
         assert!(xml.contains("<w:pStyle w:val=\"Heading2\"/>"));
         assert!(xml.contains("<w:r><w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">non</w:t></w:r>"));
@@ -467,14 +581,14 @@ mod tests {
 
     #[test]
     fn text_is_escaped_and_spaces_are_kept() {
-        let xml = part(&build(&Export { title: "A & B".into(), author: String::new(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks: vec![block("Normal", vec![run("« a < b & c » \u{1} ")])] }).unwrap(), "word/document.xml");
+        let xml = part(&build_plain(&Export { title: "A & B".into(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], notes: vec![], blocks: vec![block("Normal", vec![run("« a < b & c » \u{1} ")])] }).unwrap(), "word/document.xml");
         assert!(xml.contains("« a &lt; b &amp; c »  </w:t>"), "{xml}");
     }
 
     #[test]
     fn the_items_of_a_list_are_word_bullets() {
         let item = Block { style: "Normal".into(), center: false, page_break_before: false, bullet: true, mark: None, runs: vec![run("un")] };
-        let bytes = build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks: vec![block("Normal", vec![run("Avant")]), item] }).unwrap();
+        let bytes = build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], notes: vec![], blocks: vec![block("Normal", vec![run("Avant")]), item] }).unwrap();
         let xml = part(&bytes, "word/document.xml");
         assert!(xml.contains("<w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>"));
         assert_eq!(xml.matches("<w:numPr>").count(), 1); // (the paragraph before is not in the list)
@@ -490,11 +604,11 @@ mod tests {
         let export = Export {
             title: "A & B".into(),
             author: "C".into(),
-            language: "fr-FR".into(), comments: vec![],
+            language: "fr-FR".into(), template: None, comments: vec![],
             blocks: vec![block("Normal", vec![run("a"), call])],
             notes: vec![Note { rev: None, id: 1, paragraphs: vec![vec![run("<note> & co")]] }],
         };
-        let bytes = build(&export).unwrap();
+        let bytes = build_plain(&export).unwrap();
         let mut zip = zip::ZipArchive::new(Cursor::new(&bytes[..])).unwrap();
         for i in 0..zip.len() {
             let mut text = String::new();
@@ -519,14 +633,14 @@ mod tests {
         let export = Export {
             title: String::new(),
             author: String::new(),
-            language: "fr-FR".into(), comments: vec![],
+            language: "fr-FR".into(), template: None, comments: vec![],
             blocks: vec![block("Normal", vec![run("Un mot"), call, run(" suite")])],
             notes: vec![
                 Note { rev: None, id: 1, paragraphs: vec![vec![run("Premier "), Run { text: "paragraphe".into(), em: true, ..Default::default() }], vec![run("Second.")]] },
                 Note { rev: None, id: 2, paragraphs: vec![] },
             ],
         };
-        let bytes = build(&export).unwrap();
+        let bytes = build_plain(&export).unwrap();
         let doc = part(&bytes, "word/document.xml");
         assert!(doc.contains("<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteReference w:id=\"1\"/></w:r>"), "{doc}");
         let notes = part(&bytes, "word/footnotes.xml");
@@ -547,13 +661,13 @@ mod tests {
         let export = Export {
             title: String::new(),
             author: String::new(),
-            language: "fr-FR".into(), comments: vec![],
+            language: "fr-FR".into(), template: None, comments: vec![],
             blocks: vec![block("Normal", vec![run("Un mot"), Run { note: Some(1), ..Default::default() }, run(".")])],
             notes: vec![Note { rev: None, id: 1, paragraphs: vec![vec![run("Premier "), Run { text: "texte".into(), em: true, ..Default::default() }], vec![run("Second.")]] }],
         };
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("n.docx");
-        write(&path, &export).unwrap();
+        write(&path, &export, None).unwrap();
         let model = crate::import::read_docx(&path).unwrap();
         assert_eq!(model.paragraphs[0].runs.iter().filter_map(|r| r.note.clone()).collect::<Vec<_>>(), ["1"]);
         let note = &model.notes["1"];
@@ -565,7 +679,7 @@ mod tests {
 
     #[test]
     fn every_page_has_its_number_centred_at_the_foot() {
-        let bytes = build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks: vec![block("Normal", vec![run("Bonjour")])] }).unwrap();
+        let bytes = build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], notes: vec![], blocks: vec![block("Normal", vec![run("Bonjour")])] }).unwrap();
         let footer = part(&bytes, "word/footer1.xml");
         assert!(footer.contains("<w:jc w:val=\"center\"/>") && footer.contains("<w:instrText xml:space=\"preserve\"> PAGE </w:instrText>"), "{footer}");
         assert!(part(&bytes, "word/document.xml").contains("<w:sectPr><w:footerReference w:type=\"default\" r:id=\"rId5\"/>"));
@@ -576,7 +690,7 @@ mod tests {
 
     #[test]
     fn an_unknown_style_is_refused() {
-        assert!(build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks: vec![block("Heading9", vec![run("x")])] }).is_err());
+        assert!(build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], notes: vec![], blocks: vec![block("Heading9", vec![run("x")])] }).is_err());
     }
 
     #[test]
@@ -584,7 +698,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("roman.docx");
         fs::write(&path, "ancien").unwrap();
-        write(&path, &Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], blocks: vec![], notes: vec![] }).unwrap();
+        write(&path, &Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], blocks: vec![], notes: vec![] }, None).unwrap();
         assert!(zip::ZipArchive::new(fs::File::open(&path).unwrap()).is_ok());
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
     }
@@ -598,7 +712,7 @@ mod tests {
             Run { text: "oui".into(), em: true, rev: rev("ins"), ..Default::default() },
             run("."),
         ];
-        let bytes = build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks: vec![block("Normal", runs)] }).unwrap();
+        let bytes = build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], notes: vec![], blocks: vec![block("Normal", runs)] }).unwrap();
         let xml = part(&bytes, "word/document.xml");
         assert!(xml.contains("<w:del w:id=\"101\" w:author=\"Claude &amp; Cie\" w:date=\"2026-10-10T08:04:05Z\"><w:r><w:delText xml:space=\"preserve\">non</w:delText></w:r></w:del>"), "{xml}");
         assert!(xml.contains("<w:ins w:id=\"102\" w:author=\"Claude &amp; Cie\" w:date=\"2026-10-10T08:04:05Z\"><w:r><w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">oui</w:t></w:r></w:ins>"), "{xml}");
@@ -611,8 +725,8 @@ mod tests {
         let mark = |end: bool| Run { comment: Some(CommentMark { id: 0, end }), ..Default::default() };
         let runs = vec![run("Avant "), mark(false), run("mot"), mark(true), run(" après")];
         let comments = vec![Comment { id: 0, author: "Claude".into(), date: "2026-10-10T08:04:05Z".into(), text: "Plus simple <ainsi>".into() }];
-        let export = Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments, notes: vec![], blocks: vec![block("Normal", runs)] };
-        let bytes = build(&export).unwrap();
+        let export = Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments, notes: vec![], blocks: vec![block("Normal", runs)] };
+        let bytes = build_plain(&export).unwrap();
         let xml = part(&bytes, "word/document.xml");
         assert!(xml.contains("<w:commentRangeStart w:id=\"0\"/><w:r><w:t xml:space=\"preserve\">mot</w:t></w:r><w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r>"), "{xml}");
         let comments = part(&bytes, "word/comments.xml");
@@ -625,10 +739,10 @@ mod tests {
     fn the_changes_we_write_are_the_ones_the_import_reads() {
         let rev = |kind: &str| Some(Rev { kind: kind.into(), author: "Claude".into(), date: "2026-10-10T08:04:05Z".into() });
         let runs = vec![run("Il dit "), Run { text: "non".into(), rev: rev("del"), ..Default::default() }, Run { text: "oui".into(), rev: rev("ins"), ..Default::default() }, run(".")];
-        let export = Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks: vec![block("Normal", runs)] };
+        let export = Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], notes: vec![], blocks: vec![block("Normal", runs)] };
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("r.docx");
-        write(&path, &export).unwrap();
+        write(&path, &export, None).unwrap();
         let model = crate::import::read_docx_revisions(&path).unwrap();
         let seen: Vec<(String, Option<String>, Option<String>)> =
             model.paragraphs[0].runs.iter().map(|r| (r.text.clone(), r.rev.as_ref().map(|x| x.kind.clone()), r.rev.as_ref().map(|x| x.author.clone()))).collect();
@@ -650,7 +764,7 @@ mod tests {
         let put = Block { mark: rev("ins"), ..block("Normal", vec![Run { text: "Venue.".into(), rev: rev("ins"), ..Default::default() }]) };
         let empty = Block { mark: rev("ins"), ..block("Normal", vec![]) };
         let blocks = vec![block("Normal", vec![run("Reste.")]), taken, put, empty];
-        let bytes = build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks }).unwrap();
+        let bytes = build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], notes: vec![], blocks }).unwrap();
         let xml = part(&bytes, "word/document.xml");
         assert!(xml.contains("<w:p><w:pPr><w:rPr><w:del w:id=\"101\" w:author=\"Claude\" w:date=\"2026-10-10T08:04:05Z\"/></w:rPr></w:pPr><w:del w:id=\"102\""), "{xml}");
         assert!(xml.contains("<w:p><w:pPr><w:rPr><w:ins w:id=\"103\" w:author=\"Claude\" w:date=\"2026-10-10T08:04:05Z\"/></w:rPr></w:pPr><w:ins w:id=\"104\""), "{xml}");
@@ -666,10 +780,10 @@ mod tests {
             Block { mark: rev("ins"), ..block("Normal", vec![Run { text: "Venue.".into(), rev: rev("ins"), ..Default::default() }]) },
             block("Normal", vec![run("Après.")]),
         ];
-        let export = Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks };
+        let export = Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], notes: vec![], blocks };
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("p.docx");
-        write(&path, &export).unwrap();
+        write(&path, &export, None).unwrap();
         let model = crate::import::read_docx_revisions(&path).unwrap();
         let seen: Vec<(String, Option<String>)> = model.paragraphs.iter().map(|p| (p.runs.iter().map(|r| r.text.as_str()).collect::<String>(), p.mark_rev.clone())).collect();
         assert_eq!(
@@ -692,16 +806,84 @@ mod tests {
         let export = Export {
             title: String::new(),
             author: String::new(),
-            language: "fr-FR".into(),
+            language: "fr-FR".into(), template: None,
             comments: vec![],
             blocks: vec![block("Normal", vec![run("Il partit"), call, run(" sans un mot.")])],
             notes: vec![note],
         };
-        let bytes = build(&export).unwrap();
+        let bytes = build_plain(&export).unwrap();
         let doc = part(&bytes, "word/document.xml");
         assert!(doc.contains("<w:ins w:id=\"101\" w:author=\"Claude\" w:date=\"2026-10-10T08:04:05Z\"><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteReference w:id=\"7\"/></w:r></w:ins>"), "{doc}");
         let notes = part(&bytes, "word/footnotes.xml");
         // the number and its space, then the text, are put in, with the next ids
         assert!(notes.contains("<w:ins w:id=\"102\" w:author=\"Claude\" w:date=\"2026-10-10T08:04:05Z\"><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r></w:ins><w:ins w:id=\"103\""), "{notes}");
+    }
+
+    fn template_file(dir: &Path, styles: &str, numbering: Option<&str>) -> std::path::PathBuf {
+        let path = dir.join("modele.docx");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        let options = SimpleFileOptions::default();
+        zip.start_file("word/styles.xml", options).unwrap();
+        zip.write_all(styles.as_bytes()).unwrap();
+        if let Some(n) = numbering {
+            zip.start_file("word/numbering.xml", options).unwrap();
+            zip.write_all(n.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+        path
+    }
+
+    #[test]
+    fn the_styles_of_the_template_are_the_ones_the_document_uses_and_what_it_lacks_is_added() {
+        let styles = r#"<?xml version="1.0"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:customStyle="1" w:styleId="Chapitre"><w:name w:val="Chapitre"/><w:pPr><w:numPr><w:numId w:val="5"/></w:numPr></w:pPr></w:style><w:style w:type="paragraph" w:styleId="Notebas"><w:name w:val="footnote text"/></w:style></w:styles>"#;
+        let numbering = r#"<?xml version="1.0"?><w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="3"/><w:num w:numId="5"><w:abstractNumId w:val="3"/></w:num></w:numbering>"#;
+        let dir = tempfile::tempdir().unwrap();
+        let template = crate::template::read(&template_file(dir.path(), styles, Some(numbering))).unwrap();
+        let use_template = TemplateUse { footnote_text: "Notebas".into(), footnote_reference: "FootnoteReference".into() };
+        let export = Export {
+            template: Some(use_template),
+            language: "fr-FR".into(),
+            blocks: vec![
+                block("Chapitre", vec![]),
+                block("Normal", vec![run("Un mot"), Run { note: Some(1), ..Default::default() }, run(".")]),
+                Block { bullet: true, ..block("ListParagraph", vec![run("une puce")]) },
+            ],
+            notes: vec![Note { rev: None, id: 1, paragraphs: vec![vec![run("La note.")]] }],
+            ..Default::default()
+        };
+        let bytes = build(&export, Some(&template)).unwrap();
+        let doc = part(&bytes, "word/document.xml");
+        assert!(doc.contains("<w:p><w:pPr><w:pStyle w:val=\"Chapitre\"/></w:pPr></w:p>"), "{doc}");
+        // (the chapter has no number written: Word numbers it by its style)
+        assert!(!doc.contains("Chapitre 1"));
+        let styles_out = part(&bytes, "word/styles.xml");
+        assert!(styles_out.contains("w:styleId=\"Chapitre\"") && styles_out.contains("w:styleId=\"Notebas\""));
+        assert!(styles_out.contains("w:styleId=\"FootnoteReference\"") && styles_out.contains("w:styleId=\"ListParagraph\""), "{styles_out}"); // (added: the template has not got them)
+        assert!(!styles_out.contains("w:styleId=\"FootnoteText\"")); // (the template's own is used)
+        assert!(styles_out.matches("w:styleId=\"Normal\"").count() == 1);
+        let notes = part(&bytes, "word/footnotes.xml");
+        assert!(notes.contains("<w:pStyle w:val=\"Notebas\"/>") && notes.contains("<w:rStyle w:val=\"FootnoteReference\"/>"), "{notes}");
+        // the bullets carry a list of ours, put in the numbering of the template without touching its own
+        let numbering_out = part(&bytes, "word/numbering.xml");
+        assert!(numbering_out.contains("<w:num w:numId=\"5\">") && numbering_out.contains("w:numId=\"9001\""), "{numbering_out}");
+        assert!(numbering_out.find("<w:abstractNum w:abstractNumId=\"9001\"").unwrap() < numbering_out.find("<w:num w:numId=\"5\">").unwrap());
+        assert!(doc.contains("<w:numId w:val=\"9001\"/>"));
+        assert!(!part_names(&bytes).contains(&"word/theme/theme1.xml".to_string()));
+    }
+
+    #[test]
+    fn a_style_that_the_template_does_not_have_is_refused_and_a_template_is_needed_to_use_one() {
+        let styles = r#"<?xml version="1.0"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>"#;
+        let dir = tempfile::tempdir().unwrap();
+        let template = crate::template::read(&template_file(dir.path(), styles, None)).unwrap();
+        let ids = TemplateUse { footnote_text: "FootnoteText".into(), footnote_reference: "FootnoteReference".into() };
+        let bad = Export { template: Some(ids.clone()), blocks: vec![block("Chapitre", vec![])], ..Default::default() };
+        assert_eq!(build(&bad, Some(&template)).unwrap_err().code, "invalid-export");
+        let none = Export { template: Some(ids), blocks: vec![block("Normal", vec![])], ..Default::default() };
+        assert_eq!(build(&none, None).unwrap_err().code, "no-template");
+    }
+
+    fn part_names(bytes: &[u8]) -> Vec<String> {
+        zip::ZipArchive::new(Cursor::new(bytes)).unwrap().file_names().map(str::to_owned).collect()
     }
 }

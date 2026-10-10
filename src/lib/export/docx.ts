@@ -6,6 +6,8 @@ import { bareLabel, chapterWord, prefixFor, type Numbering } from "$lib/project/
 import { isAsterism, isRaw } from "$lib/project/scenes";
 import { isListItem, listItemText } from "$lib/project/paragraphs";
 import type { Note } from "$lib/project/notes";
+import { DEFAULT_TITLE } from "$lib/project/markdown";
+import type { ResolvedTemplate } from "./template";
 
 export type ExportScene = { kind?: string; title: string; paragraphs: string[]; notes?: Note[] };
 /** `raw`: a raw text between chapters (B27): no chapter heading, no page break. */
@@ -18,6 +20,8 @@ export type ExportInput = {
   chapterTitles: boolean;
   /** No chapters (a short story): no chapter headings and no page breaks, the scenes follow one another. */
   noChapters: boolean;
+  /** The styles of the Word template of the project (template.ts): the document is written with them and Word numbers by its styles. */
+  template?: ResolvedTemplate;
 };
 
 /** `note`: the run is the call of a footnote (B11), which is `ExportDoc.notes[note - 1]`; it has no text. */
@@ -63,7 +67,16 @@ export type ExportNote = {
   /** A tracked change: the note is put in by a proposal that is waiting. */
   rev?: Rev;
 };
-export type ExportDoc = { title: string; author: string; language: string; blocks: Block[]; notes: ExportNote[]; comments?: ExportComment[] };
+export type ExportDoc = {
+  title: string;
+  author: string;
+  language: string;
+  blocks: Block[];
+  notes: ExportNote[];
+  comments?: ExportComment[];
+  /** The styles of the notes, when the template of the project is used. */
+  template?: { footnoteText: string; footnoteReference: string };
+};
 
 const FREE_HEADING = /^(#{3,6})[ \t]+(.*)$/;
 
@@ -125,8 +138,18 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
     blocks.push(block);
   };
 
+  const tpl = input.template;
+  /** A block of the text as the template writes it: its style is the template's, the bullets have their list. */
+  const styled = (block: Block): Block => {
+    if (!tpl) return block;
+    if (block.bullet) return tpl.bullet && tpl.bulletNumbered ? { ...block, style: tpl.bullet, bullet: false } : { ...block, style: tpl.bullet ?? "ListParagraph" };
+    const heading = /^Heading([3-6])$/.exec(block.style);
+    if (heading) return { ...block, style: tpl.headings[Number(heading[1])] ?? tpl.text };
+    return block.style === "Normal" ? { ...block, style: tpl.text } : block;
+  };
+
   if (title) {
-    push({ style: "Title", runs: plain(title), heading: { kind: "project", chapter: 0, prefix: "" } });
+    push({ style: tpl ? (tpl.title ?? tpl.text) : "Title", runs: plain(title), heading: { kind: "project", chapter: 0, prefix: "" } });
     breakNext = true;
   }
 
@@ -136,29 +159,52 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
     if (!input.noChapters && !chapter.raw) {
       chapterNumber++; // (a raw text between chapters is not a chapter: it has no number)
       const prefix = prefixFor(input.numbering.chapter, chapterNumber);
-      const heading = input.chapterTitles ? prefix + chapter.name : bareLabel(prefix, chapterNumber, chapterWord(language));
-      // a page for each chapter; the first one needs no break unless a title page comes before it
-      push({ style: "Heading1", runs: plain(heading), ...(index > 0 ? { pageBreakBefore: true } : {}), ...(input.chapterTitles ? { heading: { kind: "chapter" as const, chapter: index, prefix } } : {}) });
+      const pageBreak = index > 0 ? { pageBreakBefore: true } : {};
+      if (tpl?.chapter && tpl.chapterNumbered) {
+        // the style numbers the chapter by itself: its paragraph holds no number; the title, when there is one, follows in a paragraph
+        // of its own (or, without a style for it, is the text of the chapter paragraph)
+        const titled = input.chapterTitles && chapter.name.trim() !== "" && chapter.name !== DEFAULT_TITLE;
+        const own = titled && tpl.chapterTitle;
+        const inside = titled && !own;
+        push({
+          style: tpl.chapter,
+          runs: inside ? plain(chapter.name) : [],
+          ...pageBreak,
+          ...(inside ? { heading: { kind: "chapter" as const, chapter: index, prefix: "" } } : {})
+        });
+        if (own) push({ style: tpl.chapterTitle!, runs: plain(chapter.name), heading: { kind: "chapter", chapter: index, prefix: "" } });
+      } else {
+        // (without a template, or with a chapter style that does not number: the number is written, and the heading is Word's)
+        const heading = input.chapterTitles ? prefix + chapter.name : bareLabel(prefix, chapterNumber, chapterWord(language));
+        // a page for each chapter; the first one needs no break unless a title page comes before it
+        push({ style: tpl ? (tpl.chapter ?? tpl.text) : "Heading1", runs: plain(heading), ...pageBreak, ...(input.chapterTitles ? { heading: { kind: "chapter" as const, chapter: index, prefix } } : {}) });
+      }
     }
     chapter.scenes.forEach((scene, sceneIndex) => {
       if (isAsterism(scene)) {
-        push({ style: "Normal", center: true, runs: plain("*") });
+        push(tpl?.asterism ? { style: tpl.asterism, runs: plain("*") } : { style: tpl ? tpl.text : "Normal", center: true, runs: plain("*") });
         return;
       }
       // a raw text has no title and no number: its paragraphs follow what comes before it
       if (!isRaw(scene)) {
         sceneNumber++;
-        const prefix = prefixFor(input.numbering.scene, sceneNumber);
-        push({ style: "Heading2", runs: plain(prefix + scene.title), heading: { kind: "scene", chapter: index, scene: sceneIndex, prefix } });
+        if (tpl?.scene && tpl.sceneNumbered) {
+          // Word numbers the scene by its style: the paragraph holds its title only (a scene without a title: nothing)
+          const text = scene.title === DEFAULT_TITLE ? "" : scene.title;
+          push({ style: tpl.scene, runs: text ? plain(text) : [], heading: { kind: "scene", chapter: index, scene: sceneIndex, prefix: "" } });
+        } else {
+          const prefix = prefixFor(input.numbering.scene, sceneNumber);
+          push({ style: tpl ? (tpl.scene ?? tpl.text) : "Heading2", runs: plain(prefix + scene.title), heading: { kind: "scene", chapter: index, scene: sceneIndex, prefix } });
+        }
       }
       sceneNotes = new Map((scene.notes ?? []).map((n) => [n.label, n]));
       place = { chapter: index, scene: sceneIndex };
       scene.paragraphs.forEach((paragraph, paragraphIndex) => {
         const at = { chapter: index, scene: sceneIndex, paragraph: paragraphIndex };
         const block = paragraphBlock(paragraph, numberOf);
-        if (block) push({ ...block, at });
+        if (block) push({ ...styled(block), at });
       });
     });
   });
-  return { title, author: author.trim(), language, blocks, notes };
+  return { title, author: author.trim(), language, blocks, notes, ...(tpl ? { template: { footnoteText: tpl.footnoteText, footnoteReference: tpl.footnoteReference } } : {}) };
 }
