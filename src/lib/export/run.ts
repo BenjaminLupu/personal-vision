@@ -6,10 +6,13 @@ import { doc } from "$lib/stores/document.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { settings } from "$lib/stores/settings.svelte";
+import { exchange } from "$lib/stores/exchange.svelte";
+import { exportDialog, type ExportChoice } from "$lib/stores/exportDialog.svelte";
 import { parseChapter } from "$lib/project/markdown";
 import * as api from "$lib/project/api";
 import { proofingOf } from "$lib/project/meta";
 import { buildExport, type ExportChapter } from "./docx";
+import { withProposals, wordDate, type ProposalInput, type ProposalReport } from "./proposals";
 
 /** A file name that every system accepts. */
 export const safeFileName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "");
@@ -41,6 +44,21 @@ export async function exportDocx() {
     if (!(await api.confirmAction(message, t("Export"), t("Export")))) return;
   }
 
+  // proposals that are waiting can go in the document as tracked changes (B38): the author is asked
+  const waiting = exchange.placed;
+  const fromWord = (batch: string) => exchange.batches.find((b) => b.name === batch)?.source === "word";
+  let choice: ExportChoice = { claude: false, word: false, comments: false };
+  if (waiting.length) {
+    const asked = await exportDialog.ask({
+      claude: waiting.filter((c) => !fromWord(c.batch)).length,
+      word: waiting.filter((c) => fromWord(c.batch)).length,
+      reasons: waiting.some((c) => (c.change.why ?? "").trim() !== ""),
+      lost: exchange.obsolete.length
+    });
+    if (!asked) return;
+    choice = asked;
+  }
+
   try {
     const chapters: ExportChapter[] = [];
     for (const c of doc.chapters) {
@@ -49,17 +67,49 @@ export async function exportDocx() {
         chapters.push({ name: parsed.name, scenes: parsed.scenes, raw: parsed.raw });
       } else chapters.push({ name: c.name, scenes: c.scenes, raw: c.raw });
     }
-    const model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters }, settings.author, proofingOf(doc.language));
+    let model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters }, settings.author, proofingOf(doc.language));
+    let included: ProposalReport | null = null;
+    if (choice.claude || choice.word) {
+      const items: ProposalInput[] = [];
+      for (const pending of waiting) {
+        if (fromWord(pending.batch) ? !choice.word : !choice.claude) continue;
+        const batch = exchange.batches.find((b) => b.name === pending.batch);
+        const chapter = doc.chapters.findIndex((c) => c.scenes.some((s) => s.id === pending.place!.sceneId));
+        if (chapter < 0) continue;
+        const scene = doc.chapters[chapter].scenes.findIndex((s) => s.id === pending.place!.sceneId);
+        items.push({ change: pending.change, place: pending.place!, chapter, scene, by: pending.change.by || batch?.by || "Claude", date: wordDate(pending.change.at || batch?.created) });
+      }
+      const done = withProposals(model, items, { comments: choice.comments });
+      model = done.model;
+      included = done.report;
+    }
     const path = await api.pickExportFile(defaultExportName(doc.projectTitle, project.name));
     if (!path) return;
     await api.exportDocx(path, model);
     const file = path.split(/[\\/]/).pop() ?? "";
     // the name of the file is a link: a click opens the document, and the message stays long enough to be reached
-    toast.show(t("Novel exported: {file}", { file }), {
+    const how = included?.exported ? ` — ${tn(included.exported, "{n} proposal as a tracked change", "{n} proposals as tracked changes")}` : "";
+    toast.show(t("Novel exported: {file}", { file }) + how, {
       lasts: 8000,
       link: { text: file, run: () => void api.openDocument(path).catch((e) => toast.show(t("Cannot open the document — {error}", { error: api.describeError(e) }))) }
     });
+    if (included) {
+      const left = leftOut(included);
+      if (left.length) await api.showMessage([t("Some proposals are not in the document:"), ...left.map((l) => `• ${l}`)].join("\n"), t("Export (.docx)"));
+    }
   } catch (e) {
     toast.show(t("Export impossible — {error}", { error: api.describeError(e) }));
   }
+}
+
+/** What the export did not write of the proposals, as counts (only the ones that are not zero). */
+export function leftOut(r: ProposalReport): string[] {
+  const list: string[] = [];
+  if (r.paragraphs) list.push(tn(r.paragraphs, "{n} change of whole paragraphs", "{n} changes of whole paragraphs"));
+  if (r.titles) list.push(tn(r.titles, "{n} change of a title", "{n} changes of titles"));
+  if (r.notes) list.push(tn(r.notes, "{n} change in the text of a note", "{n} changes in the text of notes"));
+  if (r.calls) list.push(tn(r.calls, "{n} footnote call put in or taken out", "{n} footnote calls put in or taken out"));
+  if (r.mismatch) list.push(tn(r.mismatch, "{n} proposal that does not match the exported text", "{n} proposals that do not match the exported text"));
+  if (r.overlapping) list.push(tn(r.overlapping, "{n} proposal on the same words as another", "{n} proposals on the same words as another"));
+  return list;
 }

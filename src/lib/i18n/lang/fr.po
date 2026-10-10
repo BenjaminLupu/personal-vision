@@ -1456,3 +1456,68 @@ msgstr "Importer (.docx)"
 
 msgid "Export (.docx)"
 msgstr "Exporter (.docx)"
+
+msgid "Include the waiting proposals as tracked changes"
+msgstr "Inclure les propositions en attente comme modifications suivies"
+
+msgid "In Word, each proposal is a tracked change with its author and its date. The text itself is not changed."
+msgstr "Dans Word, chaque proposition est une modification suivie, avec son auteur et sa date. Le texte lui-même n’est pas changé."
+
+msgid "{n} proposal from Claude"
+msgid_plural "{n} proposals from Claude"
+msgstr[0] "{n} proposition de Claude"
+msgstr[1] "{n} propositions de Claude"
+
+msgid "{n} proposal from a Word document"
+msgid_plural "{n} proposals from a Word document"
+msgstr[0] "{n} proposition d’un document Word"
+msgstr[1] "{n} propositions d’un document Word"
+
+msgid "Put the reasons in comments"
+msgstr "Mettre les motifs en commentaires"
+
+msgid "Only the changes inside a paragraph are written for now: whole paragraphs, titles and notes are left out."
+msgstr "Seules les modifications à l’intérieur d’un paragraphe sont écrites pour l’instant : les paragraphes entiers, les titres et les notes sont laissés de côté."
+
+msgid "{n} proposal no longer fits the text: it is not exported."
+msgid_plural "{n} proposals no longer fit the text: they are not exported."
+msgstr[0] "{n} proposition ne correspond plus au texte : elle n’est pas exportée."
+msgstr[1] "{n} propositions ne correspondent plus au texte : elles ne sont pas exportées."
+
+msgid "{n} proposal as a tracked change"
+msgid_plural "{n} proposals as tracked changes"
+msgstr[0] "{n} proposition en modification suivie"
+msgstr[1] "{n} propositions en modifications suivies"
+
+msgid "Some proposals are not in the document:"
+msgstr "Des propositions ne sont pas dans le document :"
+
+msgid "{n} change of whole paragraphs"
+msgid_plural "{n} changes of whole paragraphs"
+msgstr[0] "{n} modification de paragraphes entiers"
+msgstr[1] "{n} modifications de paragraphes entiers"
+
+msgid "{n} change of a title"
+msgid_plural "{n} changes of titles"
+msgstr[0] "{n} modification d’un titre"
+msgstr[1] "{n} modifications de titres"
+
+msgid "{n} change in the text of a note"
+msgid_plural "{n} changes in the text of notes"
+msgstr[0] "{n} modification dans le texte d’une note"
+msgstr[1] "{n} modifications dans le texte des notes"
+
+msgid "{n} footnote call put in or taken out"
+msgid_plural "{n} footnote calls put in or taken out"
+msgstr[0] "{n} appel de note ajouté ou retiré"
+msgstr[1] "{n} appels de note ajoutés ou retirés"
+
+msgid "{n} proposal that does not match the exported text"
+msgid_plural "{n} proposals that do not match the exported text"
+msgstr[0] "{n} proposition qui ne correspond pas au texte exporté"
+msgstr[1] "{n} propositions qui ne correspondent pas au texte exporté"
+
+msgid "{n} proposal on the same words as another"
+msgid_plural "{n} proposals on the same words as another"
+msgstr[0] "{n} proposition sur les mêmes mots qu’une autre"
+msgstr[1] "{n} propositions sur les mêmes mots qu’une autre"

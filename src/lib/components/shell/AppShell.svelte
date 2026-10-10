@@ -13,6 +13,7 @@
   import Paper from "$lib/components/editor/Paper.svelte";
   import NotePane from "$lib/components/editor/NotePane.svelte";
   import ImportDialog from "./ImportDialog.svelte";
+  import ExportDialog from "./ExportDialog.svelte";
   import RightPanel from "$lib/components/right-panel/RightPanel.svelte";
 
   let mainEl: HTMLDivElement | undefined = $state();
@@ -177,6 +178,7 @@
 </div>
 
 <ImportDialog />
+<ExportDialog />
 
 <style>
   .app {

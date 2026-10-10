@@ -21,7 +21,19 @@ export type ExportInput = {
 };
 
 /** `note`: the run is the call of a footnote (B11), which is `ExportDoc.notes[note - 1]`; it has no text. */
-export type Run = { text: string; em?: boolean; strong?: boolean; br?: boolean; note?: number };
+export type Run = {
+  text: string;
+  em?: boolean;
+  strong?: boolean;
+  br?: boolean;
+  note?: number;
+  /** A tracked change: the text is put in (`ins`) or taken out (`del`) by a proposal that is waiting. */
+  rev?: { kind: "ins" | "del"; author: string; date: string };
+  /** The start or the end of the range of a comment (`ExportDoc.comments`); the run has no text. */
+  comment?: { id: number; end?: boolean };
+};
+/** A comment of the margin: the reason of a proposal. */
+export type ExportComment = { id: number; author: string; date: string; text: string };
 /** `at`: where a block of text comes from in the novel (chapter, scene and paragraph, by their index): what lets the tracked changes of a returned Word document be put back (BACKLOG.md). */
 export type BlockAt = { chapter: number; scene: number; paragraph: number };
 /** A heading of a chapter or of a scene: what it is, and the numbering prefix that comes before its title (it is not part of it). */
@@ -29,7 +41,7 @@ export type HeadingAt = { kind: "project" | "chapter" | "scene"; chapter: number
 export type Block = { style: string; center?: boolean; pageBreakBefore?: boolean; bullet?: boolean; runs: Run[]; at?: BlockAt; heading?: HeadingAt };
 /** A footnote: `id` is its number in the novel (the notes run through the whole of it), its text some paragraphs of runs. */
 export type ExportNote = { id: number; paragraphs: Run[][]; /** the scene that calls it (by index) and its label there */ at?: { chapter: number; scene: number; label: string } };
-export type ExportDoc = { title: string; author: string; language: string; blocks: Block[]; notes: ExportNote[] };
+export type ExportDoc = { title: string; author: string; language: string; blocks: Block[]; notes: ExportNote[]; comments?: ExportComment[] };
 
 const FREE_HEADING = /^(#{3,6})[ \t]+(.*)$/;
 
