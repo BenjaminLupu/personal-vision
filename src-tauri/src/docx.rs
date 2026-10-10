@@ -80,6 +80,9 @@ pub struct Block {
     /// An item of a list of bullets (B34): a Word list, not a character at the start of the line.
     #[serde(default)]
     pub bullet: bool,
+    /// A tracked change of the mark that ends the paragraph: the paragraph is put in (`ins`) or taken out (`del`) whole.
+    #[serde(default)]
+    pub mark: Option<Rev>,
     pub runs: Vec<Run>,
 }
 
@@ -193,6 +196,11 @@ fn paragraph(block: &Block, revision: &mut u32) -> Result<String, AppError> {
     }
     if block.center {
         xml.push_str("<w:jc w:val=\"center\"/>");
+    }
+    if let Some(rev) = block.mark.as_ref().filter(|r| r.kind == "ins" || r.kind == "del") {
+        // (the mark of the paragraph is a change of its own: `rPr` comes last in `pPr`)
+        *revision += 1;
+        let _ = write!(xml, "<w:rPr><w:{} w:id=\"{}\" w:author=\"{}\" w:date=\"{}\"/></w:rPr>", rev.kind, *revision, escape(&rev.author), escape(&rev.date));
     }
     xml.push_str("</w:pPr>");
     xml.push_str(&runs_xml(&block.runs, revision));
@@ -404,7 +412,7 @@ mod tests {
         Run { text: text.into(), ..Default::default() }
     }
     fn block(style: &str, runs: Vec<Run>) -> Block {
-        Block { style: style.into(), center: false, page_break_before: false, bullet: false, runs }
+        Block { style: style.into(), center: false, page_break_before: false, bullet: false, mark: None, runs }
     }
     fn part(bytes: &[u8], name: &str) -> String {
         let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
@@ -427,10 +435,10 @@ mod tests {
     #[test]
     fn styles_emphasis_centering_and_page_breaks_are_written() {
         let blocks = vec![
-            Block { style: "Heading1".into(), center: false, page_break_before: true, bullet: false, runs: vec![run("Chapitre 1 – L’arrivée")] },
+            Block { style: "Heading1".into(), center: false, page_break_before: true, bullet: false, mark: None, runs: vec![run("Chapitre 1 – L’arrivée")] },
             block("Heading2", vec![run("-1- Le port")]),
             block("Normal", vec![run("Il dit "), Run { text: "non".into(), em: true, ..Default::default() }, run(" et "), Run { text: "oui".into(), strong: true, ..Default::default() }]),
-            Block { style: "Normal".into(), center: true, page_break_before: false, bullet: false, runs: vec![run("*")] },
+            Block { style: "Normal".into(), center: true, page_break_before: false, bullet: false, mark: None, runs: vec![run("*")] },
             block("Normal", vec![run("ligne"), Run { br: true, ..Default::default() }, run("suite")]),
         ];
         let xml = part(&build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], blocks, notes: vec![] }).unwrap(), "word/document.xml");
@@ -451,7 +459,7 @@ mod tests {
 
     #[test]
     fn the_items_of_a_list_are_word_bullets() {
-        let item = Block { style: "Normal".into(), center: false, page_break_before: false, bullet: true, runs: vec![run("un")] };
+        let item = Block { style: "Normal".into(), center: false, page_break_before: false, bullet: true, mark: None, runs: vec![run("un")] };
         let bytes = build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks: vec![block("Normal", vec![run("Avant")]), item] }).unwrap();
         let xml = part(&bytes, "word/document.xml");
         assert!(xml.contains("<w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>"));
@@ -619,5 +627,46 @@ mod tests {
                 (".".to_string(), None, None)
             ]
         );
+    }
+
+    #[test]
+    fn a_paragraph_put_in_or_taken_out_whole_has_the_change_on_its_mark_too() {
+        let rev = |kind: &str| Some(Rev { kind: kind.into(), author: "Claude".into(), date: "2026-10-10T08:04:05Z".into() });
+        let taken = Block { mark: rev("del"), ..block("Normal", vec![Run { text: "Partie.".into(), rev: rev("del"), ..Default::default() }]) };
+        let put = Block { mark: rev("ins"), ..block("Normal", vec![Run { text: "Venue.".into(), rev: rev("ins"), ..Default::default() }]) };
+        let empty = Block { mark: rev("ins"), ..block("Normal", vec![]) };
+        let blocks = vec![block("Normal", vec![run("Reste.")]), taken, put, empty];
+        let bytes = build(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks }).unwrap();
+        let xml = part(&bytes, "word/document.xml");
+        assert!(xml.contains("<w:p><w:pPr><w:rPr><w:del w:id=\"101\" w:author=\"Claude\" w:date=\"2026-10-10T08:04:05Z\"/></w:rPr></w:pPr><w:del w:id=\"102\""), "{xml}");
+        assert!(xml.contains("<w:p><w:pPr><w:rPr><w:ins w:id=\"103\" w:author=\"Claude\" w:date=\"2026-10-10T08:04:05Z\"/></w:rPr></w:pPr><w:ins w:id=\"104\""), "{xml}");
+        assert!(xml.contains("<w:p><w:pPr><w:rPr><w:ins w:id=\"105\"") && xml.contains("</w:pPr></w:p>"), "{xml}");
+    }
+
+    #[test]
+    fn the_paragraphs_we_put_in_or_take_out_are_read_back_as_such() {
+        let rev = |kind: &str| Some(Rev { kind: kind.into(), author: "Claude".into(), date: "2026-10-10T08:04:05Z".into() });
+        let blocks = vec![
+            block("Normal", vec![run("Avant.")]),
+            Block { mark: rev("del"), ..block("Normal", vec![Run { text: "Partie.".into(), rev: rev("del"), ..Default::default() }]) },
+            Block { mark: rev("ins"), ..block("Normal", vec![Run { text: "Venue.".into(), rev: rev("ins"), ..Default::default() }]) },
+            block("Normal", vec![run("Après.")]),
+        ];
+        let export = Export { title: String::new(), author: String::new(), language: "fr-FR".into(), comments: vec![], notes: vec![], blocks };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("p.docx");
+        write(&path, &export).unwrap();
+        let model = crate::import::read_docx_revisions(&path).unwrap();
+        let seen: Vec<(String, Option<String>)> = model.paragraphs.iter().map(|p| (p.runs.iter().map(|r| r.text.as_str()).collect::<String>(), p.mark_rev.clone())).collect();
+        assert_eq!(
+            seen,
+            [
+                ("Avant.".to_string(), None),
+                ("Partie.".to_string(), Some("del".to_string())),
+                ("Venue.".to_string(), Some("ins".to_string())),
+                ("Après.".to_string(), None)
+            ]
+        );
+        assert_eq!(model.paragraphs[1].mark_by.as_deref(), Some("Claude"));
     }
 }

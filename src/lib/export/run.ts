@@ -105,7 +105,7 @@ export async function exportDocx() {
 /** What the export did not write of the proposals, as counts (only the ones that are not zero). */
 export function leftOut(r: ProposalReport): string[] {
   const list: string[] = [];
-  if (r.paragraphs) list.push(tn(r.paragraphs, "{n} change of whole paragraphs", "{n} changes of whole paragraphs"));
+  if (r.paragraphs) list.push(tn(r.paragraphs, "{n} change of whole paragraphs that holds the call of a note", "{n} changes of whole paragraphs that hold the call of a note"));
   if (r.titles) list.push(tn(r.titles, "{n} change of a title", "{n} changes of titles"));
   if (r.notes) list.push(tn(r.notes, "{n} change in the text of a note", "{n} changes in the text of notes"));
   if (r.calls) list.push(tn(r.calls, "{n} footnote call put in or taken out", "{n} footnote calls put in or taken out"));

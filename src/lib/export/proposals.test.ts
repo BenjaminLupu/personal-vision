@@ -87,3 +87,55 @@ describe("proposals put in the exported document as tracked changes", () => {
     expect(wordDate("not a date")).toBe("");
   });
 });
+
+describe("whole paragraphs put in the exported document as tracked changes", () => {
+  /** The paragraphs of the scene as `¶ins:` / `¶del:` for the ones whose mark is a change, with their runs. */
+  function shape(model: ExportDoc): string[] {
+    return model.blocks
+      .filter((b) => b.style === "Normal" || b.style.startsWith("Heading3"))
+      .map((b) => {
+        const runs = b.runs.map((r) => (r.comment ? (r.comment.end ? "]" : "[") : r.note !== undefined ? "^" : r.rev ? `${r.rev.kind}:${r.text}` : r.text)).join("|");
+        return (b.mark ? `¶${b.mark.kind} ` : "") + runs;
+      });
+  }
+  const para = (c: Partial<Change>) => input(change({ paragraphs: true, ...c }));
+
+  it("writes a paragraph put in between two others, with its mark", () => {
+    const { model, report } = withProposals(exported(), [para({ aroundBefore: "Il dit non.", before: "", after: "Un paragraphe de plus.", aroundAfter: "Elle" })], { comments: false });
+    expect(shape(model)).toEqual(["Il dit non.", "¶ins ins:Un paragraphe de plus.", "Elle |sourit| et part|^| vite.", "Le vent tourna."]);
+    expect(model.blocks.find((b) => b.mark)!.mark).toEqual({ kind: "ins", author: "Claude", date: "2026-10-10T08:04:05Z" });
+    expect(report).toMatchObject({ exported: 1, mismatch: 0 });
+  });
+
+  it("writes a paragraph put in at the end of the scene, and an empty one", () => {
+    const { model } = withProposals(exported(), [para({ aroundBefore: "Le vent tourna.", before: "", after: "Fin.\n\n&nbsp;" })], { comments: false });
+    expect(shape(model).slice(-3)).toEqual(["Le vent tourna.", "¶ins ins:Fin.", "¶ins "]);
+  });
+
+  it("writes paragraphs taken out, whole, with their mark", () => {
+    const { model } = withProposals(exported(), [para({ before: "Le vent tourna.", after: "", aroundBefore: "part vite." })], { comments: false });
+    expect(shape(model)).toEqual(["Il dit non.", "Elle |sourit| et part|^| vite.", "¶del del:Le vent tourna."]);
+  });
+
+  it("writes a paragraph replaced by two others: the old one taken out, the new ones put in after it", () => {
+    const { model } = withProposals(exported(), [para({ before: "Il dit non.", after: "Il répondit.\n\nPuis se tut." })], { comments: false });
+    expect(shape(model)).toEqual(["¶del del:Il dit non.", "¶ins ins:Il répondit.", "¶ins ins:Puis se tut.", "Elle |sourit| et part|^| vite.", "Le vent tourna."]);
+  });
+
+  it("puts the reason in a comment that holds the paragraphs", () => {
+    const item = para({ before: "Il dit non.", after: "Il répondit.", why: "Plus net" });
+    const { model, report } = withProposals(exported(), [item], { comments: true });
+    expect(shape(model).slice(0, 2)).toEqual(["¶del [|del:Il dit non.", "¶ins ins:Il répondit.|]"]);
+    expect(model.comments).toEqual([{ id: 0, author: "Claude", date: "2026-10-10T08:04:05Z", text: "Plus net" }]);
+    expect(report.commented).toBe(1);
+  });
+
+  it("leaves a change of a paragraph that is taken out to the one that takes it out, and counts the paragraph that holds a note call", () => {
+    const taken = para({ before: "Il dit non.", after: "" });
+    const inside = input(change({ aroundBefore: "Il dit ", before: "non", after: "oui", aroundAfter: "." }));
+    const withCall = para({ before: "Le vent tourna.", after: "Le vent tourna[^n1] vite." });
+    const { model, report } = withProposals(exported(), [taken, inside, withCall], { comments: false });
+    expect(shape(model)[0]).toBe("¶del del:Il dit non.");
+    expect(report).toMatchObject({ exported: 1, overlapping: 1, paragraphs: 1 });
+  });
+});

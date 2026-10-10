@@ -21,6 +21,9 @@ export type ExportInput = {
 };
 
 /** `note`: the run is the call of a footnote (B11), which is `ExportDoc.notes[note - 1]`; it has no text. */
+/** Who put in or took out, and when (a tracked change of a proposal that is waiting). */
+export type Rev = { kind: "ins" | "del"; author: string; date: string };
+
 export type Run = {
   text: string;
   em?: boolean;
@@ -28,7 +31,7 @@ export type Run = {
   br?: boolean;
   note?: number;
   /** A tracked change: the text is put in (`ins`) or taken out (`del`) by a proposal that is waiting. */
-  rev?: { kind: "ins" | "del"; author: string; date: string };
+  rev?: Rev;
   /** The start or the end of the range of a comment (`ExportDoc.comments`); the run has no text. */
   comment?: { id: number; end?: boolean };
 };
@@ -38,7 +41,17 @@ export type ExportComment = { id: number; author: string; date: string; text: st
 export type BlockAt = { chapter: number; scene: number; paragraph: number };
 /** A heading of a chapter or of a scene: what it is, and the numbering prefix that comes before its title (it is not part of it). */
 export type HeadingAt = { kind: "project" | "chapter" | "scene"; chapter: number; scene?: number; prefix: string };
-export type Block = { style: string; center?: boolean; pageBreakBefore?: boolean; bullet?: boolean; runs: Run[]; at?: BlockAt; heading?: HeadingAt };
+export type Block = {
+  style: string;
+  center?: boolean;
+  pageBreakBefore?: boolean;
+  bullet?: boolean;
+  runs: Run[];
+  at?: BlockAt;
+  heading?: HeadingAt;
+  /** A tracked change of the mark that ends the paragraph: the paragraph is put in or taken out whole (a proposal that is waiting). */
+  mark?: Rev;
+};
 /** A footnote: `id` is its number in the novel (the notes run through the whole of it), its text some paragraphs of runs. */
 export type ExportNote = { id: number; paragraphs: Run[][]; /** the scene that calls it (by index) and its label there */ at?: { chapter: number; scene: number; label: string } };
 export type ExportDoc = { title: string; author: string; language: string; blocks: Block[]; notes: ExportNote[]; comments?: ExportComment[] };
@@ -61,6 +74,22 @@ export function runsOf(markdown: string, numberOf?: (label: string) => number): 
 }
 
 const plain = (text: string): Run[] => [{ text }];
+
+/**
+ * A paragraph of Markdown as a block of the document (an empty paragraph, an item of a list, a free heading, text), or null when
+ * it has nothing to write. The call of a note is a run that carries what `numberOf` makes of its label; without it, calls are left out.
+ */
+export function paragraphBlock(paragraph: string, numberOf?: (label: string) => number): Block | null {
+  if (paragraph === "") return { style: "Normal", runs: [] }; // an empty paragraph (B26)
+  if (isListItem(paragraph)) {
+    // an item of a list of bullets (B34)
+    const item = runsOf(listItemText(paragraph), numberOf);
+    return item.length ? { style: "Normal", bullet: true, runs: item } : null;
+  }
+  const free = FREE_HEADING.exec(paragraph);
+  const runs = runsOf(free ? free[2] : paragraph, numberOf);
+  return runs.length ? { style: free ? `Heading${free[1].length}` : "Normal", runs } : null;
+}
 
 export function buildExport(input: ExportInput, author = "", language = "fr-FR"): ExportDoc {
   const blocks: Block[] = [];
@@ -117,20 +146,8 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
       place = { chapter: index, scene: sceneIndex };
       scene.paragraphs.forEach((paragraph, paragraphIndex) => {
         const at = { chapter: index, scene: sceneIndex, paragraph: paragraphIndex };
-        if (paragraph === "") {
-          push({ style: "Normal", runs: [], at }); // an empty paragraph (B26)
-          return;
-        }
-        if (isListItem(paragraph)) {
-          // an item of a list of bullets (B34)
-          const item = runsOf(listItemText(paragraph), numberOf);
-          if (item.length) push({ style: "Normal", bullet: true, runs: item, at });
-          return;
-        }
-        const free = FREE_HEADING.exec(paragraph);
-        const runs = runsOf(free ? free[2] : paragraph, numberOf);
-        if (!runs.length) return;
-        push({ style: free ? `Heading${free[1].length}` : "Normal", runs, at });
+        const block = paragraphBlock(paragraph, numberOf);
+        if (block) push({ ...block, at });
       });
     });
   });

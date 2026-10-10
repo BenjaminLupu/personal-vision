@@ -55,7 +55,7 @@
             </label>
           {/if}
         </div>
-        <div class="hint">{t("Only the changes inside a paragraph are written for now: whole paragraphs, titles and notes are left out.")}</div>
+        <div class="hint">{t("Titles and notes are not written yet: the changes inside a paragraph and whole paragraphs are.")}</div>
         {#if d.lost > 0}
           <div class="caution">{tn(d.lost, "{n} proposal no longer fits the text: it is not exported.", "{n} proposals no longer fit the text: they are not exported.")}</div>
         {/if}
