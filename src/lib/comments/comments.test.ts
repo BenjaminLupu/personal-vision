@@ -96,6 +96,40 @@ describe("the anchor of a comment", () => {
   });
 });
 
+describe("the anchor of a comment on words of a title", () => {
+  it("is the words and the least around them that tell them apart; the whole title when they are all of it", () => {
+    const words = makeTitleAnchor(chapters(), "s0", "scene", { title: "Le port", start: 3, end: 7 })!;
+    expect(words).toMatchObject({ title: "scene", text: "port" });
+    expect(locateAnchor(chapters(), words)).toMatchObject({ ok: true, place: { sceneId: "s0", title: "scene", start: 3, end: 7 } });
+    const whole = makeTitleAnchor(chapters(), "s0", "scene", { title: "Le port", start: 0, end: 7 })!;
+    expect(whole.text).toBe("");
+    expect(makeTitleAnchor(chapters(), "s0", "scene", { title: "Le port", start: 2, end: 2 })!.text).toBe("");
+    // the same word twice: the words around tell them apart
+    const twice = makeTitleAnchor(chapters(), "s0", "scene", { title: "la mer et la terre", start: 10, end: 12 })!;
+    expect(twice.aroundBefore.length + twice.aroundAfter.length).toBeGreaterThan(0);
+    expect("la mer et la terre".indexOf(twice.aroundBefore + twice.text + twice.aroundAfter)).toBe(10 - twice.aroundBefore.length);
+  });
+
+  it("is found in the title of a scene, of a chapter, of the project; it is an orphan when the words are gone", () => {
+    const scene = makeTitleAnchor(chapters(), "s0", "scene", { title: "Le port", start: 3, end: 7 })!;
+    const chapter = makeTitleAnchor(chapters(), "s0", "chapter", { title: "Départ", start: 0, end: 3 })!;
+    const project = makeTitleAnchor(chapters(), "s0", "project", { title: "La mer", start: 3, end: 6 })!;
+    expect(locateAnchor(chapters(), chapter)).toMatchObject({ ok: true, place: { sceneId: "s0", title: "chapter", start: 0, end: 3 } });
+    expect(locateAnchor(chapters(), project, "La mer")).toMatchObject({ ok: true, place: { title: "project", start: 3, end: 6 } });
+    expect(locateAnchor(chapters(), project, "Autre").ok).toBe(false);
+    const edited = chapters();
+    edited[0].scenes[0].title = "Le quai";
+    expect(locateAnchor(edited, scene).ok).toBe(false);
+  });
+
+  it("is written to the file with its words, and read back", () => {
+    const anchor = makeTitleAnchor(chapters(), "s0", "scene", { title: "Le port", start: 3, end: 7 })!;
+    const c: Comment = { id: "c9", by: "A", at: "2026-10-10T08:04:05Z", body: "Le mot ?", anchor, replies: [] };
+    const { comments } = parseComments(serializeComments([c]));
+    expect(comments[0].anchor).toEqual(anchor);
+  });
+});
+
 describe("the file of the comments", () => {
   const anchor = makeAnchor(chapters(), target("s0", 0, "Il dit non."))!;
   const comment = (): Comment => ({

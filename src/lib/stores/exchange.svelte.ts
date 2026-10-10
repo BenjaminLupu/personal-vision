@@ -24,6 +24,8 @@ import {
   type Lock
 } from "$lib/exchange/format";
 import { activeEditor } from "./activeEditor.svelte";
+import { comments } from "./comments.svelte";
+import { plainText } from "$lib/project/inline";
 import { doc } from "./document.svelte";
 import { toast } from "./toast.svelte";
 
@@ -357,8 +359,19 @@ class ExchangeStore {
             skipped++;
             continue;
           }
+          // (the comments that lie on the passage follow the new text: told before, settled after)
+          const settle = comments.followChange(scene.id, note.label, item.place.block, { start: item.place.start, end: item.place.end, newLength: plainText(item.change.after).length });
           doc.replaceNoteText(scene.id, note.label, applyChange(note.paragraphs, item.place, item.change));
-        } else doc.replaceSceneBlocks(scene.id, applyChange(scene.paragraphs, item.place, item.change));
+          settle();
+        } else if (item.change.paragraphs) {
+          const settle = comments.followParagraphs(scene.id, item.place.block, item.place.count ?? 0, blocksOf(item.change.after).length);
+          doc.replaceSceneBlocks(scene.id, applyChange(scene.paragraphs, item.place, item.change));
+          settle();
+        } else {
+          const settle = comments.followChange(scene.id, undefined, item.place.block, { start: item.place.start, end: item.place.end, newLength: plainText(item.change.after).length });
+          doc.replaceSceneBlocks(scene.id, applyChange(scene.paragraphs, item.place, item.change));
+          settle();
+        }
       }
       if (this.batches.find((b) => b.name === item.batch)?.source === "word") this.wordHandled.add(item.change.id);
       // keep the panel where it is: on the next one, not back at the first

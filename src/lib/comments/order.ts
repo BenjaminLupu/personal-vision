@@ -3,13 +3,6 @@
 import type { Located } from "$lib/exchange/locate";
 import type { Comment } from "./model";
 
-export type Filter = "open" | "closed" | "all";
-
-/** The comments that the filter lets through. */
-export function filtered(comments: Comment[], filter: Filter): Comment[] {
-  return filter === "all" ? comments : comments.filter((c) => (filter === "closed" ? !!c.done : !c.done));
-}
-
 /** `rank`: the place of a scene in the novel (a number that grows with reading order). */
 export function readingOrder(comments: Comment[], located: Map<string, Located>, rank: (sceneId: string) => number): { placed: Comment[]; orphans: Comment[] } {
   const keyOf = (c: Comment): number[] => {

@@ -239,7 +239,7 @@
     {#if doc.project && !doc.hasUnmountedBefore}
       {@const pt = exchange.titleChange("project", "")}
       <div class="project-title" class:chg-title={!!pt} data-chg={pt?.key} id="project-title" role="presentation" onclick={titleClick}>
-        <EditableTitle value={doc.projectTitle} placeholder={t("Project title")} allowEmpty readonly={exchange.locked} onchange={(v) => doc.setProjectTitle(v.trim())} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />{#if pt}<span class="chg-ins title-new">{pt.change.after}</span>{/if}
+        <EditableTitle value={doc.projectTitle} placeholder={t("Project title")} allowEmpty readonly={exchange.locked} onchange={(v) => doc.setProjectTitle(v.trim())} kind="project" sceneId={doc.chapters.find((c) => !c.unloaded && c.scenes.length)?.scenes[0]?.id} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />{#if pt}<span class="chg-ins title-new">{pt.change.after}</span>{/if}
       </div>
     {/if}
     {#each mountedChapters as c, ci (c.id)}
@@ -253,6 +253,8 @@
             readonly={exchange.locked}
             onchange={(v) => doc.setChapterName(c.id, v)}
             onfocus={() => doc.setCurrentChapter(c.id)}
+            kind="chapter"
+            sceneId={c.scenes[0]?.id}
             onenter={() => enterText(c.scenes[0]?.id)}
           />{#if tc}<span class="chg-ins title-new">{tc.change.after}</span>{/if}
         {:else}
@@ -290,6 +292,8 @@
             readonly={exchange.locked}
             onchange={(v) => doc.setSceneTitle(s.id, v)}
             onfocus={() => doc.setCurrentScene(s.id)}
+            kind="scene"
+            sceneId={s.id}
             onenter={() => enterText(s.id)}
           />{#if tc}<span class="chg-ins title-new">{tc.change.after}</span>{/if}
         </h2>
@@ -399,6 +403,7 @@
     line-height: 1.6;
   }
   .project-title {
+    position: relative; /* (the bubbles of its comments are placed from it) */
     text-align: center;
     font-size: calc(36px * var(--zoom, 1));
     font-weight: 700;
@@ -484,6 +489,7 @@
     margin: 56px 0 48px;
   }
   .paper h1 {
+    position: relative; /* (the bubbles of its comments are placed from it) */
     font-size: calc(26px * var(--zoom, 1));
     font-weight: 700;
     margin: 0 0 28px;

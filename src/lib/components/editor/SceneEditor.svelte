@@ -19,6 +19,11 @@
   import { exchange } from "$lib/stores/exchange.svelte";
   import { searchPlugin } from "$lib/editor/searchPlugin";
   import { changesPlugin } from "$lib/editor/changesPlugin";
+  import { commentsPlugin } from "$lib/editor/commentsPlugin";
+  import { commentRanges, reconcileMarks } from "$lib/editor/commentMarks";
+  import { comments } from "$lib/stores/comments.svelte";
+  import { commentsPanel } from "$lib/stores/commentsPanel.svelte";
+  import { rightTabs } from "$lib/stores/rightTabs.svelte";
   import { notesPlugin } from "$lib/editor/notesPlugin";
   import { enterIsRedundant } from "$lib/editor/emptyParagraph";
   import { notesPane } from "$lib/stores/notesPane.svelte";
@@ -45,6 +50,29 @@
     void exchange.current;
     void exchange.hotKey;
     editor?.dispatch(editor.state.tr.setMeta("changes", true));
+  });
+
+  // The passages of the comments (B32): the marks are put in from the store, whenever it changes (not while typing is not yet reported:
+  // the store would still hold the old text), and drawn again when the comment that is current or under the pointer changes.
+  let typing = false;
+  let held = new Set<string>();
+  function reconcile() {
+    if (!editor || typing) return;
+    const tr = reconcileMarks(editor.state, comments.wantedIn(sceneId));
+    if (tr) editor.dispatch(tr);
+    held = new Set(commentRanges(editor.state.doc).map((r) => r.id));
+  }
+  $effect(() => {
+    void comments.located;
+    void comments.list;
+    reconcile();
+  });
+  $effect(() => {
+    void comments.list;
+    void commentsPanel.current;
+    void commentsPanel.hot;
+    void commentsPanel.over;
+    editor?.dispatch(editor.state.tr.setMeta("comments", true));
   });
 
   // The numbers of the footnote calls follow the scenes before this one.
@@ -93,6 +121,7 @@
           history(),
           searchPlugin(sceneId),
           changesPlugin(sceneId),
+          commentsPlugin(),
           notesPlugin(sceneId),
           keymap({
             "Mod-z": undo,
@@ -116,7 +145,9 @@
       dispatchTransaction(tr) {
         const next = view.state.apply(tr);
         view.updateState(next);
-        if (tr.docChanged) {
+        // (the marks of the comments that are put in or taken off are not typing)
+        if (tr.docChanged && !tr.getMeta("commentMarks")) {
+          typing = true;
           clearTimeout(pending);
           pending = setTimeout(sync, SYNC_MS);
         }
@@ -152,10 +183,23 @@
         return false; // the call is selected, as for any click
       },
       handleDOMEvents: {
-        mouseover: (_v, event) => void hoverCall(event),
+        mouseover: (_v, event) => {
+          hoverCall(event);
+          commentsPanel.hot = commentsPanel.over = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-comment]")?.dataset.comment ?? null;
+        },
+        // a click on a passage that is commented, or on its bubble, goes to the comment
+        click: (_v, event) => {
+          const id = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-comment]")?.dataset.comment;
+          if (id) {
+            commentsPanel.select(id);
+            if (rightTabs.visible.comments) rightTabs.show("comments");
+          }
+          return false;
+        },
         mouseleave: () => {
           clearTimeout(bubbleTimer);
           notesPane.hideBubble();
+          commentsPanel.hot = commentsPanel.over = null;
         },
         focus(v) {
           activeEditor.attach(v);
@@ -166,11 +210,15 @@
     });
 
     editor = view;
+    reconcile(); // the passages of the comments of this scene
 
     function sync() {
       clearTimeout(pending);
       pending = undefined;
       doc.setSceneBlocks(sceneId, docToBlocks(view.state.doc));
+      typing = false;
+      // where the passages are now: the comments follow them, and one whose passage was erased goes (undoing brings it back)
+      held = comments.syncScene(sceneId, commentRanges(view.state.doc), held);
     }
 
     activeEditor.register(sceneId, view, () => {
@@ -192,6 +240,58 @@
 <style>
   .scene-editor :global(.ProseMirror) {
     outline: none;
+  }
+  /* the passage of a comment: simply underlined with a dotted line (amber, grey when the thread is closed), full colour for the
+     current one and the one under the pointer */
+  .scene-editor :global(.cmt-on) {
+    text-decoration: underline dotted;
+    text-decoration-color: color-mix(in srgb, var(--warn) 65%, transparent);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+  }
+  .scene-editor :global(.cmt-on.cmt-done) {
+    text-decoration-color: var(--faint);
+  }
+  .scene-editor :global(.cmt-on.cmt-current),
+  .scene-editor :global(.cmt-on.cmt-hot) {
+    text-decoration-color: var(--warn);
+  }
+  .scene-editor :global(.cmt-on.cmt-done.cmt-current),
+  .scene-editor :global(.cmt-on.cmt-done.cmt-hot) {
+    text-decoration-color: var(--muted);
+  }
+  .scene-editor :global(.cmt-bubble) {
+    isolation: isolate;
+    display: inline-block;
+    margin-left: 2px;
+    text-indent: 0; /* (the first line of the paragraph is indented: not this mark) */
+    position: relative; /* raised like an exponent, without making the line any taller */
+    top: -0.45em;
+    vertical-align: baseline;
+    line-height: 0;
+    color: var(--warn);
+    cursor: pointer;
+    user-select: none;
+  }
+  .scene-editor :global(.cmt-bubble.cmt-done) {
+    color: var(--faint);
+  }
+  /* the round tint behind the icon, as behind the call of a note: while the pointer is on the passage, on the icon, or on the comment in the list */
+  .scene-editor :global(.cmt-bubble::after) {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -4px -5px;
+    border-radius: 999px;
+    background: transparent;
+  }
+  .scene-editor :global(.cmt-bubble:hover::after),
+  .scene-editor :global(.cmt-bubble.cmt-hot::after) {
+    background: color-mix(in srgb, var(--warn) 20%, transparent);
+  }
+  .scene-editor :global(.cmt-bubble.cmt-done:hover::after),
+  .scene-editor :global(.cmt-bubble.cmt-done.cmt-hot::after) {
+    background: color-mix(in srgb, var(--faint) 24%, transparent);
   }
   .scene-editor :global(.search-hit) {
     background: var(--hit);

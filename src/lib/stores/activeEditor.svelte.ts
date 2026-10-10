@@ -45,6 +45,8 @@ class ActiveEditor {
   list = $state(false);
   /** The editor used last is the one of a footnote (B11): only the text style applies there (Bold, Italic). */
   inNote = $state(false);
+  /** The title the cursor was last in (of a scene, a chapter or the project), until a text editor takes the focus: what "Comment the selection" is about. */
+  title = $state<{ kind: "scene" | "chapter" | "project"; sceneId: string; start: number; end: number } | null>(null);
 
   /** Every mounted scene editor, so a click in the navigation can put the cursor in one. */
   private views = new Map<string, EditorView>();
@@ -131,7 +133,14 @@ class ActiveEditor {
     return true;
   }
 
+  /** The cursor is in a title: `sceneId` is the scene it belongs to (the first one of the chapter, for a chapter or the project);
+   * `start` to `end`: the words selected in it (a point when there are none). */
+  focusTitle(kind: "scene" | "chapter" | "project", sceneId: string | undefined, start = 0, end = 0) {
+    this.title = sceneId ? { kind, sceneId, start, end } : null;
+  }
+
   attach(view: EditorView) {
+    this.title = null;
     if ([...this.views.values()].includes(view)) this.sceneView = view;
     this.view = view;
     this.inNote = ![...this.views.values()].includes(view);

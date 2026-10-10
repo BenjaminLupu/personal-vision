@@ -208,29 +208,42 @@ export type Anchor = {
   aroundAfter: string;
   /** The label of the footnote the passage is in; without it, the passage is in the text of the scene. */
   note?: string;
-  /** A comment on a title: of the scene, of the chapter of `file`, or of the project (the text is not looked for). */
+  /** A comment on a title: of the scene, of the chapter of `file`, or of the project. Without a `text` it is about the whole title;
+   * with one, about those words of the title (found by the words around them, as in the text). */
   title?: "scene" | "chapter" | "project";
   /** The paragraph it was in when the comment was made: it tells the same passage in two paragraphs apart. */
   paragraph?: number;
 };
 
-/** The place of the passage of a comment, or why it is not found any more (the comment is then an orphan: it is never lost). */
-export function locateAnchor(chapters: ChapterLike[], anchor: Anchor): Located {
+/** The place of a comment on a title: the whole title (start and end are 0), or the words of the title that it is about. */
+function inTitle(anchor: Anchor, title: string, base: Place): Located {
+  if (!anchor.text) return { ok: true, place: base };
+  const at = title.indexOf(anchor.aroundBefore + anchor.text + anchor.aroundAfter);
+  if (at < 0) return { ok: false, reason: t("the words are no longer in the title") };
+  const start = at + anchor.aroundBefore.length;
+  return { ok: true, place: { ...base, start, end: start + anchor.text.length } };
+}
+
+/**
+ * The place of the passage of a comment, or why it is not found any more (the comment is then an orphan: it is never lost).
+ * `projectTitle`: the title of the project, which is not in the chapters (for a comment on a passage of it).
+ */
+export function locateAnchor(chapters: ChapterLike[], anchor: Anchor, projectTitle = ""): Located {
   if (anchor.title === "project") {
     const first = chapters.find((c) => !c.unloaded && c.scenes.length)?.scenes[0];
-    return first ? { ok: true, place: { sceneId: first.id, block: -1, start: 0, end: 0, title: "project" } } : { ok: false, reason: t("the chapter has no scene") };
+    return first ? inTitle(anchor, projectTitle, { sceneId: first.id, block: -1, start: 0, end: 0, title: "project" }) : { ok: false, reason: t("the chapter has no scene") };
   }
   if (anchor.title === "chapter") {
     const found = findChapter(chapters, anchor.file);
     if (!("chapter" in found)) return { ok: false, reason: found.reason };
     const first = found.chapter.scenes[0];
-    return first ? { ok: true, place: { sceneId: first.id, block: -1, start: 0, end: 0, title: "chapter" } } : { ok: false, reason: t("the chapter has no scene") };
+    return first ? inTitle(anchor, found.chapter.name ?? "", { sceneId: first.id, block: -1, start: 0, end: 0, title: "chapter" }) : { ok: false, reason: t("the chapter has no scene") };
   }
   // (a scene whose title was changed is still told by its number: the passage has to be found in it, once, all the same)
   const found = findScene(chapters, { file: anchor.file, scene: anchor.scene, by: "comment" });
   if (!("scene" in found)) return { ok: false, reason: found.reason };
   const { scene } = found;
-  if (anchor.title === "scene") return { ok: true, place: { sceneId: scene.id, block: -1, start: 0, end: 0, title: "scene" } };
+  if (anchor.title === "scene") return inTitle(anchor, scene.title, { sceneId: scene.id, block: -1, start: 0, end: 0, title: "scene" });
   const blocks = anchor.note !== undefined ? scene.notes?.find((n) => n.label === anchor.note)?.paragraphs : scene.paragraphs;
   if (!blocks) return { ok: false, reason: t("the footnote no longer exists") };
   const needle = anchor.aroundBefore + anchor.text + anchor.aroundAfter;

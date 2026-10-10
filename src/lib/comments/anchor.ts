@@ -28,9 +28,34 @@ export function makeAnchor(chapters: ChapterLike[], target: Target): Anchor | nu
   return { ...base, aroundBefore: plain.slice(0, target.start), aroundAfter: plain.slice(target.end) };
 }
 
-/** The anchor of a comment on a title: of a scene, of its chapter, or of the project. */
-export function makeTitleAnchor(chapters: ChapterLike[], sceneId: string, kind: "scene" | "chapter" | "project"): Anchor | null {
+export type TitleKind = "scene" | "chapter" | "project";
+
+/** The title of a scene, of its chapter or of the project (`sceneId` is a scene of the chapter; the first one, for the project). */
+export function titleOf(chapters: ChapterLike[], sceneId: string, kind: TitleKind, projectTitle: string): string {
+  if (kind === "project") return projectTitle;
+  const chapter = chapters.find((c) => c.scenes.some((s) => s.id === sceneId));
+  if (kind === "chapter") return chapter?.name ?? "";
+  return chapter?.scenes.find((s) => s.id === sceneId)?.title ?? "";
+}
+
+/**
+ * The anchor of a comment on a title: of a scene, of its chapter, or of the project. `words`: the part of the title that it is about
+ * (the title as it is now, and where the words are in it); without it, or when it is the whole title, the comment is about the title.
+ */
+export function makeTitleAnchor(chapters: ChapterLike[], sceneId: string, kind: TitleKind, words?: { title: string; start: number; end: number }): Anchor | null {
   const named = sceneLabelOf(chapters, sceneId);
   if (!named) return null;
-  return { file: kind === "project" ? "" : named.file, scene: kind === "chapter" || kind === "project" ? "" : named.label, aroundBefore: "", text: "", aroundAfter: "", title: kind };
+  const base: Anchor = { file: kind === "project" ? "" : named.file, scene: kind === "chapter" || kind === "project" ? "" : named.label, aroundBefore: "", text: "", aroundAfter: "", title: kind };
+  if (!words || words.start >= words.end || (words.start === 0 && words.end >= words.title.length)) return base;
+  const text = words.title.slice(words.start, words.end);
+  if (!text.trim()) return base;
+  const after = words.title.slice(words.end);
+  for (const L of CONTEXTS) {
+    const before = words.title.slice(Math.max(0, words.start - L), words.start);
+    const around = after.slice(0, L);
+    const needle = before + text + around;
+    const first = words.title.indexOf(needle);
+    if (first >= 0 && words.title.indexOf(needle, first + 1) < 0) return { ...base, aroundBefore: before, text, aroundAfter: around };
+  }
+  return { ...base, aroundBefore: words.title.slice(0, words.start), text, aroundAfter: after };
 }

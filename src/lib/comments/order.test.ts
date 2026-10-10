@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filtered, neighbour, readingOrder } from "./order";
+import { neighbour, readingOrder } from "./order";
 import type { Comment } from "./model";
 import type { Located } from "$lib/exchange/locate";
 
@@ -23,13 +23,6 @@ describe("the comments in reading order", () => {
     const { placed, orphans } = readingOrder(list, located, rank);
     expect(placed.map((c) => c.id)).toEqual(["title", "first", "same", "note", "late"]);
     expect(orphans.map((c) => c.id)).toEqual(["lost"]);
-  });
-
-  it("filters the open ones, the closed ones, or all", () => {
-    const mixed = [comment("a", "1"), comment("b", "2", true), comment("c", "3")];
-    expect(filtered(mixed, "open").map((c) => c.id)).toEqual(["a", "c"]);
-    expect(filtered(mixed, "closed").map((c) => c.id)).toEqual(["b"]);
-    expect(filtered(mixed, "all")).toHaveLength(3);
   });
 
   it("goes to the next and the previous, round the ends", () => {

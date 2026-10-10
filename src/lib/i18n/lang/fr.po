@@ -70,6 +70,12 @@ msgstr "Ajouter une scène"
 msgid "After"
 msgstr "Après"
 
+msgid "Show the closed comments"
+msgstr "Afficher les commentaires clôturés"
+
+msgid "All comments have been dealt with."
+msgstr "Tous les commentaires ont été traités."
+
 msgid "All changes have been dealt with."
 msgstr "Toutes les modifications ont été traitées."
 
@@ -1407,6 +1413,8 @@ msgstr "le chapitre n’a pas de scène"
 msgid "the title has changed since the proposal"
 msgstr "le titre a changé depuis la proposition"
 
+msgid "the words are no longer in the title"
+msgstr "les mots ne sont plus dans le titre"
 
 msgid "the raw text {n} no longer exists"
 msgstr "le texte brut {n} n’existe plus"
@@ -1669,8 +1677,8 @@ msgstr "(à cet endroit)"
 msgid "Write your name first: the comments are signed."
 msgstr "Écrivez d’abord votre nom : les commentaires sont signés."
 
-msgid "Select a passage in the text of a scene first."
-msgstr "Sélectionnez d’abord un passage dans le texte d’une scène."
+msgid "Select a passage in the text, or put the cursor in a title, first."
+msgstr "Sélectionnez d’abord un passage dans le texte, ou placez le curseur dans un titre."
 
 msgid "Select a passage inside one paragraph."
 msgstr "Sélectionnez un passage à l’intérieur d’un seul paragraphe."
@@ -1684,26 +1692,11 @@ msgstr "Supprimer cette réponse ?"
 msgid "Closed"
 msgstr "Clos"
 
-msgid "All"
-msgstr "Tous"
-
-msgid "Open ones"
-msgstr "Ouverts"
-
 msgid "Comments"
 msgstr "Commentaires"
 
 msgid "Comment the selection"
 msgstr "Commenter la sélection"
-
-msgid "Comment the title of the scene where the cursor is"
-msgstr "Commenter le titre de la scène où se trouve le curseur"
-
-msgid "Comment the title"
-msgstr "Commenter le titre"
-
-msgid "A comment on the title of the scene"
-msgstr "Un commentaire sur le titre de la scène"
 
 msgid "Your comment…"
 msgstr "Votre commentaire…"
@@ -1711,32 +1704,14 @@ msgstr "Votre commentaire…"
 msgid "Add the comment"
 msgstr "Ajouter le commentaire"
 
-msgid "Show"
-msgstr "Afficher"
-
 msgid "Previous comment"
 msgstr "Commentaire précédent"
 
 msgid "Next comment"
 msgstr "Commentaire suivant"
 
-msgid "Next open one"
-msgstr "Prochain ouvert"
-
-msgid "Fold all"
-msgstr "Tout plier"
-
-msgid "Unfold all"
-msgstr "Tout déplier"
-
 msgid "Go to this passage"
 msgstr "Aller à ce passage"
-
-msgid "Unfold"
-msgstr "Déplier"
-
-msgid "Fold"
-msgstr "Plier"
 
 msgid "Closed by {name}, {date}"
 msgstr "Clos par {name}, le {date}"

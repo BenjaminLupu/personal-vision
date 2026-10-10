@@ -184,9 +184,17 @@ class DocumentStore {
   metaDirty = false;
   metaVersion = 0;
 
+  /**
+   * Told before a title is changed (its kind, the id of the scene or of the chapter, the title now and the title after); gives what to do
+   * once it is changed. The comments on the words of a title follow the typing through it.
+   */
+  titleHook: ((kind: "scene" | "chapter" | "project", id: string, before: string, after: string) => () => void) | null = null;
+
   setProjectTitle(title: string) {
     if (!this.project || title === this.projectTitle) return;
+    const settle = this.titleHook?.("project", "", this.projectTitle, title);
     this.projectTitle = title;
+    settle?.();
     this.metaDirty = true;
     this.metaVersion++;
     this.onChange?.();
@@ -390,13 +398,17 @@ class DocumentStore {
     const owner = this.chapterOf(sceneId);
     const scene = owner?.scenes.find((s) => s.id === sceneId);
     if (!owner || !scene || scene.title === title) return;
+    const settle = this.titleHook?.("scene", sceneId, scene.title, title);
     scene.title = title;
+    settle?.();
     this.touch(owner.id);
   }
   setChapterName(chapterId: string, name: string) {
     const c = this.chapters.find((c) => c.id === chapterId);
     if (!c || c.name === name) return;
+    const settle = this.titleHook?.("chapter", chapterId, c.name, name);
     c.name = name;
+    settle?.();
     this.touch(chapterId);
   }
   /** Number of the first scene of a chapter: scenes are counted over the whole novel. */

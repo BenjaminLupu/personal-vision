@@ -80,7 +80,6 @@
       .filter((c) => !c.done && comments.located.get(c.id)?.ok && (comments.located.get(c.id) as { place: { sceneId: string } }).place.sceneId === sceneId)
       .sort((a, b) => a.at.localeCompare(b.at))[0];
     if (!first) return;
-    commentsPanel.filter = "open";
     commentsPanel.select(first.id);
     rightTabs.openTab("comments");
     void revealComment(first.id);

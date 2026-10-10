@@ -4,9 +4,13 @@
 import * as api from "$lib/project/api";
 import { toast } from "./toast.svelte";
 import { doc } from "./document.svelte";
+import { blockText } from "$lib/search/engine";
 import { locateAnchor, type Located } from "$lib/exchange/locate";
 import { newCommentId, idsOf, type Anchor, type Comment, type Reply } from "$lib/comments/model";
 import { parseComments, serializeComments } from "$lib/comments/format";
+import { makeAnchor, makeTitleAnchor, type TitleKind } from "$lib/comments/anchor";
+import { followRange, type Replacement } from "$lib/comments/follow";
+import type { MarkRange } from "$lib/editor/commentMarks";
 
 class CommentsStore {
   list = $state<Comment[]>([]);
@@ -15,12 +19,17 @@ class CommentsStore {
 
   /** The text last written or read: what we write ourselves is not read again. */
   private written = "";
+  /**
+   * The comments that went with a passage that was erased (or a scene that was deleted), kept for the session: undoing the erasure
+   * brings the marks back, and the comment with them. Never written to the file.
+   */
+  private trash = new Map<string, Comment>();
   private chain: Promise<void> = Promise.resolve();
 
   /** Where each comment is now (by its id): its place in the scene, or why it is not found any more. */
   located = $derived.by((): Map<string, Located> => {
     const out = new Map<string, Located>();
-    for (const c of this.list) out.set(c.id, locateAnchor(doc.chapters, c.anchor));
+    for (const c of this.list) out.set(c.id, locateAnchor(doc.chapters, c.anchor, doc.projectTitle));
     return out;
   });
 
@@ -76,6 +85,7 @@ class CommentsStore {
     this.list = [];
     this.problems = [];
     this.written = "";
+    this.trash.clear();
   }
 
   // ---- writing
@@ -105,6 +115,177 @@ class CommentsStore {
 
   private ids = () => idsOf(this.list);
   private now = () => new Date().toISOString();
+
+  // ---- the editors: the passage follows the typing
+
+  /** The passages that the editor of a scene has to show (the ones of its text: not a title, not a note). */
+  wantedIn(sceneId: string): MarkRange[] {
+    const out: MarkRange[] = [];
+    for (const c of this.list) {
+      const found = this.located.get(c.id);
+      if (!found?.ok) continue;
+      const p = found.place;
+      if (p.sceneId === sceneId && !p.title && p.note === undefined && p.block >= 0) out.push({ id: c.id, block: p.block, start: p.start, end: p.end });
+    }
+    return out;
+  }
+
+  /** The comments on a title (`sceneId`: its scene, the first one of the chapter, or the first of the novel), with the words they are
+   * about: `start` and `end` are both 0 for a comment on the whole title. */
+  titleMarks(kind: TitleKind, sceneId: string): { id: string; start: number; end: number; done: boolean }[] {
+    const out: { id: string; start: number; end: number; done: boolean }[] = [];
+    for (const c of this.list) {
+      const found = this.located.get(c.id);
+      if (!found?.ok || found.place.title !== kind || found.place.sceneId !== sceneId) continue;
+      out.push({ id: c.id, start: found.place.start, end: found.place.end, done: !!c.done });
+    }
+    return out;
+  }
+
+  private setAnchor(id: string, anchor: Anchor) {
+    const same = (a: Anchor, b: Anchor) =>
+      a.file === b.file && a.scene === b.scene && a.aroundBefore === b.aroundBefore && a.text === b.text && a.aroundAfter === b.aroundAfter && a.note === b.note && a.paragraph === b.paragraph && a.title === b.title;
+    const current = this.get(id);
+    if (current && !same(current.anchor, anchor)) this.update(id, (c) => ({ ...c, anchor }));
+  }
+
+  /** A comment goes to the trash (its passage was erased). */
+  private discard(id: string) {
+    const c = this.get(id);
+    if (!c) return;
+    this.trash.set(id, c);
+    this.list = this.list.filter((x) => x.id !== id);
+    this.save();
+  }
+
+  /** What the editor of a scene reports once its text is in the document: where the passages are now. The anchors are made again from
+   * there; a comment that was in the editor and is not any more is gone with its passage (the trash keeps it for an undo); one in the
+   * trash whose passage is back (undone) comes back. Gives the ids that the editor holds now. */
+  syncScene(sceneId: string, ranges: MarkRange[], held: ReadonlySet<string>): Set<string> {
+    const now = new Set<string>();
+    for (const r of ranges) {
+      now.add(r.id);
+      if (!this.get(r.id)) {
+        const back = this.trash.get(r.id);
+        if (!back) continue; // (a mark of a comment that is not here any more: the editor takes it off)
+        this.trash.delete(r.id);
+        this.list = [...this.list, back];
+      }
+      const anchor = makeAnchor(doc.chapters, { sceneId, block: r.block, start: r.start, end: r.end });
+      if (anchor) this.setAnchor(r.id, anchor);
+    }
+    for (const id of held) if (!now.has(id)) this.discard(id);
+    this.save();
+    return now;
+  }
+
+  /** The ids of the comments whose passage is in one of these scenes (the title of the scene and of its chapter included). */
+  idsIn(sceneIds: Iterable<string>): string[] {
+    const scenes = new Set(sceneIds);
+    return this.list.filter((c) => {
+      const found = this.located.get(c.id);
+      return found?.ok && scenes.has(found.place.sceneId);
+    }).map((c) => c.id);
+  }
+
+  /** The scene or the chapter was deleted: its comments go with it. */
+  drop(ids: string[]) {
+    for (const id of ids) this.discard(id);
+  }
+
+  /**
+   * An accepted proposal replaces `change` (offsets in the text of paragraph `block`, of the scene or of the note `note`) by a text of
+   * `newLength` characters. Told BEFORE the text is changed; gives what to do AFTER: the passages that the change covers follow the
+   * new text (or go, when it erases them), the ones after it move.
+   */
+  followChange(sceneId: string, note: string | undefined, block: number, change: Replacement): () => void {
+    const moves: { id: string; to: { start: number; end: number } | null }[] = [];
+    for (const c of this.list) {
+      const found = this.located.get(c.id);
+      if (!found?.ok || found.place.sceneId !== sceneId || found.place.block !== block || found.place.note !== note || found.place.title) continue;
+      moves.push({ id: c.id, to: followRange({ start: found.place.start, end: found.place.end }, change) });
+    }
+    return () => {
+      for (const m of moves) {
+        if (!m.to) {
+          this.discard(m.id);
+          continue;
+        }
+        const anchor = makeAnchor(doc.chapters, { sceneId, block, start: m.to.start, end: m.to.end, ...(note !== undefined ? { note } : {}) });
+        if (anchor) this.setAnchor(m.id, anchor);
+      }
+    };
+  }
+
+  /**
+   * A title is changed from `before` to `after` (a keystroke, a rename, an accepted proposal). Told BEFORE; gives what to do AFTER: the
+   * comments on words of it follow them (or go when the words are erased: the trash keeps them for an undo, and gives them back when the
+   * words are back). A comment on the whole title stays on it.
+   */
+  followTitle(kind: TitleKind, id: string, before: string, after: string): () => void {
+    const nothing = () => {};
+    const sceneId =
+      kind === "scene" ? id : kind === "chapter" ? doc.chapters.find((c) => c.id === id)?.scenes[0]?.id : doc.chapters.find((c) => !c.unloaded && c.scenes.length)?.scenes[0]?.id;
+    if (!sceneId || before === after) return nothing;
+    // what changed: the text between the part that is the same at the start and the part that is the same at the end
+    let start = 0;
+    while (start < before.length && start < after.length && before[start] === after[start]) start++;
+    let tail = 0;
+    while (tail < before.length - start && tail < after.length - start && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+    const change = { start, end: before.length - tail, newLength: after.length - start - tail };
+    const moves: { id: string; to: { start: number; end: number } | null }[] = [];
+    for (const m of this.titleMarks(kind, sceneId)) {
+      if (m.end === m.start) continue; // (the whole title)
+      moves.push({ id: m.id, to: followRange({ start: m.start, end: m.end }, change) });
+    }
+    return () => {
+      for (const m of moves) {
+        if (!m.to) {
+          this.discard(m.id);
+          continue;
+        }
+        const anchor = makeTitleAnchor(doc.chapters, sceneId, kind, { title: after, ...m.to });
+        if (anchor) this.setAnchor(m.id, anchor);
+      }
+      // the words came back (the change was undone): so does their comment
+      for (const [trashed, c] of [...this.trash]) {
+        if (c.anchor.title !== kind || !c.anchor.text || this.get(trashed)) continue;
+        const found = locateAnchor(doc.chapters, c.anchor, doc.projectTitle);
+        if (found.ok && found.place.title === kind && found.place.sceneId === sceneId) {
+          this.trash.delete(trashed);
+          this.list = [...this.list, c];
+        }
+      }
+      this.save();
+    };
+  }
+
+  /** Whole paragraphs `block` … `block + count - 1` are replaced by `now` paragraphs: the comments in them go (none now) or follow the new
+   * paragraph at the same rank (the last one when there are fewer). Told before; gives what to do after. */
+  followParagraphs(sceneId: string, block: number, count: number, now: number): () => void {
+    const moves: { id: string; rank: number }[] = [];
+    for (const c of this.list) {
+      const found = this.located.get(c.id);
+      if (!found?.ok || found.place.sceneId !== sceneId || found.place.note !== undefined || found.place.title) continue;
+      if (found.place.block >= block && found.place.block < block + count) moves.push({ id: c.id, rank: found.place.block - block });
+    }
+    return () => {
+      for (const m of moves) {
+        if (now === 0) {
+          this.discard(m.id);
+          continue;
+        }
+        const target = block + Math.min(m.rank, now - 1);
+        const paragraph = doc.findScene(sceneId)?.paragraphs[target];
+        if (paragraph === undefined) continue;
+        const length = blockText(paragraph).length;
+        const anchor = makeAnchor(doc.chapters, { sceneId, block: target, start: 0, end: length });
+        if (anchor) this.setAnchor(m.id, anchor);
+      }
+    };
+  }
+
+  // ---- what the author does
 
   /** A new comment on a passage (or a title): its id. */
   add(anchor: Anchor, body: string, by: string): string {
@@ -166,3 +347,5 @@ class CommentsStore {
 }
 
 export const comments = new CommentsStore();
+// (the comments on the words of a title follow the changes of the title)
+doc.titleHook = (kind, id, before, after) => comments.followTitle(kind, id, before, after);

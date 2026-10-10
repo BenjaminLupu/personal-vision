@@ -10,6 +10,7 @@ import { save } from "$lib/stores/save.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
+import { comments } from "$lib/stores/comments.svelte";
 import { planStructure, sceneHasText, type Op } from "./plan";
 import { archiveWords, newChapterSlug } from "./styles";
 import { excerpt, isAsterism, isRaw } from "./scenes";
@@ -95,7 +96,10 @@ export async function runStructure(op: Op): Promise<StructureResult | null> {
           return null;
         }
       }
+      // a scene or a chapter that is deleted takes its comments with it (told before: afterwards its passages are no longer found)
+      const doomed = op.kind === "delete" ? comments.idsIn(doc.chapters.filter((c) => c.id === op.id).flatMap((c) => c.scenes.map((s) => s.id)).concat(doc.findScene(op.id) ? [op.id] : [])) : [];
       doc.commitStructure(plan.chapters, plan.removedIds);
+      if (doomed.length) comments.drop(doomed);
       // the cursor follows a scene that has moved to another chapter
       if (op.kind === "move-scene" && doc.currentSceneId === op.id) {
         doc.setCurrentScene(op.id);

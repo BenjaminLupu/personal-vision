@@ -14,7 +14,7 @@ vi.mock("$lib/project/api", () => ({
 
 import { comments } from "./comments.svelte";
 import { doc, type Chapter } from "./document.svelte";
-import { makeAnchor } from "$lib/comments/anchor";
+import { makeAnchor, makeTitleAnchor } from "$lib/comments/anchor";
 import { DEFAULT_NUMBERING } from "$lib/project/styles";
 
 function openProject() {
@@ -138,5 +138,125 @@ describe("the comments of the project", () => {
     const b = comments.add(anchorOf("s1", 0, 0, 11), "Deux", "Paul");
     const r = comments.reply(a, "Oui", "Paul")!;
     expect(new Set([a, b, r]).size).toBe(3);
+  });
+});
+
+describe("the comments and the typing in the editors", () => {
+  // the scene "s1": "Il dit non." and "Elle sourit et part vite."
+  const range = (id: string, block: number, start: number, end: number) => ({ id, block, start, end });
+
+  it("follow their passage when it is retouched: the anchor is made again from where the passage is now", () => {
+    const id = comments.add(anchorOf("s1", 1, 0, 5), "Un mot", "Marie"); // "Elle "
+    doc.chapters[0].scenes[0].paragraphs[1] = "Madame Elle sourit et part vite.";
+    const held = comments.syncScene("s1", [range(id, 1, 7, 12)], new Set([id]));
+    expect([...held]).toEqual([id]);
+    expect(comments.get(id)!.anchor.text).toBe("Elle ");
+    expect(comments.located.get(id)).toMatchObject({ ok: true, place: { block: 1, start: 7, end: 12 } });
+  });
+
+  it("goes when its passage is erased, and comes back with it when the erasing is undone", () => {
+    const keep = comments.add(anchorOf("s1", 0, 0, 2), "Reste", "Marie");
+    const id = comments.add(anchorOf("s1", 1, 0, 5), "Part", "Marie");
+    // erased: the editor does not hold it any more
+    let held = comments.syncScene("s1", [range(keep, 0, 0, 2)], new Set([keep, id]));
+    expect(comments.get(id)).toBeUndefined();
+    expect(comments.get(keep)).toBeTruthy();
+    expect([...held]).toEqual([keep]);
+    // undone: the mark is back in the editor
+    held = comments.syncScene("s1", [range(keep, 0, 0, 2), range(id, 1, 0, 5)], held);
+    expect(comments.get(id)?.body).toBe("Part");
+    expect([...held].sort()).toEqual([id, keep].sort());
+  });
+
+  it("is left alone when it was never in the editor (an orphan, a note): only what the editor held is erased", () => {
+    const outside = comments.add({ ...anchorOf("s1", 0, 0, 2), text: "texte qui n’existe plus", aroundBefore: "", aroundAfter: "" }, "Orphelin", "Marie");
+    const held = comments.syncScene("s1", [], new Set());
+    expect(held.size).toBe(0);
+    expect(comments.get(outside)).toBeTruthy();
+  });
+
+  it("follows the new text when an accepted proposal replaces its passage, moves after it, and goes when the proposal erases it", () => {
+    const before = comments.add(anchorOf("s1", 1, 0, 5), "Avant", "Marie"); // "Elle "
+    const covered = comments.add(anchorOf("s1", 1, 6, 12), "Couvert", "Marie"); // "ourit "
+    const after = comments.add(anchorOf("s1", 1, 15, 25), "Après", "Marie"); // "part vite."
+    // the proposal replaces "sourit" (offsets 5-11) by "rit" (3 characters)
+    const settle = comments.followChange("s1", undefined, 1, { start: 5, end: 11, newLength: 3 });
+    doc.chapters[0].scenes[0].paragraphs[1] = "Elle rit et part vite.";
+    settle();
+    expect(comments.get(before)!.anchor.text).toBe("Elle ");
+    expect(comments.get(covered)).toBeTruthy();
+    expect(comments.get(after)!.anchor.text).toBe("part vite.");
+    expect(comments.located.get(after)).toMatchObject({ ok: true, place: { start: 12 } });
+    // a proposal that erases a passage, with nothing in its place
+    const settleErase = comments.followChange("s1", undefined, 1, { start: 12, end: 22, newLength: 0 });
+    doc.chapters[0].scenes[0].paragraphs[1] = "Elle rit et ";
+    settleErase();
+    expect(comments.get(after)).toBeUndefined();
+  });
+
+  it("goes with a paragraph that a proposal erases, and follows the paragraph that replaces it", () => {
+    const first = comments.add(anchorOf("s1", 0, 0, 11), "Premier", "Marie");
+    const second = comments.add(anchorOf("s1", 1, 0, 4), "Second", "Marie");
+    // the first paragraph is replaced by another; the second is erased
+    const settleReplace = comments.followParagraphs("s1", 0, 1, 1);
+    doc.chapters[0].scenes[0].paragraphs[0] = "Il répondit.";
+    settleReplace();
+    expect(comments.located.get(first)).toMatchObject({ ok: true, place: { block: 0 } });
+    expect(comments.get(first)!.anchor.text).toBe("Il répondit.");
+    const settleErase = comments.followParagraphs("s1", 1, 1, 0);
+    doc.chapters[0].scenes[0].paragraphs.splice(1, 1);
+    settleErase();
+    expect(comments.get(second)).toBeUndefined();
+  });
+
+  it("goes with a scene that is deleted (its title included), and not the ones of the other scenes", () => {
+    const inScene = comments.add(anchorOf("s2", 0, 0, 4), "Dans la scène", "Marie");
+    const other = comments.add(anchorOf("s1", 0, 0, 2), "Ailleurs", "Marie");
+    const ids = comments.idsIn(["s2"]);
+    expect(ids).toEqual([inScene]);
+    comments.drop(ids);
+    expect(comments.get(inScene)).toBeUndefined();
+    expect(comments.get(other)).toBeTruthy();
+  });
+});
+
+describe("the comments on the words of a title", () => {
+  // the scene "s1" is called "Le port", its chapter "Départ"
+  const onWords = (kind: "scene" | "chapter", title: string, start: number, end: number) =>
+    comments.add(makeTitleAnchor(doc.chapters, "s1", kind, { title, start, end })!, "Ce mot ?", "Marie");
+
+  it("follow the typing in the title: before them they move, inside them they stay, and the whole title keeps its comment", () => {
+    const words = onWords("scene", "Le port", 3, 7);
+    const whole = comments.add(makeTitleAnchor(doc.chapters, "s1", "scene")!, "Le titre ?", "Marie");
+    doc.setSceneTitle("s1", "Le grand port");
+    expect(comments.get(words)!.anchor.text).toBe("port");
+    expect(comments.located.get(words)).toMatchObject({ ok: true, place: { title: "scene", start: 9, end: 13 } });
+    doc.setSceneTitle("s1", "Le grand pxort");
+    expect(comments.get(words)!.anchor.text).toBe("pxort");
+    expect(comments.located.get(words)).toMatchObject({ ok: true, place: { start: 9, end: 14 } });
+    // typed right after the words: they do not grow
+    doc.setSceneTitle("s1", "Le grand pxort!");
+    expect(comments.get(words)!.anchor.text).toBe("pxort");
+    expect(comments.located.get(whole)).toMatchObject({ ok: true, place: { title: "scene", start: 0, end: 0 } });
+  });
+
+  it("go when the words are erased in whole, and come back when they do", () => {
+    const words = onWords("scene", "Le port", 3, 7);
+    doc.setSceneTitle("s1", "Le ");
+    expect(comments.get(words)).toBeUndefined();
+    doc.setSceneTitle("s1", "Le port");
+    expect(comments.get(words)?.body).toBe("Ce mot ?");
+    expect(comments.located.get(words)).toMatchObject({ ok: true, place: { start: 3, end: 7 } });
+  });
+
+  it("follow a title replaced by an accepted proposal, and the title of a chapter or of the project", () => {
+    const inChapter = onWords("chapter", "Départ", 0, 3);
+    doc.setChapterName("c1", "Le Départ");
+    expect(comments.located.get(inChapter)).toMatchObject({ ok: true, place: { title: "chapter", start: 3, end: 6 } });
+    doc.setProjectTitle("La mer");
+    const inProject = comments.add(makeTitleAnchor(doc.chapters, "s1", "project", { title: "La mer", start: 3, end: 6 })!, "La mer ?", "Marie");
+    doc.setProjectTitle("La grande mer");
+    expect(comments.located.get(inProject)).toMatchObject({ ok: true, place: { title: "project", start: 10, end: 13 } });
+    expect(comments.titleMarks("project", "s1").map((m) => m.id)).toEqual([inProject]);
   });
 });

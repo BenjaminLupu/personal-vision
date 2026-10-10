@@ -1,9 +1,9 @@
 <script lang="ts">
   import { t, tn } from "$lib/i18n";
-  // The comments of the project (BACKLOG.md, B32): the list of the threads, one card each, with the passage they are about, who wrote
-  // them and when, their replies and reactions; a counter and arrows to go from one to the next (the page follows); the filter of the
-  // open and the closed ones; folding; and, at the top, the button that comments the passage selected in the text.
-  import { tick } from "svelte";
+  // The comments of the project (BACKLOG.md, B32): one comment at a time, as in the tab of the modifications: the passage it is about,
+  // who wrote it and when, its replies and reactions; a counter and arrows to go from one to the next (the page follows); round
+  // buttons to close the thread or delete it, which go on to the next; and, at the top, the button that comments the passage selected
+  // in the text (or the title where the cursor is).
   import Icon from "$lib/components/Icon.svelte";
   import { comments } from "$lib/stores/comments.svelte";
   import { commentsPanel as ui } from "$lib/stores/commentsPanel.svelte";
@@ -12,15 +12,16 @@
   import { notesPane } from "$lib/stores/notesPane.svelte";
   import { settings } from "$lib/stores/settings.svelte";
   import { toast } from "$lib/stores/toast.svelte";
-  import { filtered, neighbour, readingOrder, type Filter } from "$lib/comments/order";
+  import { neighbour, readingOrder } from "$lib/comments/order";
   import { REACTIONS, dateLabel, reactionGroups, type Comment, type Reply } from "$lib/comments/model";
-  import { makeAnchor, makeTitleAnchor } from "$lib/comments/anchor";
+  import { makeAnchor, makeTitleAnchor, titleOf } from "$lib/comments/anchor";
   import { revealComment } from "$lib/comments/reveal";
   import { offsetIn, textblocks } from "$lib/editor/positions";
   import { blockText } from "$lib/search/engine";
   import * as api from "$lib/project/api";
 
-  // ---- the list, in reading order
+  // ---- what is shown: the comment that is current, or else the first one; the arrows go through the open ones (and the closed ones
+  // too when the switch is on), in reading order
   const rank = (sceneId: string): number => {
     for (const [ci, c] of doc.chapters.entries()) {
       const si = c.scenes.findIndex((s) => s.id === sceneId);
@@ -29,11 +30,19 @@
     return Number.MAX_SAFE_INTEGER;
   };
   const ordered = $derived(readingOrder(comments.list, comments.located, rank));
-  const shown = $derived(filtered(ordered.placed, ui.filter));
+  const open = $derived(ordered.placed.filter((c) => !c.done));
   const orphans = $derived(ordered.orphans);
-  const openCount = $derived(ordered.placed.filter((c) => !c.done).length);
-  const closedCount = $derived(ordered.placed.filter((c) => c.done).length);
-  const index = $derived(ui.current ? shown.findIndex((c) => c.id === ui.current) + 1 : 0);
+  /** What the arrows go through. */
+  const list = $derived(ui.showClosed ? ordered.placed : open);
+  const shown = $derived<Comment | null>((ui.current ? ordered.placed.find((c) => c.id === ui.current) : undefined) ?? list[0] ?? null);
+  /** Its rank in the list (0 for a closed one while the closed ones are not in it: a click on its passage in the text brings it here). */
+  const index = $derived(shown ? list.findIndex((c) => c.id === shown.id) + 1 : 0);
+
+  // what is shown is the current comment: the text shows it too (its passage is lit)
+  $effect(() => {
+    const id = shown?.id ?? null;
+    if (ui.current !== id) ui.select(id);
+  });
 
   const me = $derived(settings.author.trim());
 
@@ -56,6 +65,7 @@
   /** What the comment is about, as it is quoted at the top of its card. */
   function quote(c: Comment): string {
     const a = c.anchor;
+    if (a.title && a.text) return a.text;
     if (a.title === "project") return doc.projectTitle || t("(no title)");
     if (a.title === "chapter") return doc.chapters.find((x) => x.filename === a.file)?.name ?? "";
     if (a.title === "scene") return a.scene.replace(/^-\d+-\s*/, "");
@@ -66,15 +76,20 @@
   async function go(c: Comment | null) {
     if (!c) return;
     ui.select(c.id);
-    await tick();
-    document.querySelector(`[data-comment="${CSS.escape(c.id)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     await revealComment(c.id);
   }
-  const move = (way: 1 | -1) => void go(neighbour(shown, ui.current, way));
-  const nextOpen = () => {
-    const open = ordered.placed.filter((c) => !c.done);
-    void go(neighbour(open, ui.current, 1));
-  };
+  const move = (way: 1 | -1) => void go(neighbour(list, shown?.id ?? null, way));
+  /** The comment that comes after this one, or before it at the end; null when it is the only one. */
+  function nextAfter(c: Comment): Comment | null {
+    const others = list.filter((x) => x.id !== c.id);
+    const at = list.findIndex((x) => x.id === c.id);
+    return others[Math.min(Math.max(at, 0), others.length - 1)] ?? null;
+  }
+  /** Goes on to the comment that follows (or shows nothing when there is none). */
+  function afterRemoval(next: Comment | null) {
+    if (next) void go(next);
+    else ui.select(null);
+  }
 
   // ---- writing
   let reply = $state<Record<string, string>>({});
@@ -93,12 +108,33 @@
     return asked;
   }
 
+  /** `start` to `end` of `text` without the spaces at its ends (a double click takes the space after the word): unchanged when it is only spaces. */
+  function trimmed(text: string, start: number, end: number): { start: number; end: number } {
+    const part = text.slice(start, end);
+    const lead = part.length - part.trimStart().length;
+    const tail = part.length - part.trimEnd().length;
+    return lead + tail >= part.length ? { start, end } : { start: start + lead, end: end - tail };
+  }
+
   /** The passage selected in the text, as a place in its scene; null (and a message) when there is none that can be commented. */
-  function selection(): { target: NonNullable<typeof ui.composing>["target"]; quote: string; title?: boolean } | null {
+  function selection(): NonNullable<typeof ui.composing> | null {
+    // the cursor was last in a title: the comment is about the words selected in it, or about the whole title
+    const inTitle = activeEditor.title;
+    if (inTitle) {
+      const named = titleOf(doc.chapters, inTitle.sceneId, inTitle.kind, doc.projectTitle);
+      const { start, end } = trimmed(named, Math.min(inTitle.start, named.length), Math.min(inTitle.end, named.length));
+      const words = named.slice(start, end);
+      const whole = !words.trim() || words === named;
+      return {
+        target: { sceneId: inTitle.sceneId, block: -1, start: whole ? 0 : start, end: whole ? 0 : end },
+        quote: (whole ? named : words) || t("(no title)"),
+        title: inTitle.kind
+      };
+    }
     const view = activeEditor.view;
     const sceneId = view ? activeEditor.sceneIdOf(view) : null;
     if (!view || !sceneId || activeEditor.inNote) {
-      toast.show(t("Select a passage in the text of a scene first."));
+      toast.show(t("Select a passage in the text, or put the cursor in a title, first."));
       return null;
     }
     const { from, to } = view.state.selection;
@@ -112,12 +148,11 @@
     const block = blocks.findIndex((b) => b.pos === resolvedFrom.before());
     if (block < 0) return null;
     const node = blocks[block].node;
-    const start = offsetIn(node, from - resolvedFrom.start());
-    const end = offsetIn(node, to - resolvedFrom.start());
     const scene = doc.findScene(sceneId);
     const paragraph = scene?.paragraphs[block];
-    const text = paragraph === undefined ? "" : blockText(paragraph).slice(start, end);
-    return { target: { sceneId, block, start, end }, quote: text };
+    const plain = paragraph === undefined ? "" : blockText(paragraph);
+    const { start, end } = trimmed(plain, offsetIn(node, from - resolvedFrom.start()), offsetIn(node, to - resolvedFrom.start()));
+    return { target: { sceneId, block, start, end }, quote: plain.slice(start, end) };
   }
 
   function startComposing() {
@@ -131,23 +166,14 @@
     if (!c || !body) return;
     const by = author();
     if (!by) return;
-    const anchor = c.title ? makeTitleAnchor(doc.chapters, c.target.sceneId, "scene") : makeAnchor(doc.chapters, c.target);
+    const anchor = c.title
+      ? makeTitleAnchor(doc.chapters, c.target.sceneId, c.title, { title: titleOf(doc.chapters, c.target.sceneId, c.title, doc.projectTitle), start: c.target.start, end: c.target.end })
+      : makeAnchor(doc.chapters, c.target);
     if (!anchor) return;
     const id = comments.add(anchor, body, by);
     ui.composing = null;
     draft = "";
     ui.select(id);
-    ui.filter = ui.filter === "closed" ? "all" : ui.filter;
-  }
-
-  /** A comment on the title of the scene where the cursor is. */
-  function commentTitle() {
-    const view = activeEditor.view;
-    const sceneId = view ? activeEditor.sceneIdOf(view) : doc.chapters.flatMap((c) => c.scenes)[0]?.id;
-    if (!sceneId) return;
-    const anchor = makeTitleAnchor(doc.chapters, sceneId, "scene");
-    if (!anchor) return;
-    ui.composing = { target: { sceneId, block: -1, start: 0, end: 0 }, quote: "", title: true };
   }
 
   function sendReply(c: Comment) {
@@ -163,11 +189,23 @@
     if (by) comments.react(id, emoji, by);
   }
 
+  /** Closing the thread goes on to the next open comment, and the page follows. */
+  function closeThread(c: Comment) {
+    const by = author();
+    if (!by) return;
+    const next = nextAfter(c);
+    comments.setDone(c.id, true, by);
+    afterRemoval(next);
+  }
+
   async function removeThread(c: Comment) {
     const message = c.replies.length
       ? tn(c.replies.length, "Delete this comment and its reply?", "Delete this comment and its {n} replies?")
       : t("Delete this comment?");
-    if (await api.confirmAction(message, t("Delete"), t("Delete"))) comments.remove(c.id);
+    if (!(await api.confirmAction(message, t("Delete"), t("Delete")))) return;
+    const next = nextAfter(c);
+    comments.remove(c.id);
+    afterRemoval(next);
   }
   async function removeReply(r: Reply) {
     if (await api.confirmAction(t("Delete this reply?"), t("Delete"), t("Delete"))) comments.remove(r.id);
@@ -184,25 +222,23 @@
       run();
     }
   };
-
-  const FILTERS: { id: Filter; label: () => string }[] = [
-    { id: "open", label: () => t("Open ones") },
-    { id: "closed", label: () => t("Closed") },
-    { id: "all", label: () => t("All") }
-  ];
 </script>
 
 <div class="panel-section">
   <div class="panel-section-label">{t("Comments")}</div>
   <div class="actions">
     <button class="btn" onclick={startComposing}>{t("Comment the selection")}</button>
-    <button class="btn" title={t("Comment the title of the scene where the cursor is")} onclick={commentTitle}>{t("Comment the title")}</button>
+  </div>
+  <div class="option">
+    <span id="opt-closed" class="option-label">{t("Show the closed comments")}</span>
+    <button class="switch" role="switch" aria-checked={ui.showClosed} aria-labelledby="opt-closed" onclick={() => (ui.showClosed = !ui.showClosed)}>
+      <span class="knob"></span>
+    </button>
   </div>
 
   {#if ui.composing}
     <div class="card compose">
-      <div class="where-line">{ui.composing.quote ? "" : t("A comment on the title of the scene")}</div>
-      {#if ui.composing.quote}<div class="quote">« {ui.composing.quote} »</div>{/if}
+      <div class="quote">{ui.composing.title ? `${t("Title")} · ` : ""}« {ui.composing.quote} »</div>
       {#if !me}
         <input class="name" placeholder={t("Your name")} bind:value={ui.nameAsked} aria-label={t("Your name")} />
       {/if}
@@ -223,76 +259,62 @@
   {/if}
 </div>
 
-{#if comments.list.length}
+{#if shown && !ui.composing}
   <div class="panel-section">
-    <div class="filters" role="group" aria-label={t("Show")}>
-      {#each FILTERS as f (f.id)}
-        <button class="seg" class:on={ui.filter === f.id} onclick={() => (ui.filter = f.id)}>
-          {f.label()}<span class="n">{f.id === "open" ? openCount : f.id === "closed" ? closedCount : openCount + closedCount}</span>
-        </button>
-      {/each}
-    </div>
     <div class="nav-count">
-      <button class="round-btn sm" title={t("Previous comment")} aria-label={t("Previous comment")} disabled={shown.length < 2} onclick={() => move(-1)}>
+      <button class="round-btn sm" title={t("Previous comment")} aria-label={t("Previous comment")} disabled={!!index && list.length < 2} onclick={() => move(-1)}>
         <Icon name="left" size={16} />
       </button>
       <div class="count" aria-live="polite">
-        {#if index}<b>{index}</b> {t("of")} <b>{shown.length}</b>{:else}<b>{shown.length}</b> {tn(shown.length, "comment", "comments")}{/if}
+        {#if index}<b>{index}</b> {t("of")} <b>{list.length}</b> {tn(list.length, "comment", "comments")}{:else}{t("Closed")}{/if}
       </div>
-      <button class="round-btn sm" title={t("Next comment")} aria-label={t("Next comment")} disabled={shown.length < 2} onclick={() => move(1)}>
+      <button class="round-btn sm" title={t("Next comment")} aria-label={t("Next comment")} disabled={!!index && list.length < 2} onclick={() => move(1)}>
         <Icon name="right" size={16} />
       </button>
     </div>
-    <div class="tools">
-      <button class="link" disabled={!openCount} onclick={nextOpen}>{t("Next open one")}</button>
-      <button class="link" onclick={() => ui.foldAll(shown.map((c) => c.id), true)}>{t("Fold all")}</button>
-      <button class="link" onclick={() => ui.foldAll([], false)}>{t("Unfold all")}</button>
+  </div>
+
+  <div class="panel-section">
+    <button class="where" title={t("Go to this passage")} onclick={() => void revealComment(shown.id)}>{where(shown)}</button>
+    <div class="card" class:done={shown.done} role="presentation" onmouseenter={() => (ui.hot = shown.id)} onmouseleave={() => (ui.hot = null)}>
+      <div class="quote" class:point={!shown.anchor.text && !shown.anchor.title}>« {quote(shown)} »</div>
+      {@render message(shown, true)}
+      {#each shown.replies as r (r.id)}
+        <div class="reply">{@render message(r, false)}</div>
+      {/each}
+      {#if shown.done}
+        <div class="closed-note">
+          {shown.closed ? t("Closed by {name}, {date}", { name: shown.closed.by, date: dateLabel(shown.closed.at) }) : t("Closed")}
+        </div>
+      {:else}
+        <div class="answer">
+          <textarea
+            rows="1"
+            placeholder={t("Reply…")}
+            value={reply[shown.id] ?? ""}
+            oninput={(e) => (reply = { ...reply, [shown.id]: e.currentTarget.value })}
+            onkeydown={(e) => keyEnter(e, () => sendReply(shown))}
+          ></textarea>
+          <button class="btn" disabled={!(reply[shown.id] ?? "").trim()} onclick={() => sendReply(shown)}>{t("Reply")}</button>
+        </div>
+      {/if}
+    </div>
+    <div class="round-actions">
+      {#if shown.done}
+        <button class="round-btn" title={t("Open again")} aria-label={t("Open again")} onclick={() => comments.setDone(shown.id, false, me || ui.nameAsked || "")}>
+          <Icon name="undo" size={16} />
+        </button>
+      {:else}
+        <button class="round-btn accept" title={t("Close the thread")} aria-label={t("Close the thread")} onclick={() => closeThread(shown)}>
+          <Icon name="check" size={16} />
+        </button>
+      {/if}
+      <button class="round-btn reject" title={t("Delete")} aria-label={t("Delete")} onclick={() => void removeThread(shown)}>
+        <Icon name="trash" size={16} />
+      </button>
     </div>
   </div>
 {/if}
-
-{#each shown as c (c.id)}
-  {@const folded = ui.isFolded(c.id)}
-  <article class="thread" class:current={ui.current === c.id} class:done={c.done} data-comment={c.id}>
-    <button class="where" onclick={() => void go(c)} title={t("Go to this passage")}>{where(c)}</button>
-    {#if folded}
-      <button class="folded" onclick={() => ui.fold(c.id, false)} title={t("Unfold")}>
-        <Icon name="right" size={14} />
-        <b>{c.by}</b> {c.body.split("\n")[0]}{#if c.replies.length}<span class="n">{c.replies.length}</span>{/if}
-      </button>
-    {:else}
-      <div class="card" role="presentation" onclick={() => ui.select(c.id)}>
-        <div class="quote" class:point={!c.anchor.text && !c.anchor.title}>« {quote(c)} »</div>
-        {@render message(c, true)}
-        {#each c.replies as r (r.id)}
-          <div class="reply">{@render message(r, false)}</div>
-        {/each}
-        {#if c.done}
-          <div class="closed-note">
-            {c.closed ? t("Closed by {name}, {date}", { name: c.closed.by, date: dateLabel(c.closed.at) }) : t("Closed")}
-            <button class="link" onclick={() => comments.setDone(c.id, false, me || ui.nameAsked || "")}>{t("Open again")}</button>
-          </div>
-        {:else}
-          <div class="answer">
-            <textarea
-              rows="1"
-              placeholder={t("Reply…")}
-              value={reply[c.id] ?? ""}
-              oninput={(e) => (reply = { ...reply, [c.id]: e.currentTarget.value })}
-              onkeydown={(e) => keyEnter(e, () => sendReply(c))}
-            ></textarea>
-            <button class="btn" disabled={!(reply[c.id] ?? "").trim()} onclick={() => sendReply(c)}>{t("Reply")}</button>
-          </div>
-        {/if}
-        <div class="row-actions">
-          <button class="link" onclick={() => ui.fold(c.id, true)}>{t("Fold")}</button>
-          {#if !c.done}<button class="link" onclick={() => { const by = author(); if (by) comments.setDone(c.id, true, by); }}>{t("Close the thread")}</button>{/if}
-          <button class="link danger" onclick={() => void removeThread(c)}>{t("Delete")}</button>
-        </div>
-      </div>
-    {/if}
-  </article>
-{/each}
 
 {#snippet message(m: Reply, root: boolean)}
   <div class="msg">
@@ -334,10 +356,10 @@
   </div>
 {/if}
 
-{#if !comments.list.length && !ui.composing}
+{#if !shown && !ui.composing && !orphans.length}
   <div class="empty">
-    <Icon name="comment" size={28} />
-    <div>{t("No comments yet. Select a passage in the text, then “Comment the selection”.")}</div>
+    <Icon name={comments.list.length ? "check" : "comment"} size={28} />
+    <div>{comments.list.length ? t("All comments have been dealt with.") : t("No comments yet. Select a passage in the text, then “Comment the selection”.")}</div>
   </div>
 {/if}
 
@@ -353,38 +375,49 @@
     gap: 8px;
     flex-wrap: wrap;
   }
-  .filters {
+  .option {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+  }
+  .option-label {
+    color: var(--text);
+  }
+  .switch {
+    flex: none;
+    position: relative;
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-  }
-  .seg {
-    flex: 1;
-    padding: 5px 4px;
-    font-size: 12px;
-    color: var(--muted);
     background: var(--surface);
+    transition: background 0.12s, border-color 0.12s;
   }
-  .seg + .seg {
-    border-left: 1px solid var(--border);
+  .switch[aria-checked="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
   }
-  .seg.on {
-    color: var(--accent);
-    background: var(--accent-soft);
-    font-weight: 600;
+  .knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 0.12s, background 0.12s;
   }
-  .n {
-    margin-left: 5px;
-    font-size: 11px;
-    color: var(--muted);
+  .switch[aria-checked="true"] .knob {
+    transform: translateX(16px);
+    background: var(--on-accent);
   }
   .nav-count {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
-    margin-top: 10px;
   }
   .count {
     color: var(--muted);
@@ -392,10 +425,11 @@
   .count :global(b) {
     color: var(--text);
   }
-  .tools {
+  .round-actions {
     display: flex;
-    justify-content: space-between;
-    margin-top: 8px;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 10px;
   }
   .link {
     font-size: 12px;
@@ -410,9 +444,6 @@
   }
   .link:disabled {
     opacity: 0.45;
-  }
-  .thread {
-    margin-top: 10px;
   }
   .where {
     display: block;
@@ -431,11 +462,7 @@
     background: var(--surface);
     padding: 8px 10px;
   }
-  .thread.current > .card {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-  }
-  .thread.done > .card {
+  .card.done {
     background: var(--hover);
     opacity: 0.85;
   }
@@ -456,7 +483,7 @@
   .quote.point {
     border-left-style: dotted;
   }
-  .thread.done .quote {
+  .card.done .quote {
     border-left-color: var(--faint);
   }
   .who {
@@ -550,27 +577,8 @@
     font-size: 12px;
     color: var(--muted);
   }
-  .folded {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    width: 100%;
-    text-align: left;
-    padding: 4px 8px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    font-size: 12px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
   .compose {
     margin-top: 10px;
-  }
-  .where-line {
-    font-size: 12px;
-    color: var(--muted);
   }
   .note {
     font-size: 12px;
@@ -587,5 +595,9 @@
     text-align: center;
     color: var(--muted);
     padding: 18px 6px;
+  }
+  .empty :global(svg) {
+    color: var(--ok);
+    margin-bottom: 6px;
   }
 </style>

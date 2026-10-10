@@ -298,3 +298,26 @@ textarea {
   border: 1px solid var(--warn);
   background: color-mix(in srgb, var(--warn) 12%, transparent);
 }
+
+/* the words of a title that a comment is about (the titles are plain fields: no mark can be put on their words, the browser
+   highlights them from outside): simply underlined with a dotted line, as in the text; amber, grey when the thread is closed,
+   full colour for the current one and the one under the pointer */
+::highlight(cmt-title) {
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, var(--warn) 65%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+::highlight(cmt-title-done) {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--faint);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+::highlight(cmt-title-current),
+::highlight(cmt-title-hot) {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--warn);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
