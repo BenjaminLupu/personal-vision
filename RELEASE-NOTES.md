@@ -1,5 +1,30 @@
 # PersonalVision — release notes
 
+## 0.1.7 — test build (10 October 2026)
+
+Eighth test build of the portable program, delivered as **`PersonalVision - 0.1.7.exe`** (Windows). This one is about **tracked changes in both directions** (a Word document that is imported, proposals that are exported) and about **protecting the text while Claude works**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.1.6
+
+- **Import of a Word document with tracked changes** (eye menu › **Import (.docx)**): the window has a new box, **"Keep the tracked changes as proposals"**, checked by default. Checked, the text of the new project is the text **as it was before the changes**, and each change waits in the **Changes** tab with its author and its date ("By Marie (Word)"), to accept or refuse like Claude's; "Accept all" gives the final text. Unchecked, the changes are accepted, as before. Everything that was read in a returned document is read here too (deletions, additions, modifications, paragraphs added, deleted, replaced, cut or joined, raw texts, footnotes, titles, calls of footnotes). Comments are still left aside. The report of the import counts the changes.
+- **Export of the waiting proposals as tracked changes** (eye menu › **Export (.docx)**): when proposals are waiting (Claude's, or those of a Word document), a small window offers to **include them in the Word file as tracked changes**, with their author and date, and **their reasons as comments**. Written: changes inside a paragraph (in the text and in footnotes), **whole paragraphs** put in, taken out or replaced, **titles** (scene, chapter, book; the number in front is never touched), and **footnote calls** taken out or put in with their note. The text of the project is not changed. The Word file is for **reading and advice**: what a reader decides in Word is not taken back. Not written, and counted in a message: the title of a chapter when titles are hidden, and a whole paragraph whose new text holds the call of a footnote.
+- **Text protected while Claude works**: the chapter files are **read-only** while Claude holds its lock (they are free again when the lock ends, runs out, or when you take back control). If a chapter is changed anyway during the lock, or in the minute after, a **banner** says so with **"Restore the previous text"** and "Keep the changes".
+- **A lock that has run out is removed by the application**, and the skill now knows how to lift its lock **without deleting a file** (it writes it again already expired, reads it back, and says honestly if that did not work).
+- **Menu**: "Import" and "Export" of the eye menu are named **Import (.docx)** and **Export (.docx)**; the item that imported the revisions of a returned document is **hidden** for now (the import of a document does the same).
+
+### Good to know
+
+- **To re-import**: **the skill has changed** (how to lift the lock without a terminal): save it again from the Claude tab and import it again in Claude Desktop.
+- **The tracked changes of an exported file come back the same**: importing the exported document again gives the same proposals, without duplicates.
+- **Chapters read-only**: an editor that opens a chapter file during Claude's lock will see it as read-only; this is the point.
+
+### Known limits
+
+- **Checked by hand in this build**: the import of a Word document revised in Word (more than 200 changes), and the export of every kind of proposal, opened in Word. A document with several thousand changes has not been tried.
+- A terminal can still remove the read-only mark (a Claude Code that decides to write in the chapters); the banner then reports it. Without a lock, an outside change is not told from a OneDrive synchronisation.
+- Comments of a Word document are not imported yet; changes of formatting are ignored.
+- The limits listed under 0.1.1 to 0.1.6 still apply, except those that were lifted.
+
 ## 0.1.6 — test build (9 October 2026)
 
 Seventh test build of the portable program, delivered as **`PersonalVision - 0.1.6.exe`** (Windows). This one is about **footnotes in Word and with Claude**, and about **the tracked changes of a Word document that a reader sends back**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
