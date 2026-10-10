@@ -67,6 +67,9 @@ pub struct Comment {
 pub struct Note {
     pub id: u32,
     pub paragraphs: Vec<Vec<Run>>,
+    /// A tracked change: the note is put in by a proposal that is waiting (its number and its text are written as put in).
+    #[serde(default)]
+    pub rev: Option<Rev>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -208,12 +211,10 @@ fn paragraph(block: &Block, revision: &mut u32) -> Result<String, AppError> {
     Ok(xml)
 }
 
-fn document_xml(export: &Export) -> Result<String, AppError> {
+fn document_xml(export: &Export, revision: &mut u32) -> Result<String, AppError> {
     let mut body = String::new();
-    // (the ids of the changes do not meet the ids of the comments)
-    let mut revision = export.comments.iter().map(|c| c.id).max().map_or(0, |m| m + 1) + 100;
     for block in &export.blocks {
-        body.push_str(&paragraph(block, &mut revision)?);
+        body.push_str(&paragraph(block, revision)?);
     }
     Ok(format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
@@ -225,20 +226,30 @@ fn document_xml(export: &Export) -> Result<String, AppError> {
 
 /// The footnotes (B11): the two separators that Word itself writes, then one note per call. The first paragraph of a note
 /// starts with its number (`footnoteRef`, which Word fills in) and a space; a note without text is that mark alone.
-fn footnotes_xml(notes: &[Note]) -> String {
+fn footnotes_xml(notes: &[Note], revision: &mut u32) -> String {
     let separator = |kind: &str, id: i32, mark: &str| {
         format!("<w:footnote w:type=\"{kind}\" w:id=\"{id}\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:r><w:{mark}/></w:r></w:p></w:footnote>")
     };
     let mut body = separator("separator", -1, "separator") + &separator("continuationSeparator", 0, "continuationSeparator");
     let mark = "<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r>";
     for note in notes {
+        // a note that is put in by a proposal: its number and the space after it are put in too
+        let lead_text = format!("{mark}<w:r><w:t xml:space=\"preserve\"> </w:t></w:r>");
+        let put = note.rev.as_ref().filter(|r| r.kind == "ins" || r.kind == "del").map(|r| {
+            *revision += 1;
+            (format!("<w:{} w:id=\"{}\" w:author=\"{}\" w:date=\"{}\">", r.kind, *revision, escape(&r.author), escape(&r.date)), r.kind.clone())
+        });
+        let lead_text = match &put {
+            Some((open, kind)) => format!("{open}{lead_text}</w:{kind}>"),
+            None => lead_text,
+        };
         let _ = write!(body, "<w:footnote w:id=\"{}\">", note.id);
         if note.paragraphs.is_empty() {
             let _ = write!(body, "<w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr>{mark}</w:p>");
         }
         for (i, runs) in note.paragraphs.iter().enumerate() {
-            let lead = if i == 0 { format!("{mark}<w:r><w:t xml:space=\"preserve\"> </w:t></w:r>") } else { String::new() };
-            let _ = write!(body, "<w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr>{lead}{}</w:p>", runs_xml(runs, &mut 0));
+            let lead = if i == 0 { lead_text.clone() } else { String::new() };
+            let _ = write!(body, "<w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr>{lead}{}</w:p>", runs_xml(runs, revision));
         }
         body.push_str("</w:footnote>");
     }
@@ -364,14 +375,17 @@ pub fn build(export: &Export) -> Result<Vec<u8>, AppError> {
             "<Relationship Id=\"rId6\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"comments.xml\"/></Relationships>",
         );
     }
+    // (the ids of the changes do not meet the ids of the comments; the text of the notes goes on from the document's)
+    let mut revision = export.comments.iter().map(|c| c.id).max().map_or(0, |m| m + 1) + 100;
+    let document = document_xml(export, &mut revision)?;
     let mut parts = vec![
         ("[Content_Types].xml", content_types),
         ("_rels/.rels", ROOT_RELS.to_string()),
-        ("word/document.xml", document_xml(export)?),
+        ("word/document.xml", document),
         ("word/_rels/document.xml.rels", document_rels),
         ("word/styles.xml", styles_xml(&export.language)),
         ("word/numbering.xml", NUMBERING.to_string()),
-        ("word/footnotes.xml", footnotes_xml(&export.notes)),
+        ("word/footnotes.xml", footnotes_xml(&export.notes, &mut revision)),
         ("word/settings.xml", SETTINGS.to_string()),
         ("word/footer1.xml", FOOTER.to_string()),
         ("docProps/core.xml", core_xml(&export.title, &export.author)),
@@ -478,7 +492,7 @@ mod tests {
             author: "C".into(),
             language: "fr-FR".into(), comments: vec![],
             blocks: vec![block("Normal", vec![run("a"), call])],
-            notes: vec![Note { id: 1, paragraphs: vec![vec![run("<note> & co")]] }],
+            notes: vec![Note { rev: None, id: 1, paragraphs: vec![vec![run("<note> & co")]] }],
         };
         let bytes = build(&export).unwrap();
         let mut zip = zip::ZipArchive::new(Cursor::new(&bytes[..])).unwrap();
@@ -508,8 +522,8 @@ mod tests {
             language: "fr-FR".into(), comments: vec![],
             blocks: vec![block("Normal", vec![run("Un mot"), call, run(" suite")])],
             notes: vec![
-                Note { id: 1, paragraphs: vec![vec![run("Premier "), Run { text: "paragraphe".into(), em: true, ..Default::default() }], vec![run("Second.")]] },
-                Note { id: 2, paragraphs: vec![] },
+                Note { rev: None, id: 1, paragraphs: vec![vec![run("Premier "), Run { text: "paragraphe".into(), em: true, ..Default::default() }], vec![run("Second.")]] },
+                Note { rev: None, id: 2, paragraphs: vec![] },
             ],
         };
         let bytes = build(&export).unwrap();
@@ -535,7 +549,7 @@ mod tests {
             author: String::new(),
             language: "fr-FR".into(), comments: vec![],
             blocks: vec![block("Normal", vec![run("Un mot"), Run { note: Some(1), ..Default::default() }, run(".")])],
-            notes: vec![Note { id: 1, paragraphs: vec![vec![run("Premier "), Run { text: "texte".into(), em: true, ..Default::default() }], vec![run("Second.")]] }],
+            notes: vec![Note { rev: None, id: 1, paragraphs: vec![vec![run("Premier "), Run { text: "texte".into(), em: true, ..Default::default() }], vec![run("Second.")]] }],
         };
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("n.docx");
@@ -668,5 +682,26 @@ mod tests {
             ]
         );
         assert_eq!(model.paragraphs[1].mark_by.as_deref(), Some("Claude"));
+    }
+
+    #[test]
+    fn a_note_that_a_proposal_puts_in_is_put_in_whole_and_its_changes_have_their_own_ids() {
+        let rev = |kind: &str| Some(Rev { kind: kind.into(), author: "Claude".into(), date: "2026-10-10T08:04:05Z".into() });
+        let call = Run { note: Some(7), rev: rev("ins"), ..Default::default() };
+        let note = Note { id: 7, rev: rev("ins"), paragraphs: vec![vec![Run { text: "Voir plus loin.".into(), rev: rev("ins"), ..Default::default() }]] };
+        let export = Export {
+            title: String::new(),
+            author: String::new(),
+            language: "fr-FR".into(),
+            comments: vec![],
+            blocks: vec![block("Normal", vec![run("Il partit"), call, run(" sans un mot.")])],
+            notes: vec![note],
+        };
+        let bytes = build(&export).unwrap();
+        let doc = part(&bytes, "word/document.xml");
+        assert!(doc.contains("<w:ins w:id=\"101\" w:author=\"Claude\" w:date=\"2026-10-10T08:04:05Z\"><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteReference w:id=\"7\"/></w:r></w:ins>"), "{doc}");
+        let notes = part(&bytes, "word/footnotes.xml");
+        // the number and its space, then the text, are put in, with the next ids
+        assert!(notes.contains("<w:ins w:id=\"102\" w:author=\"Claude\" w:date=\"2026-10-10T08:04:05Z\"><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r></w:ins><w:ins w:id=\"103\""), "{notes}");
     }
 }

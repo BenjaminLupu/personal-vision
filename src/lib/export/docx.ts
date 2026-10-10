@@ -53,7 +53,16 @@ export type Block = {
   mark?: Rev;
 };
 /** A footnote: `id` is its number in the novel (the notes run through the whole of it), its text some paragraphs of runs. */
-export type ExportNote = { id: number; paragraphs: Run[][]; /** the scene that calls it (by index) and its label there */ at?: { chapter: number; scene: number; label: string } };
+export type ExportNote = {
+  id: number;
+  paragraphs: Run[][];
+  /** The scene that calls it (by index) and its label there. */
+  at?: { chapter: number; scene: number; label: string };
+  /** The place, in the note of the project, of each paragraph written (the empty ones are not): what lets a proposal find its paragraph. */
+  source?: number[];
+  /** A tracked change: the note is put in by a proposal that is waiting. */
+  rev?: Rev;
+};
 export type ExportDoc = { title: string; author: string; language: string; blocks: Block[]; notes: ExportNote[]; comments?: ExportComment[] };
 
 const FREE_HEADING = /^(#{3,6})[ \t]+(.*)$/;
@@ -101,8 +110,8 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
   const numberOf = (label: string): number => {
     const id = notes.length + 1;
     const note = sceneNotes.get(label);
-    const paragraphs = (note?.paragraphs ?? []).filter((p) => p.trim() !== "").map((p) => runsOf(p));
-    notes.push({ id, paragraphs, at: { ...place, label } });
+    const kept = (note?.paragraphs ?? []).map((p, i) => ({ p, i })).filter(({ p }) => p.trim() !== "");
+    notes.push({ id, paragraphs: kept.map(({ p }) => runsOf(p)), source: kept.map(({ i }) => i), at: { ...place, label } });
     return id;
   };
   const title = input.projectTitle.trim();

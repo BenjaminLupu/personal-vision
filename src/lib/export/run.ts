@@ -106,9 +106,7 @@ export async function exportDocx() {
 export function leftOut(r: ProposalReport): string[] {
   const list: string[] = [];
   if (r.paragraphs) list.push(tn(r.paragraphs, "{n} change of whole paragraphs that holds the call of a note", "{n} changes of whole paragraphs that hold the call of a note"));
-  if (r.titles) list.push(tn(r.titles, "{n} change of a title", "{n} changes of titles"));
-  if (r.notes) list.push(tn(r.notes, "{n} change in the text of a note", "{n} changes in the text of notes"));
-  if (r.calls) list.push(tn(r.calls, "{n} footnote call put in or taken out", "{n} footnote calls put in or taken out"));
+  if (r.titles) list.push(tn(r.titles, "{n} change of a title that is not in the document (hidden)", "{n} changes of titles that are not in the document (hidden)"));
   if (r.mismatch) list.push(tn(r.mismatch, "{n} proposal that does not match the exported text", "{n} proposals that do not match the exported text"));
   if (r.overlapping) list.push(tn(r.overlapping, "{n} proposal on the same words as another", "{n} proposals on the same words as another"));
   return list;

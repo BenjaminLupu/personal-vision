@@ -19,7 +19,7 @@ function input(c: Change, by = "Claude", date = "2026-10-10T08:04:05Z"): Proposa
 /** The runs of the paragraph that holds `text`, as `kind:text` (a run that is not a change is only its text). */
 function runsOf(model: ExportDoc, startsWith: string): string[] {
   const block = model.blocks.find((b) => b.runs.map((r) => r.text).join("").startsWith(startsWith))!;
-  return block.runs.map((r: Run) => (r.comment ? (r.comment.end ? "]" : "[") : r.note !== undefined ? "^" : r.rev ? `${r.rev.kind}:${r.text}` : r.text));
+  return block.runs.map((r: Run) => (r.comment ? (r.comment.end ? "]" : "[") : r.note !== undefined ? (r.rev ? `${r.rev.kind}:^` : "^") : r.rev ? `${r.rev.kind}:${r.text}` : r.text));
 }
 
 describe("proposals put in the exported document as tracked changes", () => {
@@ -65,13 +65,12 @@ describe("proposals put in the exported document as tracked changes", () => {
     expect(report.exported).toBe(2);
   });
 
-  it("leaves out what is not done yet, a proposal that overlaps another, and counts them", () => {
+  it("leaves out a proposal that starts inside another, and counts it", () => {
     const a = input(change({ aroundBefore: "Il ", before: "dit non", after: "répondit", aroundAfter: "." }));
     const b = input(change({ aroundBefore: "Il dit ", before: "non", after: "oui", aroundAfter: "." }));
-    const title = input(change({ scene: "[chapter]", before: "Départ", after: "Arrivée", title: "chapter" }));
-    const { model, report } = withProposals(exported(), [a, b, title], { comments: false });
+    const { model, report } = withProposals(exported(), [a, b], { comments: false });
     expect(runsOf(model, "Il ")).toEqual(["Il ", "del:dit non", "ins:répondit", "."]);
-    expect(report).toMatchObject({ exported: 1, overlapping: 1, titles: 1 });
+    expect(report).toMatchObject({ exported: 1, overlapping: 1 });
   });
 
   it("does not touch the document it was given", () => {
@@ -94,7 +93,7 @@ describe("whole paragraphs put in the exported document as tracked changes", () 
     return model.blocks
       .filter((b) => b.style === "Normal" || b.style.startsWith("Heading3"))
       .map((b) => {
-        const runs = b.runs.map((r) => (r.comment ? (r.comment.end ? "]" : "[") : r.note !== undefined ? "^" : r.rev ? `${r.rev.kind}:${r.text}` : r.text)).join("|");
+        const runs = b.runs.map((r) => (r.comment ? (r.comment.end ? "]" : "[") : r.note !== undefined ? (r.rev ? `${r.rev.kind}:^` : "^") : r.rev ? `${r.rev.kind}:${r.text}` : r.text)).join("|");
         return (b.mark ? `¶${b.mark.kind} ` : "") + runs;
       });
   }
@@ -137,5 +136,62 @@ describe("whole paragraphs put in the exported document as tracked changes", () 
     const { model, report } = withProposals(exported(), [taken, inside, withCall], { comments: false });
     expect(shape(model)[0]).toBe("¶del del:Il dit non.");
     expect(report).toMatchObject({ exported: 1, overlapping: 1, paragraphs: 1 });
+  });
+});
+
+describe("titles, the text of notes and the calls of notes put in the exported document as tracked changes", () => {
+  const headingRuns = (model: ExportDoc, startsWith: string) =>
+    model.blocks.find((b) => b.heading && b.runs.map((r) => r.text).join("").startsWith(startsWith))!.runs.map((r) => (r.comment ? (r.comment.end ? "]" : "[") : r.rev ? `${r.rev.kind}:${r.text}` : r.text));
+
+  it("writes the title of a scene and of a chapter, the number in front of it left as it is", () => {
+    const scene = input(change({ scene: "-1- Le port", title: "scene", before: "Le port", after: "Le grand port" }));
+    const chapter = input(change({ scene: "[chapter]", title: "chapter", before: "Départ", after: "Arrivée" }));
+    const { model, report } = withProposals(exported(), [scene, chapter], { comments: false });
+    expect(headingRuns(model, "-1-")).toEqual(["-1- ", "del:Le port", "ins:Le grand port"]);
+    expect(headingRuns(model, "Chapitre 1")).toEqual(["Chapitre 1 – ", "del:Départ", "ins:Arrivée"]);
+    expect(report).toMatchObject({ exported: 2, titles: 0, mismatch: 0 });
+  });
+
+  it("writes the title of the project, and puts the reason in a comment around it", () => {
+    const doc = buildExport({ projectTitle: "Mon roman", numbering: DEFAULT_NUMBERING, chapterTitles: true, noChapters: false, chapters: [{ name: "Départ", scenes }] });
+    const item: ProposalInput = { change: change({ scene: "[project]", title: "project", before: "Mon roman", after: "Le roman", why: "Plus court" }), place: { block: -1, start: 0, end: 0, title: "project" }, chapter: 0, scene: 0, by: "Marie", date: "" };
+    const { model, report } = withProposals(doc, [item], { comments: true });
+    expect(headingRuns(model, "Mon roman")).toEqual(["[", "del:Mon roman", "ins:Le roman", "]"]);
+    expect(model.comments).toEqual([{ id: 0, author: "Marie", date: "", text: "Plus court" }]);
+    expect(report.exported).toBe(1);
+  });
+
+  it("counts a title that is not in the document when the titles of the chapters are hidden", () => {
+    const hidden = buildExport({ projectTitle: "", numbering: DEFAULT_NUMBERING, chapterTitles: false, noChapters: false, chapters: [{ name: "Départ", scenes }] });
+    const chapter = input(change({ scene: "[chapter]", title: "chapter", before: "Départ", after: "Arrivée" }));
+    const { report } = withProposals(hidden, [chapter], { comments: false });
+    expect(report).toMatchObject({ exported: 0, titles: 1 });
+  });
+
+  it("writes a change in the text of a note, in the note of the document", () => {
+    const item = input(change({ aroundBefore: "Voir ", before: "plus loin", after: "ailleurs", aroundAfter: "." }));
+    expect(item.place.note).toBe("n1");
+    const { model, report } = withProposals(exported(), [item], { comments: false });
+    expect(model.notes[0].paragraphs[0].map((r) => (r.rev ? `${r.rev.kind}:${r.text}` : r.text))).toEqual(["Voir ", "del:plus loin", "ins:ailleurs", "."]);
+    expect(report.exported).toBe(1);
+  });
+
+  it("writes a call taken out as a change of the call", () => {
+    const item = input(change({ call: "remove", aroundBefore: "et part", aroundAfter: " vite" }));
+    const { model, report } = withProposals(exported(), [item], { comments: false });
+    expect(runsOf(model, "Elle")).toEqual(["Elle ", "sourit", " et part", "del:^", " vite."]);
+    expect(report.exported).toBe(1);
+  });
+
+  it("writes a call put in with its note, both as put in, after the calls that are there", () => {
+    const item = input(change({ call: "add", aroundBefore: "Le vent ", before: "", after: "Voir *ici*.", aroundAfter: "tourna." }));
+    const { model, report } = withProposals(exported(), [item], { comments: false });
+    expect(runsOf(model, "Le vent")).toEqual(["Le vent ", "ins:^", "tourna."]);
+    const added = model.notes[1];
+    expect(added.id).toBe(2);
+    expect(added.rev?.kind).toBe("ins");
+    expect(added.paragraphs[0].map((r) => `${r.rev?.kind}:${r.text}${r.em ? "*" : ""}`)).toEqual(["ins:Voir ", "ins:ici*", "ins:."]);
+    expect(model.blocks.find((b) => b.runs.some((r) => r.note === 2))).toBeTruthy();
+    expect(report.exported).toBe(1);
   });
 });
