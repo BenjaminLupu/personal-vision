@@ -71,6 +71,11 @@ class ActiveEditor {
   viewOf(sceneId: string): EditorView | undefined {
     return this.views.get(sceneId);
   }
+  /** The scene that a scene editor is the one of (null for the editor of a note). */
+  sceneIdOf(view: EditorView): string | null {
+    for (const [sceneId, v] of this.views) if (v === view) return sceneId;
+    return null;
+  }
   /** The editor whose text is at this height of the window, if any. */
   viewAtHeight(y: number): EditorView | undefined {
     for (const view of this.views.values()) {

@@ -10,6 +10,9 @@
   import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
   import { rightTabs } from "$lib/stores/rightTabs.svelte";
   import { revealChange } from "$lib/exchange/reveal";
+  import { comments } from "$lib/stores/comments.svelte";
+  import { commentsPanel } from "$lib/stores/commentsPanel.svelte";
+  import { revealComment } from "$lib/comments/reveal";
   import { runStructure } from "$lib/project/structure";
   import { excerpt, isAsterism, isRaw } from "$lib/project/scenes";
   import { countCalls } from "$lib/project/notes";
@@ -68,6 +71,19 @@
     exchange.select(first.key);
     rightTabs.openTab("changes");
     void revealChange(first.key);
+  }
+
+  /** The comment bubble of a scene: the tab of the comments opens on its first open comment, and the page goes there. */
+  function openComments(sceneId: string, e: MouseEvent) {
+    e.stopPropagation();
+    const first = [...comments.list]
+      .filter((c) => !c.done && comments.located.get(c.id)?.ok && (comments.located.get(c.id) as { place: { sceneId: string } }).place.sceneId === sceneId)
+      .sort((a, b) => a.at.localeCompare(b.at))[0];
+    if (!first) return;
+    commentsPanel.filter = "open";
+    commentsPanel.select(first.id);
+    rightTabs.openTab("comments");
+    void revealComment(first.id);
   }
 
   /** While Claude works on the text nothing in the structure can be changed: the entries of a menu are greyed. */
@@ -431,6 +447,7 @@
                 <span class="name">{excerpt(s.paragraphs) || t("Raw text")}</span>
                 {#if doc.noteCounter && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
                 {#if search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
+                {#if comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
               {:else}
               <span class="scene-num">{doc.sceneNumber(s.id)}</span>{#if renaming === s.id}
                 <input
@@ -449,6 +466,7 @@
               {/if}
               {#if doc.noteCounter && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
               {#if search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
+              {#if comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
               {#if exchange.perScene.get(s.id)}<button class="badge chg" title={t("Changes proposed by Claude")} onclick={(e) => openChanges(s.id, e)}>{exchange.perScene.get(s.id)}</button>{/if}
               {/if}
             </div>
@@ -616,6 +634,14 @@
   .row .badge.notes {
     background: var(--note-soft);
     color: var(--note-text);
+  }
+  .row .badge.cmt {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: color-mix(in srgb, var(--warn) 22%, var(--surface));
+    color: var(--text);
+    margin-left: 4px;
   }
   .row .badge.chg {
     background: var(--chg);

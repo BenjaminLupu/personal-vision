@@ -1656,3 +1656,129 @@ msgstr "la note n’existe plus"
 
 msgid "the passage has changed since the comment"
 msgstr "le passage a changé depuis le commentaire"
+
+msgid "To be attached"
+msgstr "À rattacher"
+
+msgid "(no title)"
+msgstr "(sans titre)"
+
+msgid "(at this place)"
+msgstr "(à cet endroit)"
+
+msgid "Write your name first: the comments are signed."
+msgstr "Écrivez d’abord votre nom : les commentaires sont signés."
+
+msgid "Select a passage in the text of a scene first."
+msgstr "Sélectionnez d’abord un passage dans le texte d’une scène."
+
+msgid "Select a passage inside one paragraph."
+msgstr "Sélectionnez un passage à l’intérieur d’un seul paragraphe."
+
+msgid "Delete this comment?"
+msgstr "Supprimer ce commentaire ?"
+
+msgid "Delete this reply?"
+msgstr "Supprimer cette réponse ?"
+
+msgid "Closed"
+msgstr "Clos"
+
+msgid "All"
+msgstr "Tous"
+
+msgid "Open ones"
+msgstr "Ouverts"
+
+msgid "Comments"
+msgstr "Commentaires"
+
+msgid "Comment the selection"
+msgstr "Commenter la sélection"
+
+msgid "Comment the title of the scene where the cursor is"
+msgstr "Commenter le titre de la scène où se trouve le curseur"
+
+msgid "Comment the title"
+msgstr "Commenter le titre"
+
+msgid "A comment on the title of the scene"
+msgstr "Un commentaire sur le titre de la scène"
+
+msgid "Your comment…"
+msgstr "Votre commentaire…"
+
+msgid "Add the comment"
+msgstr "Ajouter le commentaire"
+
+msgid "Show"
+msgstr "Afficher"
+
+msgid "Previous comment"
+msgstr "Commentaire précédent"
+
+msgid "Next comment"
+msgstr "Commentaire suivant"
+
+msgid "Next open one"
+msgstr "Prochain ouvert"
+
+msgid "Fold all"
+msgstr "Tout plier"
+
+msgid "Unfold all"
+msgstr "Tout déplier"
+
+msgid "Go to this passage"
+msgstr "Aller à ce passage"
+
+msgid "Unfold"
+msgstr "Déplier"
+
+msgid "Fold"
+msgstr "Plier"
+
+msgid "Closed by {name}, {date}"
+msgstr "Clos par {name}, le {date}"
+
+msgid "Open again"
+msgstr "Rouvrir"
+
+msgid "Reply…"
+msgstr "Répondre…"
+
+msgid "Reply"
+msgstr "Répondre"
+
+msgid "edited"
+msgstr "modifié"
+
+msgid "React"
+msgstr "Réagir"
+
+msgid "Edit"
+msgstr "Modifier"
+
+msgid "Close the thread"
+msgstr "Clore le fil"
+
+msgid "The text they were about has changed outside the editor: they are kept here until you delete them."
+msgstr "Le texte dont ils parlaient a changé hors de l’éditeur : ils restent ici jusqu’à ce que vous les supprimiez."
+
+msgid "No comments yet. Select a passage in the text, then “Comment the selection”."
+msgstr "Pas encore de commentaire. Sélectionnez un passage dans le texte, puis « Commenter la sélection »."
+
+msgid "comment"
+msgid_plural "comments"
+msgstr[0] "commentaire"
+msgstr[1] "commentaires"
+
+msgid "{n} open comment"
+msgid_plural "{n} open comments"
+msgstr[0] "{n} commentaire ouvert"
+msgstr[1] "{n} commentaires ouverts"
+
+msgid "Delete this comment and its reply?"
+msgid_plural "Delete this comment and its {n} replies?"
+msgstr[0] "Supprimer ce commentaire et sa réponse ?"
+msgstr[1] "Supprimer ce commentaire et ses {n} réponses ?"

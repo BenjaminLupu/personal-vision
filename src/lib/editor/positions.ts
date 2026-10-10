@@ -30,5 +30,20 @@ export function positionIn(block: PMNode, offset: number, end: boolean): number 
   return pos;
 }
 
+/** The character offset, in the text of a textblock, of a position inside it (the inverse of `positionIn`): `rel` is counted from the start of the block's content. */
+export function offsetIn(block: PMNode, rel: number): number {
+  let pos = 0;
+  let offset = 0;
+  for (let i = 0; i < block.childCount; i++) {
+    const child = block.child(i);
+    const length = child.isText ? child.text!.length : child.type.name === "footnote_ref" ? 0 : 1;
+    if (rel <= pos) return offset;
+    if (rel < pos + child.nodeSize) return offset + (child.isText ? rel - pos : length ? 1 : 0);
+    pos += child.nodeSize;
+    offset += length;
+  }
+  return offset;
+}
+
 /** The text of a textblock as a search sees it: a hard break is "\n", the call of a footnote nothing (see `positionIn`). */
 export const leafTextOf = (node: PMNode): string => (node.type.name === "hard_break" ? "\n" : "");

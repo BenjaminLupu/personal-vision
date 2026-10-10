@@ -6,6 +6,8 @@
   import FormatTab from "./FormatTab.svelte";
   import SearchTab from "./SearchTab.svelte";
   import ChangesTab from "./ChangesTab.svelte";
+  import CommentsTab from "./CommentsTab.svelte";
+  import { comments } from "$lib/stores/comments.svelte";
   import ClaudeTab from "./ClaudeTab.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
 
@@ -17,6 +19,7 @@
       <button class="vtab" class:active={rightTabs.active === n} title={tabTitle(n)} onclick={() => rightTabs.show(n)}>
         <Icon name={TAB_ICONS[n]} size={18} />
         {#if n === "changes" && exchange.placed.length}<span class="pip">{exchange.placed.length}</span>{/if}
+        {#if n === "comments" && comments.list.some((c) => !c.done)}<span class="pip cmt">{comments.list.filter((c) => !c.done).length}</span>{/if}
         {#if n === "claude" && exchange.locked}<span class="working"></span>{/if}
       </button>
     {/if}
@@ -39,6 +42,8 @@
       <SearchTab />
     {:else if rightTabs.active === "changes"}
       <ChangesTab />
+    {:else if rightTabs.active === "comments"}
+      <CommentsTab />
     {:else}
       <ClaudeTab />
     {/if}
@@ -82,6 +87,9 @@
     font-weight: 700;
     display: grid;
     place-items: center;
+  }
+  .pip.cmt {
+    background: var(--warn);
   }
   .working {
     position: absolute;

@@ -1,0 +1,52 @@
+// Takes the page to the passage of a comment: mounts its chapter, and puts the passage in the middle of the screen, selected. A comment
+// in a footnote opens the note in its pane; a comment on a title takes the page to the start of the scene.
+import { tick } from "svelte";
+import { TextSelection } from "prosemirror-state";
+import { doc } from "$lib/stores/document.svelte";
+import { activeEditor } from "$lib/stores/activeEditor.svelte";
+import { comments } from "$lib/stores/comments.svelte";
+import { notesPane } from "$lib/stores/notesPane.svelte";
+import { positionIn, textblocks } from "$lib/editor/positions";
+import { revealNote } from "$lib/editor/revealNote";
+
+let seq = 0;
+
+export async function revealComment(id: string | null) {
+  if (!id) return;
+  const found = comments.located.get(id);
+  if (!found?.ok) return;
+  const { place } = found;
+  const owner = doc.chapterOf(place.sceneId);
+  if (!owner) return;
+  if (place.note) {
+    notesPane.show({ sceneId: place.sceneId, label: place.note }, false);
+    await revealNote({ sceneId: place.sceneId, label: place.note });
+    return;
+  }
+  const mine = ++seq;
+  doc.navigating = true; // nothing else may move the scroll position meanwhile
+  try {
+    doc.mountAround(owner.id);
+    await tick();
+    await new Promise((r) => requestAnimationFrame(r)); // the editors have laid out
+    if (mine !== seq) return;
+    const view = activeEditor.viewOf(place.sceneId);
+    if (!view) return;
+    if (place.title || place.block < 0) {
+      view.dom.scrollIntoView({ block: "start", behavior: "instant" });
+    } else {
+      const block = textblocks(view.state.doc)[place.block];
+      if (block) {
+        const from = block.pos + 1 + positionIn(block.node, place.start, false);
+        const to = block.pos + 1 + positionIn(block.node, place.end, true);
+        view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, Math.max(from, to))).scrollIntoView());
+        const middle = view.coordsAtPos(from);
+        const page = document.querySelector(".editor")?.getBoundingClientRect();
+        if (page) (document.querySelector(".editor") as HTMLElement).scrollBy({ top: middle.top - (page.top + page.height / 2), behavior: "instant" });
+      }
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  } finally {
+    if (mine === seq) doc.navigating = false;
+  }
+}

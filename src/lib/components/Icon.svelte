@@ -25,6 +25,7 @@
   import List from "@lucide/svelte/icons/list";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Copy from "@lucide/svelte/icons/copy";
+  import MessageSquare from "@lucide/svelte/icons/message-square";
 
   // Single entry point for icons (see GUIDE.md, Stack technique): every other
   // component asks <Icon name="..."/> for a picto, never a library import
@@ -53,7 +54,8 @@
     raw: SquareDashed,
     list: List,
     folder: FolderOpen,
-    copy: Copy
+    copy: Copy,
+    comment: MessageSquare
   } satisfies Record<string, Component<LucideProps>>;
 
   export type IconName = keyof typeof icons;
