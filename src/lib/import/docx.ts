@@ -90,7 +90,7 @@ export function tidyRuns(runs: DocxRun[]): DocxRun[] {
 const plainOf = (runs: DocxRun[]) => tidyRuns(runs).map((r) => r.text).join("");
 
 /** The label of a note in the files: `n` and its number in Word (`ne` and its number for an endnote). */
-const noteLabel = (id: string) => (id.startsWith("e") ? "ne" : "n") + id.replace(/^e/, "").replace(/[^A-Za-z0-9_-]/g, "");
+export const noteLabel = (id: string) => (id.startsWith("e") ? "ne" : "n") + id.replace(/^e/, "").replace(/[^A-Za-z0-9_-]/g, "");
 
 /** The paragraphs of a note of Word as Markdown: no empty one, no call to another note. */
 const noteParagraphs = (paragraphs: DocxPara[]): string[] =>
@@ -138,6 +138,8 @@ export type ImportResult = {
   /** Styles of the file of correspondence that the document does not have (a typing mistake, most likely). */
   notFound: string[];
   files: { filename: string; text: string }[];
+  /** No chapters (a project of scenes only). */
+  noChapters: boolean;
   /** The text of `resources/project.yaml` and of `resources/styles.yaml` (null: none). */
   meta: string;
   styles: string | null;
@@ -313,6 +315,7 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
     },
     notFound,
     files: out,
+    noChapters,
     meta: serializeProjectMeta({ title: projectTitle, chapterTitles: false, noChapters, language }),
     styles: stylesFor(language),
     language,

@@ -21,7 +21,8 @@ import { callsOf, rawLabel } from "$lib/exchange/locate";
 import type { Note } from "$lib/project/notes";
 import type { Change } from "$lib/exchange/format";
 import type { ExportDoc, ExportNote, HeadingAt } from "$lib/export/docx";
-import type { DocxModel, DocxRun } from "./docx";
+import { DEFAULT_TITLE } from "$lib/project/markdown";
+import { stripImportedNumber, type DocxModel, type DocxRun } from "./docx";
 
 /** A chapter of the project as the search sees it (see `exchange/locate.ts`); `scenes` are those of the export, in the same order. */
 export type ProjectChapter = {
@@ -59,6 +60,14 @@ export type RevisionReport = {
   /** Changes too long for a proposal. */
   tooLong: number;
 };
+
+/**
+ * How the document was made. By default it is a document that was exported from the project, so its headings are the export's
+ * (with its numbers) and its notes are numbered as the export numbers them. `imported`: the project was made from the document
+ * itself (an import): its headings have the numbers that Word's text had, taken out of the titles; and a note of the document
+ * is the note of the project that has the label made from its number (`noteIdOf` says which note of the document a label is).
+ */
+export type RevisionOptions = { imported?: { noteIdOf: (label: string) => string | undefined } };
 
 const MAX_TEXT = 2000;
 /** The longest change of whole paragraphs (see `exchange/format.ts`). */
@@ -301,7 +310,7 @@ function editBounds(segs: Seg[]): { first: number; last: number } | null {
  * know where they come from) and `chapters` the project, as the search sees it: the document that came back is the one
  * that was exported, so its paragraphs are put beside those blocks.
  */
-export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: ProjectChapter[], projectTitle = ""): { changes: Revision[]; report: RevisionReport } {
+export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: ProjectChapter[], projectTitle = "", options: RevisionOptions = {}): { changes: Revision[]; report: RevisionReport } {
   const report = emptyReport();
   report.formatting = model.ignored.format_changes ?? 0;
 
@@ -318,7 +327,8 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
   const wordIdOf = new Map<number, string>(); // note of the export -> note of the document
   const exportOfWord = new Map<string, ExportNote>(); // and back
   exported.notes.forEach((n, k) => {
-    const id = refs.length === exported.notes.length ? refs[k] : String(n.id);
+    const labelled = options.imported && n.at ? options.imported.noteIdOf(n.at.label) : undefined;
+    const id = labelled ?? (refs.length === exported.notes.length ? refs[k] : String(n.id));
     wordIdOf.set(n.id, id);
     exportOfWord.set(id, n);
   });
@@ -327,9 +337,11 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
   // the paragraphs of the project that the document has (as they were before the changes), put beside the blocks of the export
   const original = (u: Unit): string | null => (u.kind === "carry" ? u.segs.filter((s) => s.kind !== "ins").map((s) => s.text).join("") : u.kind === "del" ? u.text : null);
   const originals = units.map((u, k) => ({ k, text: original(u) })).filter((o): o is { k: number; text: string } => o.text !== null);
+  // (the headings of an imported document are looked for without their numbers: the export numbers them its own way)
+  const alignKey = options.imported ? (s: string) => key(stripImportedNumber(s)) : key;
   const aligned = alignParagraphs(
-    originals.map((o) => key(o.text)),
-    exported.blocks.map((b) => key(b.runs.map((r) => r.text).join("")))
+    originals.map((o) => alignKey(o.text)),
+    exported.blocks.map((b) => alignKey(b.runs.map((r) => r.text).join("")))
   );
   const blockOf = new Map<number, number>(); // unit -> block of the export
   originals.forEach((o, n) => {
@@ -357,15 +369,17 @@ export function buildRevisions(model: DocxModel, exported: ExportDoc, chapters: 
     }
     const was = segs.filter((x) => x.kind !== "ins").map((x) => x.text).join("");
     const now = segs.filter((x) => x.kind !== "del").map((x) => x.text).join("");
-    if (key(was) !== key(h.prefix + title)) {
+    // (an imported heading: the number written in it is not part of the title, and never touched)
+    const bare = options.imported && h.kind !== "project";
+    if (bare ? key(stripImportedNumber(was) || DEFAULT_TITLE) !== key(title) : key(was) !== key(h.prefix + title)) {
       report.differs++;
       return;
     }
-    if (!now.startsWith(h.prefix)) {
+    if (!bare && !now.startsWith(h.prefix)) {
       report.inTitles++; // (the number was touched: it is the application's)
       return;
     }
-    const after = now.slice(h.prefix.length).replace(/\s+/g, " ").trim();
+    const after = (bare ? stripImportedNumber(now) : now.slice(h.prefix.length)).replace(/\s+/g, " ").trim();
     if (!after) {
       report.inTitles++; // (a title with nothing in it: it would be "…")
       return;

@@ -30,6 +30,8 @@ class ImportDialog {
   styleMap = $state<{ file: string; map: StyleMap; problems: string[] } | null>(null);
   styleMapError = $state<string | null>(null);
   folder = $state<string | null>(null);
+  /** The tracked changes of the document are kept as proposals (the text is the text before them); else they are accepted. */
+  revisions = $state(true);
   busy = $state(false);
   /** Why the import did not happen (reading the document, writing the project). */
   error = $state<string | null>(null);

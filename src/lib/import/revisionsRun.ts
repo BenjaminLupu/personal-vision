@@ -10,7 +10,8 @@ import { parseChapter } from "$lib/project/markdown";
 import * as api from "$lib/project/api";
 import { buildExport, type ExportChapter } from "$lib/export/docx";
 import { serializeBatch, MAX_CHANGES_PER_BATCH } from "$lib/exchange/format";
-import { buildRevisions, type ProjectChapter, type RevisionReport } from "./revisions";
+import { buildRevisions, type ProjectChapter, type Revision, type RevisionReport } from "./revisions";
+import { notImported, waitingLine } from "./revisionsText";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** `2026-10-09-1500`, the way the batches of proposals are named. */
@@ -18,28 +19,27 @@ const stamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.
 
 /** What the report says, in a few lines. */
 export function reportText(file: string, imported: number, r: RevisionReport, known = 0): string {
-  const lines = [
-    t("Revisions of “{file}”.", { file }),
-    "",
-    imported
-      ? tn(imported, "{n} change is waiting in the Changes tab", "{n} changes are waiting in the Changes tab") +
-        ` (${[tn(r.deletions, "{n} deletion", "{n} deletions"), tn(r.additions, "{n} addition", "{n} additions"), tn(r.modifications, "{n} modification", "{n} modifications")].join(", ")}).`
-      : t("No change was imported.")
-  ];
+  const lines = [t("Revisions of “{file}”.", { file }), "", waitingLine(imported, r)];
   if (known) lines.push(tn(known, "{n} change was already waiting or already dealt with: it is not brought back.", "{n} changes were already waiting or already dealt with: they are not brought back."));
-  const left: string[] = [];
-  if (r.structural) left.push(tn(r.structural, "{n} change of paragraphs that is not read", "{n} changes of paragraphs that are not read"));
-  if (r.inTitles) left.push(tn(r.inTitles, "{n} paragraph in a title", "{n} paragraphs in titles"));
-  if (r.inRawTexts) left.push(tn(r.inRawTexts, "{n} paragraph in a raw text", "{n} paragraphs in raw texts"));
-  if (r.withNotes) left.push(tn(r.withNotes, "{n} change of a footnote call", "{n} changes of footnote calls"));
-  if (r.formatting) left.push(tn(r.formatting, "{n} change of formatting", "{n} changes of formatting"));
-  if (r.ambiguous) left.push(tn(r.ambiguous, "{n} passage that cannot be told apart from another one", "{n} passages that cannot be told apart from another one"));
-  if (r.tooLong) left.push(tn(r.tooLong, "{n} change that is too long", "{n} changes that are too long"));
-  // (a paragraph that is not the one that was exported: the text was changed since the document that was revised)
-  const changed = r.differs + r.unmatched;
-  if (changed) left.push(tn(changed, "{n} paragraph whose text was modified since the exported document that was revised", "{n} paragraphs whose text was modified since the exported document that was revised"));
+  const left = notImported(r);
   if (left.length) lines.push("", t("Not imported:"), ...left.map((l) => `• ${l}`));
-  return lines.join("\n");
+  return lines.join(String.fromCharCode(10));
+}
+
+/**
+ * Writes the changes as proposals in the open project, in as many batches as needed (a batch holds at most MAX_CHANGES_PER_BATCH
+ * changes), and opens the Changes tab. `file` is the document they come from.
+ */
+export async function depositWordChanges(changes: Revision[], file: string) {
+  const now = new Date();
+  for (let from = 0, n = 1; from < changes.length; from += MAX_CHANGES_PER_BATCH, n++) {
+    const part = changes.slice(from, from + MAX_CHANGES_PER_BATCH).map(({ kind: _kind, ...c }) => c);
+    let name = `${stamp(now)}-word-${n}`;
+    for (let k = 2; exchange.batches.some((b) => b.name.replace(/\.yaml$/, "") === name); k++) name = `${stamp(now)}-word-${n}-${k}`; // (never over a batch that is there)
+    await api.writeExchange(`proposals/${name}.yaml`, serializeBatch({ session: "word", by: "Word", source: "word", created: now.toISOString(), request: t("Revisions of “{file}”.", { file }), changes: part }));
+  }
+  await exchange.refresh();
+  if (changes.length) rightTabs.openTab("changes");
 }
 
 /** `given`: the document to read, when it is not to be asked for. */
@@ -91,16 +91,7 @@ export async function importRevisions(given?: string) {
     const known = built2.changes.length - changes.length;
     const file = path.split(/[\\/]/).pop() ?? "";
 
-    // as many batches as needed: a batch holds at most MAX_CHANGES_PER_BATCH changes
-    const now = new Date();
-    for (let from = 0, n = 1; from < changes.length; from += MAX_CHANGES_PER_BATCH, n++) {
-      const part = changes.slice(from, from + MAX_CHANGES_PER_BATCH).map(({ kind: _kind, ...c }) => c);
-      let name = `${stamp(now)}-word-${n}`;
-      for (let k = 2; exchange.batches.some((b) => b.name.replace(/\.yaml$/, "") === name); k++) name = `${stamp(now)}-word-${n}-${k}`; // (never over a batch that is there)
-      await api.writeExchange(`proposals/${name}.yaml`, serializeBatch({ session: "word", by: "Word", source: "word", created: now.toISOString(), request: t("Revisions of “{file}”.", { file }), changes: part }));
-    }
-    await exchange.refresh();
-    if (changes.length) rightTabs.openTab("changes");
+    await depositWordChanges(changes, file);
     await api.showMessage(reportText(file, changes.length, report, known), t("Revisions of a Word document"));
   } catch (e) {
     toast.show(t("Import impossible — {error}", { error: api.describeError(e) }));

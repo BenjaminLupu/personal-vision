@@ -14,6 +14,8 @@ import { DEFAULT_TITLE, parseChapter, type ParsedChapter } from "./markdown";
 import { newChapterSlug, numberingFor, parseNumbering, stylesFor, type Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
 import { buildImport, DEFAULT_STYLE_MAP, type StyleMap } from "$lib/import/docx";
+import { buildImportWithRevisions } from "$lib/import/revisionsImport";
+import { depositWordChanges } from "$lib/import/revisionsRun";
 import { reportMarkdown, reportSummary, type ImportReport } from "$lib/import/report";
 import { importDialog } from "$lib/stores/importDialog.svelte";
 import { parseProjectMeta, serializeProjectMeta, type TextLanguage } from "./meta";
@@ -139,18 +141,34 @@ export async function importWord() {
 /** A Word document becomes a new project in the empty folder chosen, with the styles of the file of correspondence if there is
  * one. Nothing existing is touched: what is open is saved and replaced, as for a new project. Resolves to what the report
  * says, or to why the import did not happen. */
-export async function performImport(options: { docx: string; folder: string; styleMap: { file: string; map: StyleMap; problems: string[] } | null }): Promise<{ summary: string } | { error: string }> {
+export async function performImport(options: { docx: string; folder: string; styleMap: { file: string; map: StyleMap; problems: string[] } | null; revisions?: boolean }): Promise<{ summary: string } | { error: string }> {
   if (doc.hasUnsaved && !(await save.saveAll())) return { error: t("Import cancelled: some changes could not be saved.") };
   const styles = options.styleMap ?? { file: null, map: DEFAULT_STYLE_MAP, problems: [] as string[] };
   let result;
+  let revisions = null;
   try {
-    result = buildImport(await api.importDocx(options.docx), { interfaceLanguage: settings.language, styleMap: styles.map });
+    const build = { interfaceLanguage: settings.language, styleMap: styles.map };
+    if (options.revisions === false) {
+      // the tracked changes are accepted: the text is the final text
+      result = buildImport(await api.importDocx(options.docx), build);
+    } else {
+      // the text is the text before the tracked changes, which are proposals
+      const made = buildImportWithRevisions(await api.importDocxRevisions(options.docx), build);
+      result = made?.result ?? null;
+      revisions = made?.revisions ?? null;
+    }
   } catch (e) {
     return { error: api.describeError(e) };
   }
   if (!result) return { error: t("There is no text to import in this document.") };
   // the report (BACKLOG.md, B31): kept in the project, and shown once the project is open
-  const report: ImportReport = { ...result.report, source: splitPath(options.docx).name, styleMapFile: styles.file ? splitPath(styles.file).name : null, problems: styles.problems };
+  const report: ImportReport = {
+    ...result.report,
+    source: splitPath(options.docx).name,
+    styleMapFile: styles.file ? splitPath(styles.file).name : null,
+    problems: styles.problems,
+    ...(revisions ? { revisions: { imported: revisions.changes.length, report: revisions.report } } : {})
+  };
   try {
     const [first, ...more] = result.files;
     await api.createProject(options.folder, first.filename, first.text, result.meta, result.styles, more, reportMarkdown(report));
@@ -158,6 +176,13 @@ export async function performImport(options: { docx: string; folder: string; sty
     return { error: api.describeError(e) };
   }
   if (!(await openProject(options.folder))) return { error: t("The project was made, but it could not be opened.") };
+  if (revisions?.changes.length) {
+    try {
+      await depositWordChanges(revisions.changes, report.source);
+    } catch (e) {
+      toast.show(t("The project was made, but its tracked changes could not be put in the Changes tab — {error}", { error: api.describeError(e) }));
+    }
+  }
   return { summary: reportSummary(report) };
 }
 

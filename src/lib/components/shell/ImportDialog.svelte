@@ -17,7 +17,7 @@
     if (!d.ready || !d.docx || !d.folder) return;
     d.busy = true;
     d.error = null;
-    const result = await performImport({ docx: d.docx, folder: d.folder, styleMap: d.styleMap && !d.styleMapError ? d.styleMap : null });
+    const result = await performImport({ docx: d.docx, folder: d.folder, styleMap: d.styleMap && !d.styleMapError ? d.styleMap : null, revisions: d.revisions });
     d.busy = false;
     if ("error" in result) {
       d.error = result.error;
@@ -98,6 +98,14 @@
         </div>
       </div>
 
+      <div class="line">
+        <label class="check">
+          <input type="checkbox" bind:checked={d.revisions} disabled={d.busy} />
+          <span class="label">{t("Keep the tracked changes as proposals")}</span>
+        </label>
+        <div class="hint">{t("The text imported is the text before the changes, and each change waits in the Changes tab, to accept or refuse. Without it, the changes are accepted: the text is the final text.")}</div>
+      </div>
+
       {#if d.error}<div class="problem" role="alert">{d.error}</div>{/if}
 
       <div class="actions">
@@ -139,6 +147,16 @@
   .label {
     font-weight: 600;
     color: var(--text);
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .check input {
+    accent-color: var(--accent);
+    margin: 0;
   }
   .hint {
     color: var(--muted);

@@ -2,6 +2,8 @@
 // It is shown in a window at the end of the import, and kept in the project (`resources/import.md`).
 import { t, tn } from "$lib/i18n";
 import type { TextLanguage } from "$lib/project/meta";
+import type { RevisionReport } from "./revisions";
+import { notImported, waitingLine } from "./revisionsText";
 
 /** What the import counted. The names of the file and of the file of correspondence are put in by the session. */
 export type ImportReport = {
@@ -30,6 +32,8 @@ export type ImportReport = {
   asterismsWithText: number;
   /** Calls of notes that were left out (the note is not in the document, or the call is in a title). */
   notesLost: number;
+  /** The tracked changes of the document, kept as proposals (when they were read): how many wait in the Changes tab, and what was not read. */
+  revisions?: { imported: number; report: RevisionReport };
   /** Titles that had a number written in them, taken out. */
   numbersRemoved: number;
   /** Styles of the file of correspondence that the document does not have. */
@@ -90,6 +94,11 @@ export function reportSummary(r: ImportReport): string {
   const aside = leftAside(r);
   if (aside.length) lines.push(t("Left aside: {list}.", { list: aside.join(", ") }));
   if (r.ignored.insertions || r.ignored.deletions) lines.push(t("The tracked changes were accepted: the text is the final text."));
+  if (r.revisions) {
+    lines.push(t("The text is the text as it was before the tracked changes of the document, which are proposals to accept or refuse."), waitingLine(r.revisions.imported, r.revisions.report));
+    const left = notImported(r.revisions.report, true);
+    if (left.length) lines.push([t("Not imported:"), ...left.map((l) => `• ${l}`)].join("\n"));
+  }
   lines.push(...toWatch(r).map((w) => "• " + w));
   lines.push(t("The details are in resources/import.md."));
   return lines.join("\n\n");
@@ -116,6 +125,12 @@ export function reportMarkdown(r: ImportReport): string {
     out.push(`- ${t("The tracked changes were accepted: the text is the final text.")}`);
   }
   if (r.ignored.endnotes) out.push(`- ${tn(r.ignored.endnotes, "{n} endnote was made a footnote.", "{n} endnotes were made footnotes.")}`);
+  if (r.revisions) {
+    out.push("", `## ${t("Tracked changes")}`, "", t("The text is the text as it was before the tracked changes of the document, which are proposals to accept or refuse."), "");
+    out.push(`- ${waitingLine(r.revisions.imported, r.revisions.report)}`);
+    const left = notImported(r.revisions.report, true);
+    if (left.length) out.push(`- ${t("Not imported:")}`, ...left.map((l) => `  - ${l}`));
+  }
 
   const watch = toWatch(r);
   if (watch.length) out.push("", `## ${t("To look at")}`, "", ...watch.map((w) => `- ${w}`));

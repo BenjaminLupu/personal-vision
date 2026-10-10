@@ -11,6 +11,9 @@
   import { save } from "$lib/stores/save.svelte";
   import { exportDocx } from "$lib/export/run";
   import { importRevisions } from "$lib/import/revisionsRun";
+
+  /** The item that imports the tracked changes of a returned Word document is hidden for now (the import of a document does it too). */
+  const SHOW_REVISIONS_IMPORT = false;
   import { settings } from "$lib/stores/settings.svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { inTauri } from "$lib/project/api";
@@ -134,17 +137,19 @@
       onclick={() => {
         mainMenu.close();
         void importWord();
-      }}>{t("Import")}</button
+      }}>{t("Import (.docx)")}</button
     >
-    <button
-      class="item"
-      class:disabled={!doc.project}
-      disabled={!doc.project}
-      onclick={() => {
-        mainMenu.close();
-        void importRevisions();
-      }}>{t("Import Word revisions")}</button
-    >
+    {#if SHOW_REVISIONS_IMPORT}
+      <button
+        class="item"
+        class:disabled={!doc.project}
+        disabled={!doc.project}
+        onclick={() => {
+          mainMenu.close();
+          void importRevisions();
+        }}>{t("Import Word revisions")}</button
+      >
+    {/if}
     <button
       class="item"
       class:disabled={!doc.project}
@@ -152,7 +157,7 @@
       onclick={() => {
         mainMenu.close();
         void exportDocx();
-      }}>{t("Export")}</button
+      }}>{t("Export (.docx)")}</button
     >
     <button
       class="item"

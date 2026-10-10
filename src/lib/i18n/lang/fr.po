@@ -1431,3 +1431,28 @@ msgstr "Note supprimée"
 msgid "(the call of a footnote)"
 msgstr "(l’appel d’une note)"
 
+msgid "Keep the tracked changes as proposals"
+msgstr "Garder les modifications suivies comme propositions"
+
+msgid "The text imported is the text before the changes, and each change waits in the Changes tab, to accept or refuse. Without it, the changes are accepted: the text is the final text."
+msgstr "Le texte importé est le texte d’avant les modifications, et chaque modification attend dans l’onglet Modifications, pour être acceptée ou refusée. Sans cette case, les modifications sont acceptées : le texte est le texte final."
+
+msgid "The text is the text as it was before the tracked changes of the document, which are proposals to accept or refuse."
+msgstr "Le texte est celui d’avant les modifications suivies du document, qui sont des propositions à accepter ou à refuser."
+
+msgid "Tracked changes"
+msgstr "Modifications suivies"
+
+msgid "{n} paragraph with changes that could not be put back in the text of the project"
+msgid_plural "{n} paragraphs with changes that could not be put back in the text of the project"
+msgstr[0] "{n} paragraphe avec des modifications qui n’ont pas pu être replacées dans le texte du projet"
+msgstr[1] "{n} paragraphes avec des modifications qui n’ont pas pu être replacées dans le texte du projet"
+
+msgid "The project was made, but its tracked changes could not be put in the Changes tab — {error}"
+msgstr "Le projet a été créé, mais ses modifications suivies n’ont pas pu être placées dans l’onglet Modifications — {error}"
+
+msgid "Import (.docx)"
+msgstr "Importer (.docx)"
+
+msgid "Export (.docx)"
+msgstr "Exporter (.docx)"
