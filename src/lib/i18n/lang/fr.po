@@ -1278,11 +1278,11 @@ msgstr "Le projet a été créé, mais il n’a pas pu être ouvert."
 msgid "the file is not valid YAML ({detail})"
 msgstr "le fichier n’est pas du YAML valide ({detail})"
 
-msgid "the file must list roles: project-title, chapter, scene, asterism"
-msgstr "le fichier doit lister des rôles : project-title, chapter, scene, asterism"
+msgid "the file must list roles: project-title, chapter, chapter-title, scene, asterism"
+msgstr "le fichier doit lister des rôles : project-title, chapter, chapter-title, scene, asterism"
 
-msgid "“{key}” is not a role (project-title, chapter, scene, asterism)"
-msgstr "« {key} » n’est pas un rôle (project-title, chapter, scene, asterism)"
+msgid "“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism)"
+msgstr "« {key} » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism)"
 
 msgid "the style “{name}” is both {first} and {second}"
 msgstr "le style « {name} » est à la fois {first} et {second}"
@@ -1636,3 +1636,8 @@ msgstr "« {name} » est maintenant le modèle Word du projet."
 
 msgid "The Word template cannot be used — {error}"
 msgstr "Le modèle Word ne peut pas être utilisé — {error}"
+
+msgid "{n} chapter title was read from the line that follows an empty chapter paragraph."
+msgid_plural "{n} chapter titles were read from the line that follows an empty chapter paragraph."
+msgstr[0] "{n} titre de chapitre a été lu sur la ligne qui suit un paragraphe de chapitre vide."
+msgstr[1] "{n} titres de chapitre ont été lus sur la ligne qui suit un paragraphe de chapitre vide."

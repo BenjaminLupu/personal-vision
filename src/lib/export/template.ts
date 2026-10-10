@@ -92,10 +92,9 @@ export function guessRoles(styles: TemplateStyle[]): Roles {
   };
   set("title", named("title", "titre"));
   const chapter = named("chapitre", "chapter", "chapitres");
-  const heading1 = named("heading 1");
-  set("chapter", chapter ?? heading1);
-  // the title of a chapter is a line after the (numbered, often empty) chapter paragraph: a "heading 1" next to a chapter style of its own
-  if (chapter && heading1) set("chapter-title", heading1);
+  set("chapter", chapter ?? named("heading 1"));
+  // ("chapter-title" is not guessed: the title is written in the chapter paragraph, after the number that the style gives it. A
+  // template that wants it on a line of its own says so in the file of the roles.)
   const scene = named("scène", "scene", "scènes", "scenes", "scène");
   set("scene", scene ?? named("heading 2"));
   set("text", named("normal") ?? para[0]);

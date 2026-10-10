@@ -22,8 +22,7 @@ describe("the roles of the styles of the template", () => {
   it("are guessed from the names: the author's own chapter and scene styles, and the built-in ones", () => {
     expect(guessRoles(MODEL)).toEqual({
       title: "Title",
-      chapter: "Chapitre",
-      "chapter-title": "heading 1", // (the line after the numbered chapter paragraph)
+      chapter: "Chapitre", // (its title is written in the same paragraph: the style gives the number, Word puts the text after it)
       scene: "Scène",
       text: "Normal",
       bullet: "List Bullet",

@@ -48,14 +48,14 @@ export type DocxModel = {
 
 export { DEFAULT_STYLE_MAP, type StyleMap };
 
-type Role = "title" | "chapter" | "scene" | "asterism";
+type Role = "title" | "chapter" | "chapterTitle" | "scene" | "asterism";
 const norm = canonicalStyle;
 
 /** The role of a paragraph: the first of its styles — its own, then those it is based on — that a role names. */
 function roleOf(styles: string[], map: StyleMap): Role | null {
   for (const style of styles) {
-    for (const role of ["title", "chapter", "scene", "asterism"] as Role[]) {
-      if (map[role].some((n) => norm(n) === norm(style))) return role;
+    for (const role of ["title", "chapter", "chapterTitle", "scene", "asterism"] as Role[]) {
+      if ((map[role] ?? []).some((n) => norm(n) === norm(style))) return role;
     }
   }
   return null;
@@ -165,16 +165,28 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
 
   // 1. what each paragraph is
   let projectTitle = "";
+  let titlesJoined = 0; // (titles of chapters read from the line after an empty chapter paragraph)
   const items: Item[] = [];
   let asterismsWithText = 0;
   let notesLost = 0;
   let numbersRemoved = 0;
   const styleRoles = new Map<string, { count: number; role: ImportReport["styles"][number]["role"] }>();
   for (const para of model.paragraphs) {
-    const role = roleOf(para.styles, map);
+    let role: Role | null = roleOf(para.styles, map);
     const plain = plainOf(para.runs);
+    // the title of a chapter on a line of its own, after the chapter paragraph that is empty (the chapter is numbered by Word): it
+    // is the title of that chapter. A style that the file of correspondence names for it does so; an empty chapter paragraph
+    // followed at once by another chapter paragraph that has a text does so too (the second would make a chapter without a title).
+    const last = items[items.length - 1];
+    if (last && last.role === "chapter" && last.markdown === "" && plain && (role === "chapterTitle" || role === "chapter")) {
+      last.title = stripImportedNumber(plain) || DEFAULT_TITLE;
+      last.markdown = plain;
+      titlesJoined++;
+      continue;
+    }
+    if (role === "chapterTitle") role = null; // (not after an empty chapter: it is text)
     const styleName = para.styles[0] ?? "Normal";
-    const seen = styleRoles.get(styleName) ?? { count: 0, role: role ?? "text" };
+    const seen = styleRoles.get(styleName) ?? { count: 0, role: (role ?? "text") as ImportReport["styles"][number]["role"] };
     seen.count++;
     styleRoles.set(styleName, seen);
     if (role) notesLost += para.runs.filter((r) => r.note).length; // a call in a title has nowhere to go
@@ -311,6 +323,7 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
       asterismsWithText,
       notesLost,
       numbersRemoved,
+      titlesJoined,
       notFound
     },
     notFound,

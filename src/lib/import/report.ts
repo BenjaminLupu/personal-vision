@@ -36,6 +36,8 @@ export type ImportReport = {
   revisions?: { imported: number; report: RevisionReport };
   /** Titles that had a number written in them, taken out. */
   numbersRemoved: number;
+  /** Titles of chapters read from the line after an empty chapter paragraph (the chapter is numbered by Word). */
+  titlesJoined?: number;
   /** Styles of the file of correspondence that the document does not have. */
   notFound: string[];
   /** Things in the file of correspondence that were not understood. */
@@ -114,6 +116,7 @@ export function reportMarkdown(r: ImportReport): string {
   out.push("", `## ${t("What the project is made of")}`, "", `- ${made(r)}.`);
   if (r.counts.rawTexts) out.push(`- ${tn(r.counts.rawParagraphs, "{n} paragraph in raw texts", "{n} paragraphs in raw texts")}.`);
   if (r.numbersRemoved) out.push(`- ${tn(r.numbersRemoved, "{n} title had a number written in it: it was taken out.", "{n} titles had a number written in them: they were taken out.")}`);
+  if (r.titlesJoined) out.push(`- ${tn(r.titlesJoined, "{n} chapter title was read from the line that follows an empty chapter paragraph.", "{n} chapter titles were read from the line that follows an empty chapter paragraph.")}`);
   out.push(`- ${t("The titles of the chapters are hidden (they stay in the files).")}`);
 
   const aside = leftAside(r);
