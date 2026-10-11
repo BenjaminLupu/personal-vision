@@ -27,6 +27,19 @@ export type Comment = Reply & {
   replies: Reply[];
 };
 
+/** What follows the name of the author of a comment made here, in the Word document it is exported to: it tells it from the others. */
+export const MADE_HERE = " (PersonalVision)";
+
+/** The name written in Word for a comment or a reply: the author's, with `(PersonalVision)` after it when it was made here (a comment that
+ * comes from a Word document keeps the name it had). */
+export const nameInWord = (r: Pick<Reply, "by" | "wordKey">): string => (r.wordKey ? r.by : r.by + MADE_HERE);
+
+/** The author's name as it is here: what `nameInWord` wrote, taken out again, when a document comes back. */
+export const nameFromWord = (by: string): string => {
+  const name = by.trim();
+  return name.endsWith(MADE_HERE) ? name.slice(0, -MADE_HERE.length).trim() || name : name;
+};
+
 /** An id that is not any of `taken`. */
 export function newCommentId(taken: Iterable<string> = []): string {
   const used = new Set(taken);

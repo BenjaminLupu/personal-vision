@@ -10,7 +10,7 @@ import type { ExportDoc } from "$lib/export/docx";
 import { blockText } from "$lib/search/engine";
 import { makeAnchor, makeTitleAnchor } from "$lib/comments/anchor";
 import { sceneLabelOf, type Anchor } from "$lib/exchange/locate";
-import type { Comment, Reply } from "$lib/comments/model";
+import { nameFromWord, type Comment, type Reply } from "$lib/comments/model";
 import { stripImportedNumber, type DocxModel, type DocxRun } from "./docx";
 import { alignParagraphs, key, type ProjectChapter } from "./revisions";
 
@@ -241,7 +241,7 @@ export function commentsFromWord(model: DocxModel, exported: ExportDoc, chapters
       report.onTitles++;
     }
 
-    const author = (a: string) => a.trim() || "Word";
+    const author = (a: string) => nameFromWord(a) || "Word"; // (the name that the export put after the author is taken out)
     const thread: ImportedComment = {
       by: author(c.author),
       at: c.date,

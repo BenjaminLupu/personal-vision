@@ -16,6 +16,7 @@ import { conformance, guessRoles, parseRoles, resolveTemplate, templateName, typ
 import { withProposals, wordDate, type ProposalInput, type ProposalReport } from "./proposals";
 import { withComments, type CommentInput, type CommentsReport } from "./comments";
 import { comments } from "$lib/stores/comments.svelte";
+import { nameInWord } from "$lib/comments/model";
 
 /** A file name that every system accepts. */
 export const safeFileName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "");
@@ -116,11 +117,11 @@ export async function exportDocx() {
         }
         const place = found.place;
         items.push({
-          by: c.by,
+          by: nameInWord(c),
           at: wordDate(c.at),
           body: c.body,
           done: !!c.done,
-          replies: c.replies.map((r) => ({ by: r.by, at: wordDate(r.at), body: r.body })),
+          replies: c.replies.map((r) => ({ by: nameInWord(r), at: wordDate(r.at), body: r.body })),
           chapter,
           scene: doc.chapters[chapter].scenes.findIndex((s) => s.id === sceneId),
           place: { block: place.block, start: place.start, end: place.end, ...(place.note !== undefined ? { note: place.note } : {}), ...(place.title ? { title: place.title } : {}) },

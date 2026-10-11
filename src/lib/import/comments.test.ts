@@ -114,6 +114,22 @@ describe("the comments of a Word document", () => {
   });
 });
 
+describe("the name of the author of a comment that went to Word", () => {
+  it("is written with (PersonalVision) after it, and read back without", async () => {
+    const { nameInWord, nameFromWord } = await import("$lib/comments/model");
+    expect(nameInWord({ by: "Marie" })).toBe("Marie (PersonalVision)");
+    expect(nameInWord({ by: "Noëmie", wordKey: "wa" })).toBe("Noëmie"); // (it comes from Word: its name is its own)
+    expect(nameFromWord("Marie (PersonalVision)")).toBe("Marie");
+    expect(nameFromWord("Marie")).toBe("Marie");
+    expect(nameFromWord("(PersonalVision)")).toBe("(PersonalVision)");
+    const m = model([para("Normal", [keep("Il dit tout bas.")], range("0", 7, 15))], [word("0", "Marie (PersonalVision)", "À revoir"), word("1", "Paul", "D’accord", { parent: "0" })]);
+    const made = buildImportWithRevisions(m, { interfaceLanguage: "fr" })!;
+    const read = importedComments(m, made.result);
+    expect(read.comments[0].by).toBe("Marie");
+    expect(read.comments[0].replies[0].by).toBe("Paul");
+  });
+});
+
 describe("the offsets in a paragraph", () => {
   it("does not count what was put in", () => {
     const runs: DocxRun[] = [keep("ab"), ins("XYZ"), keep("cdef")];
