@@ -282,3 +282,49 @@ describe("the comments on the passages of a note", () => {
   });
 });
 
+
+describe("the comments read from a Word document", () => {
+  const reply = (body: string, wordKey: string) => ({ by: "Paul", at: "2026-10-06T09:00:00Z", body, wordKey });
+  const item = () => ({ by: "Marie", at: "2026-10-05T08:00:00Z", body: "À revoir", anchor: anchorOf("s1", 0, 0, 2), wordKey: "wa", replies: [reply("Oui", "wb")] });
+
+  it("adds them once, with their replies, and brings only what is new when the document is read again", async () => {
+    await comments.load();
+    expect(comments.addImported([item()])).toEqual({ added: 1, replies: 1, known: 0, closed: 0 });
+    expect(comments.list).toHaveLength(1);
+    expect(comments.list[0].replies.map((r) => r.body)).toEqual(["Oui"]);
+    expect(new Set([comments.list[0].id, comments.list[0].replies[0].id]).size).toBe(2);
+
+    // the same document, with a new reply and the thread resolved
+    const again = { ...item(), done: true, replies: [reply("Oui", "wb"), reply("Alors c’est fait", "wc")] };
+    expect(comments.addImported([again])).toEqual({ added: 0, replies: 1, known: 1, closed: 1 });
+    expect(comments.list).toHaveLength(1);
+    expect(comments.list[0].done).toBe(true);
+    expect(comments.list[0].replies).toHaveLength(2);
+
+    // and once more: nothing
+    expect(comments.addImported([again])).toEqual({ added: 0, replies: 0, known: 1, closed: 0 });
+    await comments.flush();
+    expect(disk.text).toContain("word_key: wa");
+    expect(disk.text).toContain("word_key: wc");
+  });
+
+  it("does not bring back a comment of this project that went to Word and comes back, only the replies it got there", async () => {
+    await comments.load();
+    const id = comments.add(anchorOf("s1", 0, 0, 2), "À revoir", "Marie");
+    const mine = comments.get(id)!;
+    const back = { by: "Marie", at: mine.at.slice(0, 16) + ":00Z", body: "À revoir", anchor: mine.anchor, wordKey: "wx", replies: [reply("Oui", "wy")], done: true };
+    expect(comments.addImported([back])).toEqual({ added: 0, replies: 1, known: 1, closed: 1 });
+    expect(comments.list).toHaveLength(1);
+    expect(comments.list[0].wordKey).toBeUndefined(); // (it stays the author's own, not marked as coming from Word)
+    expect(comments.list[0].replies[0].wordKey).toBe("wy");
+    expect(comments.addImported([back])).toEqual({ added: 0, replies: 0, known: 1, closed: 0 });
+  });
+
+  it("never opens again a thread that was closed here", async () => {
+    await comments.load();
+    comments.addImported([item()]);
+    comments.setDone(comments.list[0].id, true, "Marie");
+    comments.addImported([item()]); // (Word still says it is open)
+    expect(comments.list[0].done).toBe(true);
+  });
+});

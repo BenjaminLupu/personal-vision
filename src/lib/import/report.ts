@@ -34,6 +34,8 @@ export type ImportReport = {
   notesLost: number;
   /** The tracked changes of the document, kept as proposals (when they were read): how many wait in the Changes tab, and what was not read. */
   revisions?: { imported: number; report: RevisionReport };
+  /** The comments of the document, imported (B32): threads, replies among the comments, and the threads that are to be attached. */
+  comments?: { threads: number; replies: number; closed: number; toAttach: number };
   /** Titles that had a number written in them, taken out. */
   numbersRemoved: number;
   /** Titles of chapters read from the line after an empty chapter paragraph (the chapter is numbered by Word). */
@@ -90,6 +92,18 @@ function toWatch(r: ImportReport): string[] {
   return list;
 }
 
+/** What is said of threads that are closed: where they are. */
+export const closedLine = (n: number) =>
+  tn(n, "{n} of them is closed (resolved in Word): turn on “Show the closed comments” to see it.", "{n} of them are closed (resolved in Word): turn on “Show the closed comments” to see them.");
+
+/** What is said of the comments that were imported. */
+function commentLines(c: NonNullable<ImportReport["comments"]>): string[] {
+  const lines = [tn(c.threads, "{n} comment of the document was imported, with its replies.", "{n} comments of the document were imported, with their replies.")];
+  if (c.closed) lines.push(closedLine(c.closed));
+  if (c.toAttach) lines.push(tn(c.toAttach, "{n} of them could not be put on its words: it is listed under “To be attached” in the Comments tab.", "{n} of them could not be put on their words: they are listed under “To be attached” in the Comments tab."));
+  return lines;
+}
+
 /** What the window at the end of the import says: short. */
 export function reportSummary(r: ImportReport): string {
   const lines = [t("“{file}” is now a new project: {made}.", { file: r.source, made: made(r) })];
@@ -101,6 +115,7 @@ export function reportSummary(r: ImportReport): string {
     const left = notImported(r.revisions.report, true);
     if (left.length) lines.push([t("Not imported:"), ...left.map((l) => `• ${l}`)].join("\n"));
   }
+  if (r.comments) lines.push(...commentLines(r.comments).map((l, n) => (n ? "• " + l : l)));
   lines.push(...toWatch(r).map((w) => "• " + w));
   lines.push(t("The details are in resources/import.md."));
   return lines.join("\n\n");
@@ -134,6 +149,8 @@ export function reportMarkdown(r: ImportReport): string {
     const left = notImported(r.revisions.report, true);
     if (left.length) out.push(`- ${t("Not imported:")}`, ...left.map((l) => `  - ${l}`));
   }
+
+  if (r.comments) out.push("", `## ${t("Comments")}`, "", ...commentLines(r.comments).map((l) => `- ${l}`));
 
   const watch = toWatch(r);
   if (watch.length) out.push("", `## ${t("To look at")}`, "", ...watch.map((w) => `- ${w}`));

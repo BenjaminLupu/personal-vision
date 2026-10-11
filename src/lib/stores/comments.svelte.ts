@@ -11,6 +11,7 @@ import { parseComments, serializeComments } from "$lib/comments/format";
 import { makeAnchor, makeTitleAnchor, type TitleKind } from "$lib/comments/anchor";
 import { followRange, type Replacement } from "$lib/comments/follow";
 import type { MarkRange } from "$lib/editor/commentMarks";
+import type { ImportedComment } from "$lib/import/comments";
 
 class CommentsStore {
   list = $state<Comment[]>([]);
@@ -301,6 +302,54 @@ class CommentsStore {
     this.list = [...this.list, comment];
     this.save();
     return comment.id;
+  }
+
+  /**
+   * The comments read from a Word document (B32): the ones that are not here yet are added, with their replies. One that is here (the
+   * same `wordKey`) only gets the replies it does not have, and is closed when Word says its thread is resolved (never opened again).
+   * `closed`: the threads that are closed by this import (new ones that are resolved, and ones that were open here).
+   */
+  addImported(items: ImportedComment[]): { added: number; replies: number; known: number; closed: number } {
+    const out = { added: 0, replies: 0, known: 0, closed: 0 };
+    if (!items.length) return out;
+    const list = [...this.list];
+    const taken = new Set(idsOf(list));
+    const fresh = () => {
+      const id = newCommentId(taken);
+      taken.add(id);
+      return id;
+    };
+    // the same words by the same author at the same minute: the document is the one this project was exported to (a comment made here
+    // and written in it comes back); only the ones that come from Word have a key
+    const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+    const same = (a: Pick<Reply, "by" | "at" | "body">, b: Pick<Reply, "by" | "at" | "body">) => a.by === b.by && a.at.slice(0, 16) === b.at.slice(0, 16) && norm(a.body) === norm(b.body);
+    const is = (known: Reply, item: Omit<Reply, "id">) => (known.wordKey ? known.wordKey === item.wordKey : same(known, item));
+    for (const item of items) {
+      const at = list.findIndex((c) => is(c, item));
+      if (at < 0) {
+        const { replies, ...rest } = item;
+        list.push({ ...rest, id: fresh(), replies: replies.map((r) => ({ ...r, id: fresh() })) });
+        out.added++;
+        out.replies += replies.length;
+        if (item.done) out.closed++;
+        continue;
+      }
+      out.known++;
+      let current = list[at];
+      const more = item.replies.filter((r) => !current.replies.some((known) => is(known, r)));
+      if (more.length) {
+        current = { ...current, replies: [...current.replies, ...more.map((r) => ({ ...r, id: fresh() }))] };
+        out.replies += more.length;
+      }
+      if (item.done && !current.done) {
+        current = { ...current, done: true };
+        out.closed++;
+      }
+      list[at] = current;
+    }
+    this.list = list;
+    this.save();
+    return out;
   }
 
   /** An answer to a comment; refused when the thread is closed. Its id, or null. */

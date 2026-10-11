@@ -14,7 +14,8 @@ import { DEFAULT_TITLE, parseChapter, type ParsedChapter } from "./markdown";
 import { newChapterSlug, numberingFor, parseNumbering, stylesFor, type Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
 import { buildImport, DEFAULT_STYLE_MAP, type StyleMap } from "$lib/import/docx";
-import { buildImportWithRevisions } from "$lib/import/revisionsImport";
+import { buildImportWithRevisions, importedComments } from "$lib/import/revisionsImport";
+import type { ImportedComment } from "$lib/import/comments";
 import { depositWordChanges } from "$lib/import/revisionsRun";
 import { reportMarkdown, reportSummary, type ImportReport } from "$lib/import/report";
 import { importDialog } from "$lib/stores/importDialog.svelte";
@@ -24,6 +25,7 @@ import { clearGlobalUndo } from "$lib/search/apply";
 import { exchange } from "$lib/stores/exchange.svelte";
 import { directEdits } from "$lib/stores/directEdits.svelte";
 import { comments } from "$lib/stores/comments.svelte";
+import { rightTabs } from "$lib/stores/rightTabs.svelte";
 import { recent } from "$lib/stores/recent.svelte";
 import { splitPath } from "./recent";
 import * as api from "./api";
@@ -152,24 +154,32 @@ export async function performImport(options: { docx: string; folder: string; sty
   const styles = options.styleMap ?? { file: null, map: DEFAULT_STYLE_MAP, problems: [] as string[] };
   let result;
   let revisions = null;
+  let wordComments: { comments: ImportedComment[]; report: { threads: number; replies: number; closed: number; toAttach: number } } | null = null;
   try {
     const build = { interfaceLanguage: settings.language, styleMap: styles.map };
     if (options.revisions === false) {
       // the tracked changes are accepted: the text is the final text
-      result = buildImport(await api.importDocx(options.docx), build);
+      const model = await api.importDocx(options.docx);
+      result = buildImport(model, build);
+      if (result && model.comments?.length) wordComments = importedComments(model, result);
     } else {
       // the text is the text before the tracked changes, which are proposals
-      const made = buildImportWithRevisions(await api.importDocxRevisions(options.docx), build);
+      const model = await api.importDocxRevisions(options.docx);
+      const made = buildImportWithRevisions(model, build);
       result = made?.result ?? null;
       revisions = made?.revisions ?? null;
+      if (result && model.comments?.length) wordComments = importedComments(model, result);
     }
   } catch (e) {
     return { error: api.describeError(e) };
   }
   if (!result) return { error: t("There is no text to import in this document.") };
+  const withComments = wordComments && wordComments.comments.length ? wordComments : null;
   // the report (BACKLOG.md, B31): kept in the project, and shown once the project is open
   const report: ImportReport = {
     ...result.report,
+    // (the comments of the document are not left aside: they are the project's)
+    ...(withComments ? { ignored: { ...result.report.ignored, comments: 0 }, comments: { threads: withComments.report.threads, replies: withComments.report.replies, closed: withComments.report.closed, toAttach: withComments.report.toAttach } } : {}),
     source: splitPath(options.docx).name,
     styleMapFile: styles.file ? splitPath(styles.file).name : null,
     problems: styles.problems,
@@ -188,6 +198,11 @@ export async function performImport(options: { docx: string; folder: string; sty
     } catch (e) {
       toast.show(t("The project was made, but its tracked changes could not be put in the Changes tab — {error}", { error: api.describeError(e) }));
     }
+  }
+  if (withComments) {
+    comments.addImported(withComments.comments);
+    await comments.flush();
+    if (!revisions?.changes.length) rightTabs.openTab("comments");
   }
   return { summary: reportSummary(report) };
 }

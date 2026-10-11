@@ -6,21 +6,32 @@ import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { exchange } from "$lib/stores/exchange.svelte";
 import { rightTabs } from "$lib/stores/rightTabs.svelte";
 import { toast } from "$lib/stores/toast.svelte";
+import { comments } from "$lib/stores/comments.svelte";
 import { parseChapter } from "$lib/project/markdown";
 import * as api from "$lib/project/api";
 import { buildExport, type ExportChapter } from "$lib/export/docx";
 import { serializeBatch, MAX_CHANGES_PER_BATCH } from "$lib/exchange/format";
 import { buildRevisions, type ProjectChapter, type Revision, type RevisionReport } from "./revisions";
 import { notImported, waitingLine } from "./revisionsText";
+import { closedLine } from "./report";
+import { commentsFromWord } from "./comments";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** `2026-10-09-1500`, the way the batches of proposals are named. */
 const stamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
 
 /** What the report says, in a few lines. */
-export function reportText(file: string, imported: number, r: RevisionReport, known = 0): string {
+export function reportText(file: string, imported: number, r: RevisionReport, known = 0, comment?: { added: number; replies: number; known: number; closed: number; toAttach: number }): string {
   const lines = [t("Revisions of “{file}”.", { file }), "", waitingLine(imported, r)];
   if (known) lines.push(tn(known, "{n} change was already waiting or already dealt with: it is not brought back.", "{n} changes were already waiting or already dealt with: they are not brought back."));
+  if (comment && (comment.added || comment.known)) {
+    lines.push("");
+    if (comment.added) lines.push(tn(comment.added, "{n} comment was imported, with its replies.", "{n} comments were imported, with their replies."));
+    if (comment.replies && !comment.added) lines.push(tn(comment.replies, "{n} new reply was added to the comments that were here.", "{n} new replies were added to the comments that were here."));
+    if (comment.closed) lines.push(closedLine(comment.closed));
+    if (comment.known) lines.push(tn(comment.known, "{n} comment was already here: it is not brought back.", "{n} comments were already here: they are not brought back."));
+    if (comment.toAttach) lines.push(tn(comment.toAttach, "{n} comment could not be put on its words: it is listed under “To be attached” in the Comments tab.", "{n} comments could not be put on their words: they are listed under “To be attached” in the Comments tab."));
+  }
   const left = notImported(r);
   if (left.length) lines.push("", t("Not imported:"), ...left.map((l) => `• ${l}`));
   return lines.join(String.fromCharCode(10));
@@ -92,7 +103,12 @@ export async function importRevisions(given?: string) {
     const file = path.split(/[\\/]/).pop() ?? "";
 
     await depositWordChanges(changes, file);
-    await api.showMessage(reportText(file, changes.length, report, known), t("Revisions of a Word document"));
+    // the comments of the document: put on their words, not twice
+    const read = commentsFromWord(model, built, chapters, doc.projectTitle, { imported: false });
+    const merged = comments.addImported(read.comments);
+    await comments.flush();
+    if (merged.added && !changes.length) rightTabs.openTab("comments");
+    await api.showMessage(reportText(file, changes.length, report, known, { ...merged, toAttach: read.report.toAttach }), t("Revisions of a Word document"));
   } catch (e) {
     toast.show(t("Import impossible — {error}", { error: api.describeError(e) }));
   }

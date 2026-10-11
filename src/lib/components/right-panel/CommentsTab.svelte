@@ -307,7 +307,7 @@
 {#snippet message(m: Reply, onDelete?: () => void, locked = false)}
   <div class="msg">
     <div class="head">
-      <div class="who"><b>{m.by}</b><span class="when">{dateLabel(m.at)}{#if m.edited}&nbsp;· {t("edited")}{/if}</span></div>
+      <div class="who"><b>{m.wordKey ? `${m.by} (Word)` : m.by}</b><span class="when">{dateLabel(m.at)}{#if m.edited}&nbsp;· {t("edited")}{/if}</span></div>
       {#if editing?.id !== m.id && !locked}
         <div class="msg-actions">
           <button class="round-btn xs" title={t("Edit")} aria-label={t("Edit")} onclick={() => (editing = { id: m.id, text: m.body })}><ActionIcon name="edit" size={13} /></button>

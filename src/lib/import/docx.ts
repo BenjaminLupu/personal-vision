@@ -23,13 +23,19 @@ export type DocxRun = { text: string; em: boolean; strong: boolean; note?: strin
 /** A tracked change of review mode: the run was inserted (`ins`) or deleted (`del`) by `author`, on `date`. Only when the revisions are read. */
 export type DocxRev = { kind: "ins" | "del"; author: string; date: string };
 /** `bullet`: the paragraph is an item of a list of bullets. `mark_rev`: the mark that ends the paragraph was inserted or deleted (paragraphs split, merged or added). */
-export type DocxPara = { styles: string[]; runs: DocxRun[]; bullet?: boolean; mark_rev?: "ins" | "del"; mark_by?: string; mark_at?: string };
+export type DocxPara = { styles: string[]; runs: DocxRun[]; bullet?: boolean; mark_rev?: "ins" | "del"; mark_by?: string; mark_at?: string; comments?: DocxCommentMark[] };
+/** The start or the end of the range of a comment, in a paragraph: `at` counts the text of all its runs (the inserted ones too). */
+export type DocxCommentMark = { id: string; end: boolean; at: number };
+/** A comment of the margin: `parent` is the comment it answers; `done`, its thread is resolved. */
+export type DocxComment = { id: string; author: string; date: string; text: string; parent?: string; done: boolean };
 export type DocxModel = {
   language: string | null;
   paragraphs: DocxPara[];
   /** The footnotes and the endnotes, by key. */
   notes: Record<string, DocxPara[]>;
   styles: { name: string; count: number }[];
+  /** The comments of the margin (B32); not there in a model built by hand. */
+  comments?: DocxComment[];
   ignored: {
     images: number;
     tables: number;

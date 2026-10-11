@@ -11,6 +11,7 @@ import { parseChapter } from "$lib/project/markdown";
 import { numberingFor } from "$lib/project/styles";
 import { buildImport, noteLabel, type DocxModel, type DocxPara, type DocxRun, type ImportOptions, type ImportResult } from "./docx";
 import { buildRevisions, type ProjectChapter, type Revision, type RevisionReport } from "./revisions";
+import { commentsFromWord, type CommentsReadReport, type ImportedComment } from "./comments";
 
 const isInserted = (r: DocxRun) => r.rev?.kind === "ins";
 
@@ -97,20 +98,8 @@ export function withoutRevisions(model: DocxModel): DocxModel {
 
 export type ImportedRevisions = { changes: Revision[]; report: RevisionReport };
 
-/**
- * The project that a Word document makes, read with its changes, and the proposals for them (`revisions` is null when there is
- * none; the whole result is null when there is no text).
- */
-export function buildImportWithRevisions(model: DocxModel, options: ImportOptions): { result: ImportResult; revisions: ImportedRevisions | null } | null {
-  if (!hasRevisions(model)) {
-    const result = buildImport(model, options);
-    return result ? { result, revisions: null } : null;
-  }
-  const tidy = tidyModel(model);
-  const result = buildImport(withoutRevisions(tidy), options);
-  if (!result) return null;
-
-  // the project that was just made, as the search sees it, and as the export would write it
+/** The project that an import made, as the search sees it (`chapters`), and as the export would write it (`built`). */
+function projectOf(result: ImportResult): { chapters: ProjectChapter[]; built: ReturnType<typeof buildExport> } {
   const numbering = numberingFor(result.language);
   const parsed = result.files.map((f) => parseChapter(f.text, numbering));
   const chapters: ProjectChapter[] = parsed.map((c, i) => ({
@@ -127,6 +116,29 @@ export function buildImportWithRevisions(model: DocxModel, options: ImportOption
     chapterTitles: true, // (the headings are in the document: they are put beside theirs, whatever the project shows)
     noChapters: result.noChapters
   });
+  return { chapters, built };
+}
+
+/** The comments of a Word document, as the ones of the project that its import made (BACKLOG.md, B32). */
+export function importedComments(model: DocxModel, result: ImportResult): { comments: ImportedComment[]; report: CommentsReadReport } {
+  const { chapters, built } = projectOf(result);
+  return commentsFromWord(model, built, chapters, result.projectTitle, { imported: true });
+}
+
+/**
+ * The project that a Word document makes, read with its changes, and the proposals for them (`revisions` is null when there is
+ * none; the whole result is null when there is no text).
+ */
+export function buildImportWithRevisions(model: DocxModel, options: ImportOptions): { result: ImportResult; revisions: ImportedRevisions | null } | null {
+  if (!hasRevisions(model)) {
+    const result = buildImport(model, options);
+    return result ? { result, revisions: null } : null;
+  }
+  const tidy = tidyModel(model);
+  const result = buildImport(withoutRevisions(tidy), options);
+  if (!result) return null;
+
+  const { chapters, built } = projectOf(result);
   const idOfLabel = new Map(Object.keys(model.notes).map((id) => [noteLabel(id), id]));
   const revisions = buildRevisions(tidy, built, chapters, result.projectTitle, { imported: { noteIdOf: (label) => idOfLabel.get(label) } });
   return { result, revisions };

@@ -1800,3 +1800,38 @@ msgid "Delete this comment and its reply?"
 msgid_plural "Delete this comment and its {n} replies?"
 msgstr[0] "Supprimer ce commentaire et sa réponse ?"
 msgstr[1] "Supprimer ce commentaire et ses {n} réponses ?"
+
+msgid "{n} comment of the document was imported, with its replies."
+msgid_plural "{n} comments of the document were imported, with their replies."
+msgstr[0] "{n} commentaire du document a été importé, avec ses réponses."
+msgstr[1] "{n} commentaires du document ont été importés, avec leurs réponses."
+
+msgid "{n} of them could not be put on its words: it is listed under “To be attached” in the Comments tab."
+msgid_plural "{n} of them could not be put on their words: they are listed under “To be attached” in the Comments tab."
+msgstr[0] "{n} d’entre eux n’a pas pu être posé sur ses mots : il est listé sous « À rattacher » dans l’onglet Commentaires."
+msgstr[1] "{n} d’entre eux n’ont pas pu être posés sur leurs mots : ils sont listés sous « À rattacher » dans l’onglet Commentaires."
+
+msgid "{n} comment was imported, with its replies."
+msgid_plural "{n} comments were imported, with their replies."
+msgstr[0] "{n} commentaire a été importé, avec ses réponses."
+msgstr[1] "{n} commentaires ont été importés, avec leurs réponses."
+
+msgid "{n} new reply was added to the comments that were here."
+msgid_plural "{n} new replies were added to the comments that were here."
+msgstr[0] "{n} nouvelle réponse a été ajoutée aux commentaires déjà présents."
+msgstr[1] "{n} nouvelles réponses ont été ajoutées aux commentaires déjà présents."
+
+msgid "{n} comment was already here: it is not brought back."
+msgid_plural "{n} comments were already here: they are not brought back."
+msgstr[0] "{n} commentaire était déjà là : il n’est pas réimporté."
+msgstr[1] "{n} commentaires étaient déjà là : ils ne sont pas réimportés."
+
+msgid "{n} comment could not be put on its words: it is listed under “To be attached” in the Comments tab."
+msgid_plural "{n} comments could not be put on their words: they are listed under “To be attached” in the Comments tab."
+msgstr[0] "{n} commentaire n’a pas pu être posé sur ses mots : il est listé sous « À rattacher » dans l’onglet Commentaires."
+msgstr[1] "{n} commentaires n’ont pas pu être posés sur leurs mots : ils sont listés sous « À rattacher » dans l’onglet Commentaires."
+
+msgid "{n} of them is closed (resolved in Word): turn on “Show the closed comments” to see it."
+msgid_plural "{n} of them are closed (resolved in Word): turn on “Show the closed comments” to see them."
+msgstr[0] "{n} d’entre eux est clôturé (résolu dans Word) : activez « Afficher les commentaires clôturés » pour le voir."
+msgstr[1] "{n} d’entre eux sont clôturés (résolus dans Word) : activez « Afficher les commentaires clôturés » pour les voir."

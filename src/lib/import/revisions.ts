@@ -96,7 +96,7 @@ export function changeId(c: Pick<Change, "file" | "scene" | "aroundBefore" | "be
 
 /** What two spellings of the same text have in common: for putting paragraphs side by side. */
 const SPACES = new RegExp("[" + String.fromCharCode(0xa0, 0x202f) + "]", "g"); // (the no-break spaces)
-const key = (s: string) => s.replace(SPACES, " ").replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
+export const key = (s: string) => s.replace(SPACES, " ").replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 
 /**
  * Puts two lists of paragraphs side by side: for each of the first, the index of the one it is in the second (or -1). The

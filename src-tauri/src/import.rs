@@ -38,6 +38,31 @@ pub struct Run {
     pub rev: Option<Rev>,
 }
 
+/// The start or the end of the range of a comment (B32): `at` is where it is in the paragraph, counted in UTF-16 units of the text
+/// of the runs as they are (what an inserted run holds is counted: the one who reads this knows which runs are put in).
+#[derive(Debug, Serialize, Default, Clone, PartialEq, Eq)]
+pub struct CommentMark {
+    pub id: String,
+    pub end: bool,
+    pub at: usize,
+}
+
+/// A comment of the margin, as `word/comments.xml` and `word/commentsExtended.xml` say it.
+#[derive(Debug, Serialize, Default, Clone, PartialEq, Eq)]
+pub struct WordComment {
+    pub id: String,
+    pub author: String,
+    /// `2026-10-10T08:04:05Z`, or empty.
+    pub date: String,
+    /// The text; the paragraphs of a comment are lines.
+    pub text: String,
+    /// The comment it answers (a reply is a comment of its own, with the same range).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// The thread is resolved.
+    pub done: bool,
+}
+
 /// A paragraph of the body.
 #[derive(Debug, Serialize, Default, Clone)]
 pub struct Para {
@@ -54,6 +79,9 @@ pub struct Para {
     pub mark_by: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mark_at: Option<String>,
+    /// The starts and the ends of the ranges of comments that are in the paragraph, in order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<CommentMark>,
 }
 
 /// What the import does not take, counted.
@@ -92,6 +120,8 @@ pub struct DocxModel {
     /// The styles the paragraphs use, with how many paragraphs each has (the more used first).
     pub styles: Vec<StyleCount>,
     pub ignored: Ignored,
+    /// The comments of the margin, with their threads (B32).
+    pub comments: Vec<WordComment>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -244,6 +274,7 @@ struct ParaState {
     mark_by: Option<String>,
     mark_at: Option<String>,
     format_changed: bool,
+    comments: Vec<CommentMark>,
 }
 
 /// The lists of `word/numbering.xml`: which list each number is, and whether a level of it is a bullet.
@@ -422,6 +453,9 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
     let mut run: Option<RunState> = None;
     let mut in_text = false;
     let mut rev_now: Option<Rev> = None;
+    // the starts of ranges met between two paragraphs: they begin the next one
+    let mut pending: Vec<CommentMark> = Vec::new();
+    let text_width = |runs: &[Run]| runs.iter().map(|r| r.text.encode_utf16().count()).sum::<usize>();
 
     let finish_run = |run: RunState, para: &mut ParaState| {
         para.format_changed |= run.format_changed;
@@ -463,7 +497,7 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
         if para.format_changed {
             ignored.format_changes += 1;
         }
-        paragraphs.push(Para { styles: names, runs: para.runs, bullet, mark_rev: para.mark_rev, mark_by: para.mark_by, mark_at: para.mark_at });
+        paragraphs.push(Para { styles: names, runs: para.runs, bullet, mark_rev: para.mark_rev, mark_by: para.mark_by, mark_at: para.mark_at, comments: para.comments });
     };
 
     while let Ok(event) = reader.read_event() {
@@ -493,11 +527,25 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
                         }
                     }
                     "ins" | "moveTo" => ignored.insertions += 1,
+                    "commentRangeStart" | "commentRangeEnd" => {
+                        if let Some(id) = attr(e, "id") {
+                            let end = name == "commentRangeEnd";
+                            if let Some(p) = para.as_mut() {
+                                let at = text_width(&p.runs);
+                                p.comments.push(CommentMark { id, end, at });
+                            } else if !end {
+                                pending.push(CommentMark { id, end, at: 0 });
+                            } else if let Some(last) = paragraphs.last_mut() {
+                                let at = text_width(&last.runs);
+                                last.comments.push(CommentMark { id, end, at }); // (the range ends after the paragraph: at its end)
+                            }
+                        }
+                    }
                     "p" => {
                         if start {
-                            para = Some(ParaState::default());
+                            para = Some(ParaState { comments: std::mem::take(&mut pending), ..Default::default() });
                         } else {
-                            paragraphs.push(Para::default());
+                            paragraphs.push(Para { comments: std::mem::take(&mut pending), ..Default::default() });
                         }
                     }
                     "pPr" if start => {
@@ -594,6 +642,107 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
     paragraphs
 }
 
+/// The comments of `word/comments.xml`, with the threads and the state of `word/commentsExtended.xml` (Word 2013 and later; without
+/// it, every comment is one of its own and open). A reply names the paragraph of the comment it answers: its id is looked for.
+fn read_comments(xml: &str, extended: Option<&str>) -> Vec<WordComment> {
+    struct Raw {
+        comment: WordComment,
+        para_id: Option<String>,
+    }
+    let mut raws: Vec<Raw> = Vec::new();
+    let mut reader = Reader::from_str(xml);
+    let mut current: Option<Raw> = None;
+    let mut lines: Vec<String> = Vec::new();
+    let mut in_text = false;
+    while let Ok(event) = reader.read_event() {
+        match event {
+            Event::Start(ref e) | Event::Empty(ref e) => {
+                let start = matches!(event, Event::Start(_));
+                match local(e.name()).as_str() {
+                    "comment" if start => {
+                        let comment = WordComment { id: attr(e, "id").unwrap_or_default(), author: attr(e, "author").unwrap_or_default(), date: attr(e, "date").unwrap_or_default(), ..Default::default() };
+                        current = Some(Raw { comment, para_id: None });
+                        lines.clear();
+                    }
+                    "p" if current.is_some() => {
+                        if let Some(raw) = current.as_mut() {
+                            raw.para_id = attr(e, "paraId"); // (the last paragraph's is the one kept)
+                        }
+                        lines.push(String::new());
+                    }
+                    "t" if start => in_text = true,
+                    "tab" | "br" | "cr" => {
+                        if let Some(line) = lines.last_mut() {
+                            line.push(' ');
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Event::End(ref e) => match local(e.name()).as_str() {
+                "t" => in_text = false,
+                "comment" => {
+                    if let Some(mut raw) = current.take() {
+                        raw.comment.text = lines.join("\n").trim().to_string();
+                        raws.push(raw);
+                    }
+                }
+                _ => {}
+            },
+            Event::Text(ref t) if in_text => {
+                if let Some(line) = lines.last_mut() {
+                    line.push_str(&t.xml10_content());
+                }
+            }
+            Event::GeneralRef(ref r) if in_text => {
+                let text = match r.resolve_char_ref() {
+                    Ok(Some(c)) => Some(c.to_string()),
+                    _ => match r.as_ref() {
+                        "amp" => Some("&".into()),
+                        "lt" => Some("<".into()),
+                        "gt" => Some(">".into()),
+                        "quot" => Some("\"".into()),
+                        "apos" => Some("'".into()),
+                        _ => None,
+                    },
+                };
+                if let (Some(text), Some(line)) = (text, lines.last_mut()) {
+                    line.push_str(&text);
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    // the threads: paragraph id -> (the paragraph id it answers, resolved)
+    let mut threads: HashMap<String, (Option<String>, bool)> = HashMap::new();
+    if let Some(extended) = extended {
+        let mut reader = Reader::from_str(extended);
+        while let Ok(event) = reader.read_event() {
+            match event {
+                Event::Start(ref e) | Event::Empty(ref e) if local(e.name()) == "commentEx" => {
+                    if let Some(id) = attr(e, "paraId") {
+                        threads.insert(id, (attr(e, "paraIdParent"), matches!(attr(e, "done").as_deref(), Some("1" | "true"))));
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+    }
+    let id_of_para: HashMap<String, String> = raws.iter().filter_map(|r| r.para_id.clone().map(|p| (p, r.comment.id.clone()))).collect();
+    raws.into_iter()
+        .map(|raw| {
+            let mut comment = raw.comment;
+            if let Some((parent, done)) = raw.para_id.as_ref().and_then(|p| threads.get(p)) {
+                comment.parent = parent.as_ref().and_then(|p| id_of_para.get(p)).cloned().filter(|id| *id != comment.id);
+                comment.done = *done;
+            }
+            comment
+        })
+        .collect()
+}
+
 /// The notes of `word/footnotes.xml` or `word/endnotes.xml`: for each one its number (with `prefix` before it) and its paragraphs.
 /// The separators that Word keeps in the same file are not notes.
 fn read_notes(xml: &str, styles: &Styles, prefix: &str, into: &mut HashMap<String, Vec<Para>>, revisions: bool) {
@@ -658,13 +807,18 @@ fn read_docx_with(path: &Path, revisions: bool) -> Result<DocxModel, AppError> {
         read_notes(&xml, &styles, "e", &mut notes, revisions);
     }
 
+    let comments = match read_part(&mut zip, "word/comments.xml") {
+        Some(xml) => read_comments(&xml, read_part(&mut zip, "word/commentsExtended.xml").as_deref()),
+        None => Vec::new(),
+    };
+
     let mut counts: HashMap<String, usize> = HashMap::new();
     for p in &paragraphs {
         *counts.entry(p.styles.first().cloned().unwrap_or_else(|| "Normal".into())).or_default() += 1;
     }
     let mut styles: Vec<StyleCount> = counts.into_iter().map(|(name, count)| StyleCount { name, count }).collect();
     styles.sort_by(|a, b| b.count.cmp(&a.count).then(a.name.cmp(&b.name)));
-    Ok(DocxModel { language, paragraphs, notes, styles, ignored })
+    Ok(DocxModel { language, paragraphs, notes, styles, ignored, comments })
 }
 
 #[cfg(test)]
@@ -724,6 +878,23 @@ mod tests {
         (dir, path)
     }
 
+    fn docx_with_comments(body: &str, comments: &str, extended: Option<&str>) -> (tempfile::TempDir, std::path::PathBuf) {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("test.docx");
+        let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+        let options = SimpleFileOptions::default();
+        zip.start_file("word/document.xml", options).unwrap();
+        write!(zip, r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>"#).unwrap();
+        zip.start_file("word/comments.xml", options).unwrap();
+        write!(zip, r#"<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">{comments}</w:comments>"#).unwrap();
+        if let Some(extended) = extended {
+            zip.start_file("word/commentsExtended.xml", options).unwrap();
+            write!(zip, r#"<w15:commentsEx xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml">{extended}</w15:commentsEx>"#).unwrap();
+        }
+        zip.finish().unwrap();
+        (dir, path)
+    }
+
     fn p(style: Option<&str>, runs: &str) -> String {
         let ppr = style.map(|s| format!(r#"<w:pPr><w:pStyle w:val="{s}"/></w:pPr>"#)).unwrap_or_default();
         format!("<w:p>{ppr}{runs}</w:p>")
@@ -749,6 +920,44 @@ mod tests {
         let flags = |i: usize| model.paragraphs[i].runs.iter().map(|r| (r.text.as_str(), r.em, r.strong)).collect::<Vec<_>>();
         assert_eq!(flags(0), [("a ", false, false), ("b", true, true), (" c", false, true), (" d", false, false)]);
         assert_eq!(flags(1), [("lettre", true, false)]); // italic by the style of the paragraph
+    }
+
+    #[test]
+    fn the_comments_are_read_with_their_ranges_their_threads_and_their_state() {
+        // "Il dit " (7) then the words, in a range that ends at 15; a second range that starts in a paragraph and ends in the next
+        let body = concat!(
+            r#"<w:p><w:r><w:t xml:space="preserve">Il dit </w:t></w:r><w:commentRangeStart w:id="0"/><w:commentRangeStart w:id="1"/><w:r><w:t>tout bas</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r><w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r><w:r><w:t>.</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t xml:space="preserve">Un </w:t></w:r><w:commentRangeStart w:id="2"/><w:r><w:t>mot</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>suite</w:t></w:r><w:commentRangeEnd w:id="2"/><w:r><w:commentReference w:id="2"/></w:r></w:p>"#
+        );
+        let comments = concat!(
+            r#"<w:comment w:id="0" w:author="Marie" w:date="2026-10-05T08:00:00Z"><w:p w14:paraId="0000000A"><w:r><w:t>Plus &amp; fort</w:t></w:r></w:p><w:p w14:paraId="0000000B"><w:r><w:t>Deux lignes</w:t></w:r></w:p></w:comment>"#,
+            r#"<w:comment w:id="1" w:author="Paul" w:date="2026-10-06T09:00:00Z"><w:p w14:paraId="0000000C"><w:r><w:t>Oui</w:t></w:r></w:p></w:comment>"#,
+            r#"<w:comment w:id="2" w:author="Marie" w:date="2026-10-07T10:00:00Z"><w:p w14:paraId="0000000D"><w:r><w:t>Seul</w:t></w:r></w:p></w:comment>"#
+        );
+        let extended = concat!(
+            r#"<w15:commentEx w15:paraId="0000000B" w15:done="1"/>"#,
+            r#"<w15:commentEx w15:paraId="0000000C" w15:paraIdParent="0000000B" w15:done="1"/>"#,
+            r#"<w15:commentEx w15:paraId="0000000D" w15:done="0"/>"#
+        );
+        let (_dir, path) = docx_with_comments(body, comments, Some(extended));
+        let model = read_docx(&path).unwrap();
+        let mark = |id: &str, end: bool, at: usize| CommentMark { id: id.into(), end, at };
+        assert_eq!(model.paragraphs[0].comments, [mark("0", false, 7), mark("1", false, 7), mark("0", true, 15), mark("1", true, 15)]);
+        assert_eq!(model.paragraphs[1].comments, [mark("2", false, 3)]);
+        assert_eq!(model.paragraphs[2].comments, [mark("2", true, 5)]);
+        assert_eq!(model.comments.len(), 3);
+        assert_eq!((model.comments[0].author.as_str(), model.comments[0].text.as_str(), model.comments[0].done), ("Marie", "Plus & fort
+Deux lignes", true));
+        assert_eq!(model.comments[0].parent, None);
+        assert_eq!((model.comments[1].parent.as_deref(), model.comments[1].done), (Some("0"), true));
+        assert!(!model.comments[2].done);
+        assert_eq!(model.ignored.comments, 3); // (still counted: they are also the ones the import has met)
+
+        // without the file of the threads: every comment is its own, and open
+        let (_dir, path) = docx_with_comments(body, comments, None);
+        let model = read_docx(&path).unwrap();
+        assert!(model.comments.iter().all(|c| c.parent.is_none() && !c.done));
     }
 
     #[test]
@@ -815,6 +1024,16 @@ mod tests {
         for s in model.styles.iter().take(12) {
             println!("  {:>5}  {}", s.count, s.name);
         }
+    }
+
+    /// The model read from a real document, as the interface receives it, written as JSON (to try the reading of the comments on it):
+    /// `PV_DOCX=C:\…\book.docx PV_OUT=C:\…\model.json cargo test --lib dumps_a_real_document -- --ignored`.
+    #[test]
+    #[ignore]
+    fn dumps_a_real_document() {
+        let (Ok(path), Ok(out)) = (std::env::var("PV_DOCX"), std::env::var("PV_OUT")) else { return };
+        let model = read_docx_revisions(Path::new(&path)).unwrap();
+        std::fs::write(out, serde_json::to_string(&model).unwrap()).unwrap();
     }
 
     #[test]
