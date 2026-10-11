@@ -37,7 +37,7 @@ In a chapter: `# Chapitre N – Title` then scenes `## -N- Title` (scene numbers
 
 PersonalVision can do the delicate steps itself (lock, check, deposit). **Use it** rather than writing the files by hand:
 
-- Its location is written in the file `cli.txt` of the application's data folder: `%LOCALAPPDATA%\com.personalvision.app\cli.txt` on Windows (`$LOCALAPPDATA/com.personalvision.app/cli.txt` in bash), `~/Library/Application Support/com.personalvision.app/cli.txt` on macOS. Read that file: it holds the path of the program (called `PV` below). **Quote it** when you run it: the file name has spaces in it ("PersonalVision - 0.1.7.exe").
+- Its location is written in the file `cli.txt` of the application's data folder: `%LOCALAPPDATA%\com.personalvision.app\cli.txt` on Windows (`$LOCALAPPDATA/com.personalvision.app/cli.txt` in bash), `~/Library/Application Support/com.personalvision.app/cli.txt` on macOS. Read that file: it holds the path of the program (called `PV` below). **Quote it** when you run it: the file name has spaces in it ("PersonalVision - 0.1.8.exe").
 - If it does not exist, or the program cannot be found, **work by hand** following FORMATS.md (same steps, same files): the application will check everything on arrival.
 
 Commands (the project folder is always the first argument). The commands print their messages in English; tell the author what matters in their own language.

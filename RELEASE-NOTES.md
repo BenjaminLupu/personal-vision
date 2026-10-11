@@ -1,5 +1,39 @@
 # PersonalVision — release notes
 
+## 0.1.8 — test build (11 October 2026)
+
+Ninth test build of the portable program, delivered as **`PersonalVision - 0.1.8.exe`** (Windows). This one is about **comments** (in the project, to and from Word, and read by Claude), the **notes tab**, a **lighter interface**, and an **export that follows a Word template of the project**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.1.7
+
+- **Comments** (new **Comments** tab, speech-bubble icon):
+  - **Write them**: select words (or put the cursor in a word) and press the button at the top of the tab, use the context menu of the text, or **Ctrl+Alt+M**. A comment is always on words: in a scene, in a footnote, or on words of a title (or a whole title). The commented words are underlined with dots, with a small bubble after them; the bubble follows the text while you type (erase the words and the comment goes; Ctrl+Z brings it back).
+  - **Read them**: the tab shows **one comment at a time**, with its place, its author and date, its replies, a counter and arrows (the target button takes you to its passage). Reply, edit, **close the thread** or delete it; after closing or deleting, the next one is shown. Closed threads are hidden unless the switch **Show the closed comments** is on. A comment whose passage is gone (text changed outside the editor) is kept under **To be attached**. The bubble in the navigation counts the open ones.
+  - **Where they are kept**: `resources/comments.yaml` in the project (the chapter files stay plain Markdown).
+  - **Export to Word** (Export (.docx)): a new box **Include the comments** puts each one in the margin of the Word file, on its words, with its replies; a closed thread is **resolved**. The comments made here are written **"Name (PersonalVision)"**.
+  - **Import from Word**: **Import (.docx)** and **Import Word revisions** now bring the comments of the document, with their replies and resolved threads, **on their words**. Reading the same file again adds only the new replies; a comment of yours that went to Word and comes back is not doubled. Those that come from Word show **"Name (Word)"**. A comment that cannot be placed (on an image, in a header, in a footnote) goes under **To be attached**.
+  - **Claude reads them**: the skill now teaches Claude to read the comments (and never to write or answer them). **The skill has changed**: save it again from the Claude tab and import it again in Claude Desktop.
+- **Notes tab** (**N¹** icon, after Comments): the editor of the notes is now a tab. It shows the note selected, or the nearest one before the cursor; **Ctrl+Alt+N** opens it; clicking the call of a note opens it. The tab has its own "New" button, counter and arrows.
+- **Lighter interface**:
+  - **Counters menu** (foot of the navigation): choose which counters are shown (notes, changes, comments, search results; only the search results at the start). The project option "Number of notes per scene" is gone; the choice is kept on this computer.
+  - No counters on the icons of the tabs; no "+" button at the foot of the navigation (the menu is still on the right click on the blank of the navigation).
+  - **One family of shapes**: the previous/next arrows are the same everywhere; the switches are small rectangles with a square that slides; the action buttons (accept, refuse, delete, reopen) are small squares with a fine frame, red or green at the pointer — the button that removes an **asterism** too.
+- **Export with the styles of a Word template**: in the **Project** tab, section **Word export**, choose a `.docx` template; the export then uses its styles (chapters and scenes numbered by Word, text, notes), and says what the template does not have. Without a template, nothing changes.
+- **Import**: the title of a chapter written on a line of its own, after an empty chapter paragraph, is read as the title of that chapter. **A lone `*` on a line is an asterism** (no special style needed in Word; `* * *` too). The export writes it the same way.
+
+### Good to know
+
+- **To re-import**: **the skill has changed** (comments): save it again from the Claude tab and import it again in Claude Desktop.
+- The comments of an old Word file exported before this build come back without duplicates; those exported now carry "(PersonalVision)" after the author.
+- The tracked changes of a document are still read as before; the box "Keep the tracked changes as proposals" does not change the comments (they are always read).
+
+### Known limits
+
+- **Checked by hand in this build**: the comments in the interface, the export and the import (on documents with 20 to 33 comments, replies and resolved threads), the notes tab and the counters. A document with several hundred comments has not been tried.
+- A comment is on **one paragraph** (a range over several paragraphs in Word is brought back to the first one); a comment on an **image**, in a **footnote** of Word or in a **header** is kept to be attached. "Closed by" is not known for a thread resolved in Word.
+- Claude finds the passage of a comment itself in the chapter; it can be mistaken when the same words come back.
+- The limits listed under 0.1.1 to 0.1.7 still apply, except those that were lifted.
+
 ## 0.1.7 — test build (10 October 2026)
 
 Eighth test build of the portable program, delivered as **`PersonalVision - 0.1.7.exe`** (Windows). This one is about **tracked changes in both directions** (a Word document that is imported, proposals that are exported) and about **protecting the text while Claude works**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
