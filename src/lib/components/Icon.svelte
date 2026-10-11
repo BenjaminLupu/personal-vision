@@ -27,6 +27,7 @@
   import Copy from "@lucide/svelte/icons/copy";
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import Undo from "@lucide/svelte/icons/undo-2";
+  import Target from "@lucide/svelte/icons/target";
 
   // Single entry point for icons (see GUIDE.md, Stack technique): every other
   // component asks <Icon name="..."/> for a picto, never a library import
@@ -57,7 +58,8 @@
     folder: FolderOpen,
     copy: Copy,
     comment: MessageSquare,
-    undo: Undo
+    undo: Undo,
+    target: Target
   } satisfies Record<string, Component<LucideProps>>;
 
   export type IconName = keyof typeof icons;

@@ -202,9 +202,6 @@ msgstr "Fermer"
 msgid "Close anyway"
 msgstr "Fermer quand même"
 
-msgid "Close the note"
-msgstr "Fermer la note"
-
 msgid "Close the project"
 msgstr "Fermer le projet"
 
@@ -466,6 +463,21 @@ msgstr "Sans objet : le projet n’a pas de chapitre."
 
 msgid "not loaded — load when the network is back"
 msgstr "non chargé — charger au retour du réseau"
+
+msgid "Notes"
+msgstr "Notes"
+
+msgid "Open the notes"
+msgstr "Ouvrir l’éditeur de notes"
+
+msgid "Close the notes"
+msgstr "Fermer l’éditeur de notes"
+
+msgid "No note open"
+msgstr "Aucune note ouverte"
+
+msgid "Back to the open note"
+msgstr "Revenir à la note ouverte"
 
 msgid "Note {n}"
 msgstr "Note {n}"
@@ -1749,8 +1761,8 @@ msgstr "Clore le fil"
 msgid "The text they were about has changed outside the editor: they are kept here until you delete them."
 msgstr "Le texte dont ils parlaient a changé hors de l’éditeur : ils restent ici jusqu’à ce que vous les supprimiez."
 
-msgid "No comments yet. Select a passage in the text, then “Comment the selection”."
-msgstr "Pas encore de commentaire. Sélectionnez un passage dans le texte, puis « Commenter la sélection »."
+msgid "No comments yet. Select a passage in the text, then “New”."
+msgstr "Pas encore de commentaire. Sélectionnez un passage dans le texte, puis « Nouveau »."
 
 msgid "comment"
 msgid_plural "comments"

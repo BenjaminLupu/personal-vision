@@ -9,6 +9,12 @@ export type NoteRef = { sceneId: string; label: string };
 class NotesPane {
   /** The note open in the pane, if any. */
   open = $state<NoteRef | null>(null);
+  /** The pane was pulled out while no note is on the screen: it says "no note open", and only the arrows reach one. */
+  empty = $state(false);
+  /** The pane is out (with a note, or with none). */
+  get visible(): boolean {
+    return !!this.open || this.empty;
+  }
   /** Counts up every time the text of the pane must take the focus (a click on a call, the Note button). */
   focusRequest = $state(0);
   /** The bubble over a call: where it is (the call's box) and which note it shows. */
@@ -47,11 +53,19 @@ class NotesPane {
 
   show(ref: NoteRef, focus = true) {
     this.bubble = null;
+    this.empty = false;
     this.open = { sceneId: ref.sceneId, label: ref.label };
     if (focus) this.focusRequest++;
   }
+  /** Pulls the pane out with no note open. */
+  showEmpty() {
+    this.bubble = null;
+    this.open = null;
+    this.empty = true;
+  }
   close() {
     this.open = null;
+    this.empty = false;
   }
 
   /** The note before or after the open one, over the whole novel; null at the ends. */

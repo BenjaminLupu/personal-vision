@@ -181,8 +181,8 @@
 
 <div class="panel-section">
   <div class="panel-section-label">{t("Comments")}</div>
-  <div class="actions">
-    <button class="btn" onclick={startComposing}>{t("Comment the selection")}</button>
+  <div class="center-actions">
+    <button class="btn" title={t("Comment the selection")} onclick={startComposing}>{t("New")}</button>
   </div>
   <div class="option">
     <span id="opt-closed" class="option-label">{t("Show the closed comments")}</span>
@@ -315,7 +315,7 @@
 {#if !shown && !ui.composing && !orphans.length}
   <div class="empty">
     <Icon name={comments.list.length ? "check" : "comment"} size={28} />
-    <div>{comments.list.length ? t("All comments have been dealt with.") : t("No comments yet. Select a passage in the text, then “Comment the selection”.")}</div>
+    <div>{comments.list.length ? t("All comments have been dealt with.") : t("No comments yet. Select a passage in the text, then “New”.")}</div>
   </div>
 {/if}
 
@@ -326,11 +326,6 @@
 {/if}
 
 <style>
-  .actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
   .option {
     display: flex;
     align-items: center;

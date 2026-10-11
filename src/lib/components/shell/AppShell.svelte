@@ -12,6 +12,9 @@
   import NavigationPanel from "$lib/components/nav/NavigationPanel.svelte";
   import Paper from "$lib/components/editor/Paper.svelte";
   import { commentSelection } from "$lib/comments/compose";
+  import NotesHandle from "$lib/components/editor/NotesHandle.svelte";
+  import { closeNotes, toggleNotes } from "$lib/editor/noteToggle";
+  import { notesPane } from "$lib/stores/notesPane.svelte";
   import NotePane from "$lib/components/editor/NotePane.svelte";
   import ImportDialog from "./ImportDialog.svelte";
   import ExportDialog from "./ExportDialog.svelte";
@@ -46,6 +49,16 @@
 
   function toggleBothPanels() {
     panels.toggleBoth();
+  }
+
+  /** The Tab key: when any of the three panels (navigation, tabs, notes) is out, all three go back; when all are in, the two side panels
+   * come out (the notes never come out by themselves: a note has to be chosen, with the drawer or Ctrl+Alt+N). */
+  function toggleAllPanels() {
+    if (panels.anyOpen || notesPane.visible) {
+      if (notesPane.visible) closeNotes();
+      panels.set("left", false);
+      panels.set("right", false);
+    } else panels.toggleBoth();
   }
 
   // The button keeps the size that matches the last time the panels went from
@@ -104,11 +117,17 @@
       commentSelection();
       return;
     }
-    // Tab is dedicated to the side panels, everywhere — in the text and in the
+    if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === "n") {
+      // Ctrl+Alt+N: the pane of the notes comes out, or goes back
+      e.preventDefault();
+      toggleNotes();
+      return;
+    }
+    // Tab is dedicated to the panels, everywhere — in the text and in the
     // fields too: it never moves the focus from one element to the next.
     if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault();
-    toggleBothPanels();
+    toggleAllPanels();
   }}
   onpointermove={moveResize}
   onpointerup={stopResize}
@@ -161,6 +180,7 @@
 
     <div class="center">
       <Paper />
+      <NotesHandle />
       <NotePane />
     </div>
 
@@ -310,11 +330,12 @@
     border-radius: 6px 0 0 6px;
   }
 
+  /* same pill as ever, moved to the top: centred, astride the title bar and the editor as it was astride the editor and the status bar; the bottom of the editor belongs to the tab of the notes */
   .dual-toggle {
     position: absolute;
     left: 50%;
-    bottom: 0;
-    transform: translate(-50%, 50%);
+    top: 0;
+    transform: translate(-50%, -50%);
     z-index: 6;
     display: inline-flex;
     align-items: center;

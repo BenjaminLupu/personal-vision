@@ -6,6 +6,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import NoteEditor from "./NoteEditor.svelte";
   import { textMenu } from "$lib/editor/textMenu";
+  import { around, noteBeyondScreen } from "$lib/editor/noteToggle";
   import { doc } from "$lib/stores/document.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
   import { notesPane } from "$lib/stores/notesPane.svelte";
@@ -46,9 +47,19 @@
     if (open) activeEditor.focusCall(open.sceneId, open.label);
   }
 
-  async function go(target: typeof before) {
+  /** The violet bubble of a call pulses a little, to draw the eye to it (the target button). */
+  function pulse(target: NonNullable<typeof before>) {
+    const el = activeEditor.callElement(target.sceneId, target.label);
+    if (!el) return;
+    el.classList.remove("fn-pulse");
+    void (el as HTMLElement).offsetWidth; // (so that the animation starts again when the target is pressed twice)
+    el.classList.add("fn-pulse");
+    setTimeout(() => el.classList.remove("fn-pulse"), 1600);
+  }
+
+  async function go(target: typeof before, open = true) {
     if (!target) return;
-    notesPane.show(target);
+    if (open) notesPane.show(target);
     await revealNote(target);
     // the text follows the note: its cursor is at the call (the focus stays in the note), and the scene and the chapter that
     // the call is in are the current ones, marked in the navigation
@@ -57,6 +68,7 @@
     doc.select(target.sceneId);
     doc.readingId = target.sceneId;
     doc.readingPinned = true;
+    if (!open) pulse(target);
   }
 
   async function remove() {
@@ -66,6 +78,30 @@
     notesPane.close();
     activeEditor.deleteNote(sceneId, label);
   }
+
+  // With no note open the arrows reach the nearest note above or below the screen: asked again as the page scrolls.
+  let scrolled = $state(0);
+  $effect(() => {
+    if (!notesPane.empty) return;
+    const page = document.querySelector<HTMLElement>("main.editor");
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => scrolled++);
+    };
+    page?.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      page?.removeEventListener("scroll", onScroll);
+    };
+  });
+  const beyond = $derived.by(() => {
+    void scrolled;
+    void doc.chapters;
+    if (!notesPane.empty) return { above: false, below: false };
+    const there = around();
+    return { above: there.above.length > 0, below: there.below.length > 0 };
+  });
 
   const bubbleText = $derived.by(() => {
     const b = notesPane.bubble;
@@ -92,11 +128,13 @@
     ></div>
     <header>
       <span class="title">{t("Note {n}", { n })}</span>
-      <div class="actions">
+      <div class="actions nav">
         <button class="act" title={t("Previous note")} aria-label={t("Previous note")} disabled={!before} onclick={() => void go(before)}><Icon name="left" size={15} /></button>
+        <button class="act target" title={t("Back to the open note")} aria-label={t("Back to the open note")} onclick={() => void go(ref, false)}><Icon name="target" size={15} /></button>
         <button class="act" title={t("Next note")} aria-label={t("Next note")} disabled={!after} onclick={() => void go(after)}><Icon name="right" size={15} /></button>
+      </div>
+      <div class="actions end">
         <button class="act" title={t("Delete the note")} aria-label={t("Delete the note")} disabled={exchange.locked} onclick={() => void remove()}><Icon name="trash" size={15} /></button>
-        <button class="act" title={t("Close the note")} aria-label={t("Close the note")} onclick={close}><Icon name="x" size={15} /></button>
       </div>
     </header>
     {#key `${ref.sceneId}:${ref.label}:${doc.chapterOf(ref.sceneId)?.rev ?? 0}:${doc.findScene(ref.sceneId)?.rev ?? 0}:${note.rev ?? 0}`}
@@ -104,6 +142,32 @@
         <NoteEditor sceneId={ref.sceneId} label={ref.label} paragraphs={note.paragraphs} onescape={close} />
       </div>
     {/key}
+  </section>
+{/if}
+
+{#if !(ref && note && n) && notesPane.empty}
+  <!-- no note is open: no header, only the arrows (to the nearest note above or below the screen) and the target, which waits for an open note -->
+  <section class="note-pane" style="height:{panels.noteHeight}px" bind:this={section} aria-label={t("Notes")}>
+    <div
+      class="resizer"
+      class:drag={dragging}
+      role="separator"
+      aria-orientation="horizontal"
+      title={t("Resize (double-click: default size)")}
+      onpointerdown={startResize}
+      onpointermove={moveResize}
+      onpointerup={() => (dragging = false)}
+      onpointercancel={() => (dragging = false)}
+      ondblclick={() => panels.resetNoteHeight()}
+    ></div>
+    <div class="empty-note">
+      <div class="actions">
+        <button class="act" title={t("Previous note")} aria-label={t("Previous note")} disabled={!beyond.above} onclick={() => void go(noteBeyondScreen(-1))}><Icon name="left" size={15} /></button>
+        <button class="act target" title={t("Back to the open note")} aria-label={t("Back to the open note")} disabled><Icon name="target" size={15} /></button>
+        <button class="act" title={t("Next note")} aria-label={t("Next note")} disabled={!beyond.below} onclick={() => void go(noteBeyondScreen(1))}><Icon name="right" size={15} /></button>
+      </div>
+      <div class="none">{t("No note open")}</div>
+    </div>
   </section>
 {/if}
 
@@ -152,11 +216,20 @@
     background: var(--accent);
     border-radius: 2px;
   }
+  /* the title on the left, the arrows and the target centred on the editor, the bin on the right */
   header {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: space-between;
-    padding: 4px 12px 0 24px;
+    padding: 4px 0 0;
+  }
+  /* (the margins sit on the cells, so that the middle one is centred on the whole width of the pane) */
+  header .title {
+    padding-left: 24px;
+  }
+  .actions.end {
+    justify-self: end;
+    padding-right: 12px;
   }
   .title {
     font-size: 12px;
@@ -186,6 +259,30 @@
   .act:disabled {
     opacity: 0.35;
     cursor: default;
+  }
+  /* the target: in the violet of the notes, softer than the arrows */
+  .act.target {
+    color: var(--note);
+    opacity: 0.6;
+  }
+  .act.target:hover:not(:disabled) {
+    color: var(--note);
+    opacity: 1;
+  }
+  .act.target:disabled {
+    opacity: 0.3;
+  }
+  .empty-note {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--muted);
+  }
+  .none {
+    font-size: 13px;
   }
   .note-body {
     flex: 1;

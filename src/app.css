@@ -375,3 +375,25 @@ textarea {
 .ProseMirror .cmt-bubble.cmt-done.cmt-hot::after {
   background: color-mix(in srgb, var(--faint) 24%, transparent);
 }
+
+/* the target of the pane of the notes: the violet bubble of the call pulses a little, to draw the eye to it */
+@keyframes fn-call-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    background: color-mix(in srgb, var(--note) 0%, transparent);
+  }
+  45% {
+    transform: scale(1.4);
+    background: color-mix(in srgb, var(--note) 30%, transparent);
+  }
+}
+.fn-ref.fn-pulse::after {
+  animation: fn-call-pulse 0.75s ease-in-out 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fn-ref.fn-pulse::after {
+    animation: none;
+    background: color-mix(in srgb, var(--note) 24%, transparent);
+  }
+}
