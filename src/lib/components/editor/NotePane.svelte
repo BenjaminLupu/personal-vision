@@ -5,6 +5,7 @@
   import { t } from "$lib/i18n";
   import Icon from "$lib/components/Icon.svelte";
   import NoteEditor from "./NoteEditor.svelte";
+  import { textMenu } from "$lib/editor/textMenu";
   import { doc } from "$lib/stores/document.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
   import { notesPane } from "$lib/stores/notesPane.svelte";
@@ -99,7 +100,7 @@
       </div>
     </header>
     {#key `${ref.sceneId}:${ref.label}:${doc.chapterOf(ref.sceneId)?.rev ?? 0}:${doc.findScene(ref.sceneId)?.rev ?? 0}:${note.rev ?? 0}`}
-      <div class="note-body" lang={doc.language}>
+      <div class="note-body" lang={doc.language} oncontextmenu={textMenu} role="presentation">
         <NoteEditor sceneId={ref.sceneId} label={ref.label} paragraphs={note.paragraphs} onescape={close} />
       </div>
     {/key}

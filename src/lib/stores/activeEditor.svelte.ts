@@ -11,6 +11,7 @@ import { cutTransaction, pasteTransaction, selectedPlainText } from "$lib/editor
 import { doc as document } from "$lib/stores/document.svelte";
 import { callLabels, newLabel, withoutCall } from "$lib/project/notes";
 import { notesPane } from "$lib/stores/notesPane.svelte";
+import { comments } from "$lib/stores/comments.svelte";
 
 /** Where the call of a note is in an editor's document (its position), or -1. */
 function callPos(view: EditorView, label: string): number {
@@ -235,6 +236,7 @@ class ActiveEditor {
       const scene = document.findScene(sceneId);
       if (scene) document.replaceSceneBlocks(sceneId, withoutCall(scene.paragraphs, label));
     }
+    comments.drop(comments.idsInNote(sceneId, label)); // (the passages of the note go with it)
     document.deleteNote(sceneId, label);
   }
   toggle(kind: "strong" | "em"): boolean {

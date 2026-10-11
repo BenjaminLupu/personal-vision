@@ -1695,6 +1695,15 @@ msgstr "Clos"
 msgid "Comments"
 msgstr "Commentaires"
 
+msgid "Comment"
+msgstr "Commenter"
+
+msgid "Open the comment"
+msgstr "Ouvrir le commentaire"
+
+msgid "There is no word to comment here."
+msgstr "Il n’y a pas de mot à commenter ici."
+
 msgid "Comment the selection"
 msgstr "Commenter la sélection"
 

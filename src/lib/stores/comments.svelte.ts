@@ -118,14 +118,14 @@ class CommentsStore {
 
   // ---- the editors: the passage follows the typing
 
-  /** The passages that the editor of a scene has to show (the ones of its text: not a title, not a note). */
-  wantedIn(sceneId: string): MarkRange[] {
+  /** The passages that an editor has to show: the ones of the text of a scene, or of one of its notes (`note`); not a title. */
+  wantedIn(sceneId: string, note?: string): MarkRange[] {
     const out: MarkRange[] = [];
     for (const c of this.list) {
       const found = this.located.get(c.id);
       if (!found?.ok) continue;
       const p = found.place;
-      if (p.sceneId === sceneId && !p.title && p.note === undefined && p.block >= 0) out.push({ id: c.id, block: p.block, start: p.start, end: p.end });
+      if (p.sceneId === sceneId && !p.title && p.note === note && p.block >= 0) out.push({ id: c.id, block: p.block, start: p.start, end: p.end });
     }
     return out;
   }
@@ -161,7 +161,7 @@ class CommentsStore {
   /** What the editor of a scene reports once its text is in the document: where the passages are now. The anchors are made again from
    * there; a comment that was in the editor and is not any more is gone with its passage (the trash keeps it for an undo); one in the
    * trash whose passage is back (undone) comes back. Gives the ids that the editor holds now. */
-  syncScene(sceneId: string, ranges: MarkRange[], held: ReadonlySet<string>): Set<string> {
+  syncScene(sceneId: string, ranges: MarkRange[], held: ReadonlySet<string>, note?: string): Set<string> {
     const now = new Set<string>();
     for (const r of ranges) {
       now.add(r.id);
@@ -171,7 +171,7 @@ class CommentsStore {
         this.trash.delete(r.id);
         this.list = [...this.list, back];
       }
-      const anchor = makeAnchor(doc.chapters, { sceneId, block: r.block, start: r.start, end: r.end });
+      const anchor = makeAnchor(doc.chapters, { sceneId, block: r.block, start: r.start, end: r.end, ...(note !== undefined ? { note } : {}) });
       if (anchor) this.setAnchor(r.id, anchor);
     }
     for (const id of held) if (!now.has(id)) this.discard(id);
@@ -185,6 +185,14 @@ class CommentsStore {
     return this.list.filter((c) => {
       const found = this.located.get(c.id);
       return found?.ok && scenes.has(found.place.sceneId);
+    }).map((c) => c.id);
+  }
+
+  /** The ids of the comments on the passages of one note. */
+  idsInNote(sceneId: string, label: string): string[] {
+    return this.list.filter((c) => {
+      const found = this.located.get(c.id);
+      return found?.ok && found.place.sceneId === sceneId && found.place.note === label;
     }).map((c) => c.id);
   }
 

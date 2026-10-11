@@ -11,6 +11,7 @@
   import StatusBar from "./StatusBar.svelte";
   import NavigationPanel from "$lib/components/nav/NavigationPanel.svelte";
   import Paper from "$lib/components/editor/Paper.svelte";
+  import { commentSelection } from "$lib/comments/compose";
   import NotePane from "$lib/components/editor/NotePane.svelte";
   import ImportDialog from "./ImportDialog.svelte";
   import ExportDialog from "./ExportDialog.svelte";
@@ -95,6 +96,12 @@
       // Ctrl+F: the search tab opens, with the selected text as the query
       e.preventDefault();
       search.open();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === "m") {
+      // Ctrl+Alt+M: a comment on the selection (or on the title where the cursor is)
+      e.preventDefault();
+      commentSelection();
       return;
     }
     // Tab is dedicated to the side panels, everywhere — in the text and in the

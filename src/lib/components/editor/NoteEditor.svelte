@@ -18,6 +18,11 @@
   import { search } from "$lib/stores/search.svelte";
   import { searchPlugin } from "$lib/editor/searchPlugin";
   import { changesPlugin } from "$lib/editor/changesPlugin";
+  import { commentsPlugin } from "$lib/editor/commentsPlugin";
+  import { commentRanges, reconcileMarks } from "$lib/editor/commentMarks";
+  import { comments } from "$lib/stores/comments.svelte";
+  import { commentsPanel } from "$lib/stores/commentsPanel.svelte";
+  import { rightTabs } from "$lib/stores/rightTabs.svelte";
 
   let { sceneId, label, paragraphs, onescape }: { sceneId: string; label: string; paragraphs: string[]; onescape: () => void } = $props();
 
@@ -47,6 +52,28 @@
     void exchange.hotKey;
     editor?.dispatch(editor.state.tr.setMeta("changes", true));
   });
+  // The passages of the comments in this note (B32): put in from the store, not while typing is not yet reported, and drawn again when the
+  // comment that is current or under the pointer changes (as in the editor of a scene).
+  let typing = false;
+  let held = new Set<string>();
+  function reconcile() {
+    if (!editor || typing) return;
+    const tr = reconcileMarks(editor.state, comments.wantedIn(sceneId, label));
+    if (tr) editor.dispatch(tr);
+    held = new Set(commentRanges(editor.state.doc).map((r) => r.id));
+  }
+  $effect(() => {
+    void comments.located;
+    void comments.list;
+    reconcile();
+  });
+  $effect(() => {
+    void comments.list;
+    void commentsPanel.current;
+    void commentsPanel.hot;
+    void commentsPanel.over;
+    editor?.dispatch(editor.state.tr.setMeta("comments", true));
+  });
   // The pane asks for the focus when a note is opened by a click or by the Note button.
   $effect(() => {
     if (notesPane.focusRequest) editor?.focus();
@@ -61,6 +88,7 @@
           history(),
           searchPlugin(sceneId, label),
           changesPlugin(sceneId, label),
+          commentsPlugin(),
           keymap({
             "Mod-z": undo,
             "Mod-y": redo,
@@ -84,7 +112,9 @@
       dispatchTransaction(tr) {
         view.updateState(view.state.apply(tr));
         if (view.hasFocus()) activeEditor.refresh(view.state); // (the Bold and Italic buttons follow the cursor)
-        if (tr.docChanged) {
+        // (the marks of the comments that are put in or taken off are not typing)
+        if (tr.docChanged && !tr.getMeta("commentMarks")) {
+          typing = true;
           clearTimeout(pending);
           pending = setTimeout(sync, SYNC_MS);
         }
@@ -93,6 +123,21 @@
       handleDOMEvents: {
         focus(v) {
           activeEditor.attach(v);
+          return false;
+        },
+        // the passage under the pointer lights its comment, and a click on it (or on its bubble) goes to the comment
+        mouseover: (_v, event) => {
+          commentsPanel.hot = commentsPanel.over = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-comment]")?.dataset.comment ?? null;
+        },
+        mouseleave: () => {
+          commentsPanel.hot = commentsPanel.over = null;
+        },
+        click: (_v, event) => {
+          const id = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-comment]")?.dataset.comment;
+          if (id) {
+            commentsPanel.select(id);
+            if (rightTabs.visible.comments) rightTabs.show("comments");
+          }
           return false;
         }
       },
@@ -106,6 +151,7 @@
       }
     });
     editor = view;
+    reconcile(); // the passages of the comments of this note
     if (notesPane.focusRequest) {
       view.focus();
       view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
@@ -115,6 +161,9 @@
       clearTimeout(pending);
       pending = undefined;
       doc.setNoteText(sceneId, label, docToBlocks(view.state.doc, { empty: false }));
+      typing = false;
+      // where the passages are now: the comments follow them, and one whose passage was erased goes (undoing brings it back)
+      held = comments.syncScene(sceneId, commentRanges(view.state.doc), held, label);
     }
 
     notesPane.flusher = () => {

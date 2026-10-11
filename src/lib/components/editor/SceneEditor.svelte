@@ -241,58 +241,6 @@
   .scene-editor :global(.ProseMirror) {
     outline: none;
   }
-  /* the passage of a comment: simply underlined with a dotted line (amber, grey when the thread is closed), full colour for the
-     current one and the one under the pointer */
-  .scene-editor :global(.cmt-on) {
-    text-decoration: underline dotted;
-    text-decoration-color: color-mix(in srgb, var(--warn) 65%, transparent);
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 3px;
-  }
-  .scene-editor :global(.cmt-on.cmt-done) {
-    text-decoration-color: var(--faint);
-  }
-  .scene-editor :global(.cmt-on.cmt-current),
-  .scene-editor :global(.cmt-on.cmt-hot) {
-    text-decoration-color: var(--warn);
-  }
-  .scene-editor :global(.cmt-on.cmt-done.cmt-current),
-  .scene-editor :global(.cmt-on.cmt-done.cmt-hot) {
-    text-decoration-color: var(--muted);
-  }
-  .scene-editor :global(.cmt-bubble) {
-    isolation: isolate;
-    display: inline-block;
-    margin-left: 2px;
-    text-indent: 0; /* (the first line of the paragraph is indented: not this mark) */
-    position: relative; /* raised like an exponent, without making the line any taller */
-    top: -0.45em;
-    vertical-align: baseline;
-    line-height: 0;
-    color: var(--warn);
-    cursor: pointer;
-    user-select: none;
-  }
-  .scene-editor :global(.cmt-bubble.cmt-done) {
-    color: var(--faint);
-  }
-  /* the round tint behind the icon, as behind the call of a note: while the pointer is on the passage, on the icon, or on the comment in the list */
-  .scene-editor :global(.cmt-bubble::after) {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: -4px -5px;
-    border-radius: 999px;
-    background: transparent;
-  }
-  .scene-editor :global(.cmt-bubble:hover::after),
-  .scene-editor :global(.cmt-bubble.cmt-hot::after) {
-    background: color-mix(in srgb, var(--warn) 20%, transparent);
-  }
-  .scene-editor :global(.cmt-bubble.cmt-done:hover::after),
-  .scene-editor :global(.cmt-bubble.cmt-done.cmt-hot::after) {
-    background: color-mix(in srgb, var(--faint) 24%, transparent);
-  }
   .scene-editor :global(.search-hit) {
     background: var(--hit);
     color: var(--hit-text);

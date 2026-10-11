@@ -6,7 +6,7 @@
   import { doc } from "$lib/stores/document.svelte";
   import { settings } from "$lib/stores/settings.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
-  import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
+  import { textMenu } from "$lib/editor/textMenu";
   import { toast } from "$lib/stores/toast.svelte";
   import { search } from "$lib/stores/search.svelte";
   import { importWord, newProject, openProject, openProjectFromDialog } from "$lib/project/session";
@@ -23,49 +23,6 @@
   import ChangeGutter from "./ChangeGutter.svelte";
   import ChangePopover from "./ChangePopover.svelte";
   import EditableTitle from "./EditableTitle.svelte";
-
-  // Right click on the text: Couper, Copier and Coller act on the selection of the editor under the pointer,
-  // through the system clipboard (the keyboard shortcuts keep working as before). Elsewhere in the page (a
-  // title, the margin) only Rechercher is offered. While Claude works on the text nothing can be cut or pasted.
-  async function copyOut(cut: boolean) {
-    const text = activeEditor.selectionText();
-    if (!text) return;
-    try {
-      await api.clipboardWrite(text);
-      if (cut) activeEditor.cut();
-    } catch (e) {
-      toast.show(t("Clipboard not available — {error}", { error: api.describeError(e) }));
-    }
-  }
-  async function pasteIn() {
-    try {
-      const text = await api.clipboardRead();
-      if (!text) toast.show(t("The clipboard is empty."));
-      else activeEditor.paste(text);
-    } catch (e) {
-      toast.show(t("Clipboard not available — {error}", { error: api.describeError(e) }));
-    }
-  }
-  function textMenu(e: MouseEvent) {
-    e.preventDefault();
-    const find: MenuEntry = { label: t("Find"), shortcut: "Ctrl+F", action: () => search.open() };
-    const inText = e.target instanceof Element && e.target.closest(".ProseMirror");
-    if (!inText) {
-      contextMenu.showAt(e.clientX, e.clientY, [find]);
-      return;
-    }
-    // the selection of the editor that was clicked (its focus has just made it the active one)
-    const mine = !!activeEditor.view && activeEditor.view.dom.contains(e.target as Node);
-    const selected = mine && activeEditor.hasSelection;
-    const items: MenuEntry[] = [
-      { label: t("Cut"), shortcut: "Ctrl+X", disabled: !selected || exchange.locked, action: () => void copyOut(true) },
-      { label: t("Copy"), shortcut: "Ctrl+C", disabled: !selected, action: () => void copyOut(false) },
-      { label: t("Paste"), shortcut: "Ctrl+V", disabled: !mine || exchange.locked, action: () => void pasteIn() },
-      { sep: true },
-      find
-    ];
-    contextMenu.showAt(e.clientX, e.clientY, items);
-  }
 
   /** Enter in a title: the cursor goes to the start of the scene's text — or, for
    * a chapter, of its first scene. */

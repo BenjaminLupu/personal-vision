@@ -8,7 +8,6 @@
   import { comments } from "$lib/stores/comments.svelte";
   import { commentsPanel as ui } from "$lib/stores/commentsPanel.svelte";
   import { doc } from "$lib/stores/document.svelte";
-  import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { notesPane } from "$lib/stores/notesPane.svelte";
   import { settings } from "$lib/stores/settings.svelte";
   import { toast } from "$lib/stores/toast.svelte";
@@ -16,8 +15,7 @@
   import { REACTIONS, dateLabel, reactionGroups, type Comment, type Reply } from "$lib/comments/model";
   import { makeAnchor, makeTitleAnchor, titleOf } from "$lib/comments/anchor";
   import { revealComment } from "$lib/comments/reveal";
-  import { offsetIn, textblocks } from "$lib/editor/positions";
-  import { blockText } from "$lib/search/engine";
+  import { commentSelection } from "$lib/comments/compose";
   import * as api from "$lib/project/api";
 
   // ---- what is shown: the comment that is current, or else the first one; the arrows go through the open ones (and the closed ones
@@ -108,56 +106,13 @@
     return asked;
   }
 
-  /** `start` to `end` of `text` without the spaces at its ends (a double click takes the space after the word): unchanged when it is only spaces. */
-  function trimmed(text: string, start: number, end: number): { start: number; end: number } {
-    const part = text.slice(start, end);
-    const lead = part.length - part.trimStart().length;
-    const tail = part.length - part.trimEnd().length;
-    return lead + tail >= part.length ? { start, end } : { start: start + lead, end: end - tail };
-  }
-
-  /** The passage selected in the text, as a place in its scene; null (and a message) when there is none that can be commented. */
-  function selection(): NonNullable<typeof ui.composing> | null {
-    // the cursor was last in a title: the comment is about the words selected in it, or about the whole title
-    const inTitle = activeEditor.title;
-    if (inTitle) {
-      const named = titleOf(doc.chapters, inTitle.sceneId, inTitle.kind, doc.projectTitle);
-      const { start, end } = trimmed(named, Math.min(inTitle.start, named.length), Math.min(inTitle.end, named.length));
-      const words = named.slice(start, end);
-      const whole = !words.trim() || words === named;
-      return {
-        target: { sceneId: inTitle.sceneId, block: -1, start: whole ? 0 : start, end: whole ? 0 : end },
-        quote: (whole ? named : words) || t("(no title)"),
-        title: inTitle.kind
-      };
-    }
-    const view = activeEditor.view;
-    const sceneId = view ? activeEditor.sceneIdOf(view) : null;
-    if (!view || !sceneId || activeEditor.inNote) {
-      toast.show(t("Select a passage in the text, or put the cursor in a title, first."));
-      return null;
-    }
-    const { from, to } = view.state.selection;
-    const resolvedFrom = view.state.doc.resolve(from);
-    const resolvedTo = view.state.doc.resolve(to);
-    if (!resolvedFrom.sameParent(resolvedTo)) {
-      toast.show(t("Select a passage inside one paragraph."));
-      return null;
-    }
-    const blocks = textblocks(view.state.doc);
-    const block = blocks.findIndex((b) => b.pos === resolvedFrom.before());
-    if (block < 0) return null;
-    const node = blocks[block].node;
-    const scene = doc.findScene(sceneId);
-    const paragraph = scene?.paragraphs[block];
-    const plain = paragraph === undefined ? "" : blockText(paragraph);
-    const { start, end } = trimmed(plain, offsetIn(node, from - resolvedFrom.start()), offsetIn(node, to - resolvedFrom.start()));
-    return { target: { sceneId, block, start, end }, quote: plain.slice(start, end) };
-  }
-
   function startComposing() {
-    const chosen = selection();
-    if (chosen) ui.composing = chosen;
+    commentSelection();
+  }
+
+  /** The box where a comment is written takes the focus as soon as it is there (it is opened by the button, the menu or the shortcut). */
+  function focusOnMount(node: HTMLElement) {
+    node.focus();
   }
 
   function submitNew() {
@@ -244,6 +199,7 @@
       {/if}
       <textarea
         rows="3"
+        use:focusOnMount
         placeholder={t("Your comment…")}
         bind:value={draft}
         onkeydown={(e) => {

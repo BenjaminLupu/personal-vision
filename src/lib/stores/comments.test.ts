@@ -260,3 +260,45 @@ describe("the comments on the words of a title", () => {
     expect(comments.titleMarks("project", "s1").map((m) => m.id)).toEqual([inProject]);
   });
 });
+
+describe("the comments on the passages of a note", () => {
+  const withNote = () => {
+    const scene = doc.chapters[0].scenes[0];
+    scene.paragraphs = ["Il dit non[^n1].", "Elle sourit."];
+    scene.notes = [{ label: "n1", paragraphs: ["Voir plus loin, vraiment loin."] }];
+  };
+  const inNote = (start: number, end: number) => makeAnchor(doc.chapters, { sceneId: "s1", block: 0, start, end, note: "n1" })!;
+
+  it("are the ones the editor of that note has to show, and not the ones of the text", () => {
+    withNote();
+    const a = comments.add(inNote(5, 10), "Dans la note", "Marie");
+    const b = comments.add(anchorOf("s1", 1, 0, 5), "Dans le texte", "Marie");
+    expect(comments.wantedIn("s1", "n1").map((r) => r.id)).toEqual([a]);
+    expect(comments.wantedIn("s1").map((r) => r.id)).toEqual([b]);
+    expect(comments.wantedIn("s1", "n1")[0]).toMatchObject({ block: 0, start: 5, end: 10 });
+  });
+
+  it("follow the typing in the note, and go with the passage when it is erased", () => {
+    withNote();
+    const id = comments.add(inNote(5, 10), "Un mot", "Marie"); // "plus "
+    doc.setNoteText("s1", "n1", ["Voir bien plus loin, vraiment loin."]);
+    let held = comments.syncScene("s1", [{ id, block: 0, start: 10, end: 15 }], new Set([id]), "n1");
+    expect(comments.get(id)!.anchor).toMatchObject({ text: "plus ", note: "n1" });
+    expect(comments.located.get(id)).toMatchObject({ ok: true, place: { note: "n1", start: 10, end: 15 } });
+    doc.setNoteText("s1", "n1", ["Voir bien loin, vraiment loin."]);
+    held = comments.syncScene("s1", [], held, "n1");
+    expect(comments.get(id)).toBeUndefined();
+    expect(held.size).toBe(0);
+  });
+
+  it("go with their note when it is deleted, and only theirs", () => {
+    withNote();
+    const mine = comments.add(inNote(5, 10), "Dans la note", "Marie");
+    const other = comments.add(anchorOf("s1", 1, 0, 5), "Dans le texte", "Marie");
+    expect(comments.idsInNote("s1", "n1")).toEqual([mine]);
+    comments.drop(comments.idsInNote("s1", "n1"));
+    expect(comments.get(mine)).toBeUndefined();
+    expect(comments.get(other)).toBeTruthy();
+  });
+});
+
