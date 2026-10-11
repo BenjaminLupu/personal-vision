@@ -2,7 +2,7 @@
   import { t, tn } from "$lib/i18n";
   import { tick } from "svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
-  import Icon from "$lib/components/Icon.svelte";
+  import ActionIcon from "$lib/components/ActionIcon.svelte";
   import { doc } from "$lib/stores/document.svelte";
   import { settings } from "$lib/stores/settings.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
@@ -229,8 +229,8 @@
           <!-- an asterism (GUIDE.md, B6): a "*" between two scenes, with a small cross to remove it -->
           <div class="asterism" id="sc-{s.id}">
             <span class="mark">*</span>
-            <button class="asterism-x" disabled={exchange.locked} title={t("Remove the asterism")} aria-label={t("Remove the asterism")} onclick={() => void runStructure({ kind: "delete", id: s.id })}>
-              <Icon name="x" size={14} />
+            <button class="round-btn xs reject asterism-x" disabled={exchange.locked} title={t("Remove the asterism")} aria-label={t("Remove the asterism")} onclick={() => void runStructure({ kind: "delete", id: s.id })}>
+              <ActionIcon name="trash" size={13} />
             </button>
           </div>
         {:else if isRaw(s)}
@@ -402,22 +402,16 @@
     line-height: 1;
     color: var(--muted);
   }
+  /* the button is one of the buttons of the actions (`round-btn xs reject`, app.css): only its place and its showing at the pointer are here */
   .asterism-x {
     position: absolute;
     left: calc(50% + 20px);
     top: 50%;
     /* centred on the asterisk itself, not on its line: the glyph sits about 0.18em above the middle of the line */
     transform: translateY(calc(-50% - 0.18em));
-    width: 22px;
-    height: 22px;
-    padding: 0; /* the default padding of a button is wider than the icon's room: it pushed the cross aside */
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    color: var(--faint);
     font-family: var(--ui-font);
     opacity: 0;
-    transition: opacity 0.12s;
+    transition: opacity 0.12s, border-color 0.12s, color 0.12s;
   }
   .asterism:hover .asterism-x,
   .asterism-x:focus-visible {
@@ -425,10 +419,6 @@
   }
   .asterism-x :global(svg) {
     display: block;
-  }
-  .asterism-x:hover {
-    background: #c42b1c;
-    color: #fff;
   }
   .chapter-signs {
     margin-left: 14px;
