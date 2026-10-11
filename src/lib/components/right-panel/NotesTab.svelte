@@ -28,6 +28,8 @@
   const after = $derived(ref ? notesPane.neighbour(1) : null);
   const n = $derived(ref ? notesPane.numberOf(ref) : 0);
   const hasText = $derived(!!note?.paragraphs.some((p) => p.trim() !== ""));
+  /** The note is being made: "Save" and "Cancel" are there, and the bin only comes when it is saved. */
+  const creating = $derived(notesPane.isCreating(ref));
 
   // The note is gone (its call was deleted, the chapter was read again from disk): nothing is open.
   $effect(() => {
@@ -73,6 +75,22 @@
     doc.readingId = target.sceneId;
     doc.readingPinned = true;
     if (!open) pulse(target);
+  }
+
+  /** "Save": the note is made (what was typed is in the document already); from now on it can be deleted with the bin. */
+  function save() {
+    notesPane.flush();
+    notesPane.creating = null;
+  }
+
+  /** "Cancel": the note that was being made goes, with its call, without asking (nothing was saved). */
+  function cancel() {
+    if (!ref) return;
+    const { sceneId, label } = ref;
+    const next = after ?? before;
+    notesPane.close();
+    activeEditor.deleteNote(sceneId, label);
+    if (next) notesPane.show(next, false);
   }
 
   async function remove() {
@@ -140,11 +158,18 @@
         <NoteEditor sceneId={ref.sceneId} label={ref.label} paragraphs={note.paragraphs} onescape={leave} />
       </div>
     {/key}
-    <div class="round-actions">
-      <button class="round-btn reject" title={t("Delete the note")} aria-label={t("Delete the note")} disabled={exchange.locked} onclick={() => void remove()}>
-        <ActionIcon name="trash" />
-      </button>
-    </div>
+    {#if creating}
+      <div class="row-actions">
+        <button class="link" disabled={exchange.locked} onclick={cancel}>{t("Cancel")}</button>
+        <button class="link" disabled={!hasText} onclick={save}>{t("Save")}</button>
+      </div>
+    {:else}
+      <div class="round-actions">
+        <button class="round-btn reject" title={t("Delete the note")} aria-label={t("Delete the note")} disabled={exchange.locked} onclick={() => void remove()}>
+          <ActionIcon name="trash" />
+        </button>
+      </div>
+    {/if}
   </div>
 {:else}
   <div class="panel-section">
@@ -222,6 +247,24 @@
     justify-content: center;
     gap: 10px;
     margin-top: 10px;
+  }
+  /* the links of a note that is being made: as in the tab of the comments */
+  .row-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    margin-top: 6px;
+  }
+  .link {
+    font-size: 12px;
+    color: var(--muted);
+    padding: 2px 0;
+  }
+  .link:hover:not(:disabled) {
+    color: var(--accent);
+  }
+  .link:disabled {
+    opacity: 0.45;
   }
   .none {
     text-align: center;

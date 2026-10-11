@@ -14,6 +14,11 @@ class NotesPane {
   get shown(): boolean {
     return !!this.open && panels.rightOpen && rightTabs.visible.notes && rightTabs.active === "notes";
   }
+  /** The note that is being made (just created, not yet saved): the tab gives it "Save" and "Cancel", and the bin only when it is saved. */
+  creating = $state<NoteRef | null>(null);
+  isCreating(ref: NoteRef | null): boolean {
+    return !!ref && !!this.creating && this.creating.sceneId === ref.sceneId && this.creating.label === ref.label;
+  }
   /** Counts up every time the text of the note must take the focus (a click on a call, the Note button). */
   focusRequest = $state(0);
   /** The bubble over a call: where it is (the call's box) and which note it shows. */
@@ -54,6 +59,7 @@ class NotesPane {
    * it the note only becomes the open one (a search or a change that is followed), and the tab shows it when it is looked at. */
   show(ref: NoteRef, focus = true) {
     this.bubble = null;
+    if (this.creating && !this.isCreating(ref)) this.creating = null; // (another note is opened: the one that was being made is kept as it is)
     this.open = { sceneId: ref.sceneId, label: ref.label };
     if (focus) {
       rightTabs.openTab("notes");
@@ -62,6 +68,7 @@ class NotesPane {
   }
   close() {
     this.open = null;
+    this.creating = null;
   }
 
   /** The note before or after the open one, over the whole novel; null at the ends. */

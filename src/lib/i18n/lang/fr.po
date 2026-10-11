@@ -1750,9 +1750,6 @@ msgstr "Commenter la sélection"
 msgid "Your comment…"
 msgstr "Votre commentaire…"
 
-msgid "Add the comment"
-msgstr "Ajouter le commentaire"
-
 msgid "Previous comment"
 msgstr "Commentaire précédent"
 
@@ -1835,3 +1832,6 @@ msgid "{n} of them is closed (resolved in Word): turn on “Show the closed comm
 msgid_plural "{n} of them are closed (resolved in Word): turn on “Show the closed comments” to see them."
 msgstr[0] "{n} d’entre eux est clôturé (résolu dans Word) : activez « Afficher les commentaires clôturés » pour le voir."
 msgstr[1] "{n} d’entre eux sont clôturés (résolus dans Word) : activez « Afficher les commentaires clôturés » pour les voir."
+
+msgid "Click to edit"
+msgstr "Cliquez pour éditer"

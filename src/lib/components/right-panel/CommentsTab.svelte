@@ -231,8 +231,8 @@
         }}
       ></textarea>
       <div class="row-actions">
-        <button class="btn" onclick={() => (ui.composing = null)}>{t("Cancel")}</button>
-        <button class="btn primary" disabled={!draft.trim()} onclick={submitNew}>{t("Add the comment")}</button>
+        <button class="link" onclick={() => (ui.composing = null)}>{t("Cancel")}</button>
+        <button class="link" disabled={!draft.trim()} onclick={submitNew}>{t("Save")}</button>
       </div>
     </div>
   {/if}

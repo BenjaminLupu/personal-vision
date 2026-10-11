@@ -194,6 +194,7 @@ class ActiveEditor {
     view.dispatch(tr.scrollIntoView());
     this.flushers.get(sceneId)?.(); // the document makes the (empty) note of the new call
     notesPane.show({ sceneId, label }); // and the pane opens on it, ready to be written in
+    notesPane.creating = { sceneId, label }; // (it is being made: "Save" or "Cancel")
     return true;
   }
 
