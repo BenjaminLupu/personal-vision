@@ -31,8 +31,14 @@ export async function revealComment(id: string | null) {
     await new Promise((r) => requestAnimationFrame(r)); // the editors have laid out
     if (mine !== seq) return;
     const view = activeEditor.viewOf(place.sceneId);
-    if (!view) return;
-    if (place.title || place.block < 0) {
+    if (place.title) {
+      // a title: the page goes to the title itself (of the project, of the chapter or of the scene), not to the text under it
+      const id = place.title === "project" ? "project-title" : place.title === "chapter" ? `ch-${owner.id}` : `sc-${place.sceneId}`;
+      const el = document.getElementById(id) ?? view?.dom;
+      el?.scrollIntoView({ block: "center", behavior: "instant" });
+    } else if (!view) {
+      return;
+    } else if (place.block < 0) {
       view.dom.scrollIntoView({ block: "start", behavior: "instant" });
     } else {
       const block = textblocks(view.state.doc)[place.block];

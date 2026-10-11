@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from "$lib/components/Icon.svelte";
   import { contextMenu } from "$lib/stores/contextMenu.svelte";
 
   let menuEl: HTMLDivElement | undefined = $state();
@@ -46,10 +47,10 @@
           onclick={() => {
             if (it.disabled) return;
             it.action();
-            contextMenu.close();
+            if (!it.keepOpen) contextMenu.close();
           }}
         >
-          {it.label}<span class="kbd">{it.shortcut ?? ""}</span>
+          {it.label}<span class="kbd">{#if it.checked}<Icon name="check" size={14} />{:else}{it.shortcut ?? ""}{/if}</span>
         </button>
       {/if}
     {/each}

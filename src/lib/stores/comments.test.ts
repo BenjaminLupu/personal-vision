@@ -79,26 +79,6 @@ describe("the comments of the project", () => {
     expect(comments.remove("nope")).toBe(false);
   });
 
-  it("puts a reaction on and takes it off again, for each person", () => {
-    const id = comments.add(anchorOf("s1", 0, 0, 11), "Bien vu", "Marie");
-    comments.react(id, "👌", "Paul");
-    comments.react(id, "👌", "Marie");
-    comments.react(id, "🙏", "Paul");
-    expect(comments.get(id)!.reactions).toEqual([
-      { emoji: "👌", by: "Paul" },
-      { emoji: "👌", by: "Marie" },
-      { emoji: "🙏", by: "Paul" }
-    ]);
-    comments.react(id, "👌", "Paul"); // (again: off)
-    expect(comments.get(id)!.reactions).toEqual([
-      { emoji: "👌", by: "Marie" },
-      { emoji: "🙏", by: "Paul" }
-    ]);
-    const reply = comments.reply(id, "Merci", "Marie")!;
-    comments.react(reply, "😆", "Paul");
-    expect(comments.get(id)!.replies[0].reactions).toEqual([{ emoji: "😆", by: "Paul" }]);
-  });
-
   it("counts the open comments of a scene, and lists the orphans apart", () => {
     const one = comments.add(anchorOf("s1", 0, 0, 11), "Un", "Marie");
     comments.add(anchorOf("s1", 1, 0, 5), "Deux", "Marie");

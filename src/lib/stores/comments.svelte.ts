@@ -340,18 +340,6 @@ class CommentsStore {
     return owner ? this.update(owner.id, (c) => ({ ...c, replies: c.replies.filter((r) => r.id !== id) })) : false;
   }
 
-  /** `by` puts `emoji` on a comment or a reply, or takes it off when it is there. */
-  react(id: string, emoji: string, by: string): boolean {
-    const toggle = <T extends Reply>(r: T): T => {
-      const has = (r.reactions ?? []).some((x) => x.emoji === emoji && x.by === by);
-      const reactions = has ? (r.reactions ?? []).filter((x) => !(x.emoji === emoji && x.by === by)) : [...(r.reactions ?? []), { emoji, by }];
-      const { reactions: _old, ...rest } = r;
-      return (reactions.length ? { ...rest, reactions } : rest) as T;
-    };
-    if (this.get(id)) return this.update(id, (c) => toggle(c));
-    const owner = this.list.find((c) => c.replies.some((r) => r.id === id));
-    return owner ? this.update(owner.id, (c) => ({ ...c, replies: c.replies.map((r) => (r.id === id ? toggle(r) : r)) })) : false;
-  }
 }
 
 export const comments = new CommentsStore();

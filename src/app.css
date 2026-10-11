@@ -81,58 +81,44 @@ textarea:focus-visible {
   background: var(--hover);
   color: var(--accent);
 }
+/* The buttons of the actions (validate, refuse, delete, open again): a square with a fine frame and right angles, like the switches; the
+   colour of the action comes with the pointer (green for validating, brick red for refusing or deleting, the accent for the rest). */
 .round-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  border-radius: 0;
   display: grid;
   place-items: center;
-  border: 1px solid var(--border);
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
   background: var(--surface);
   color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s;
 }
-.round-btn:hover {
+.round-btn.sm {
+  width: 26px;
+  height: 26px;
+}
+.round-btn.xs {
+  width: 22px;
+  height: 22px;
+}
+.round-btn:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent);
 }
-.round-btn.sm {
-  width: 28px;
-  height: 28px;
-}
-.round-btn.accept {
-  color: var(--ok);
+.round-btn.accept:hover:not(:disabled) {
   border-color: var(--ok);
+  color: var(--ok);
 }
-.round-btn.accept:hover {
-  background: var(--ok);
-  color: #fff;
+.round-btn.reject:hover:not(:disabled) {
+  border-color: var(--del-text);
+  color: var(--del-text);
 }
-.round-btn.reject:hover {
-  background: #c42b1c;
-  border-color: #c42b1c;
-  color: #fff;
-}
-
-/* A button that cannot be used yet: dimmed, and none of the hover colours */
-.btn:disabled,
 .round-btn:disabled {
   opacity: 0.4;
   cursor: default;
-}
-.btn:disabled:hover {
-  border-color: var(--border);
-  color: inherit;
-}
-.round-btn:disabled:hover,
-.round-btn.accept:disabled:hover,
-.round-btn.reject:disabled:hover {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--muted);
-}
-.round-btn.accept:disabled:hover {
-  border-color: var(--ok);
-  color: var(--ok);
 }
 
 /* Menus (main, context, flyout submenus) */
@@ -368,11 +354,13 @@ textarea {
   background: transparent;
 }
 .ProseMirror .cmt-bubble:hover::after,
-.ProseMirror .cmt-bubble.cmt-hot::after {
+.ProseMirror .cmt-bubble.cmt-hot::after,
+.ProseMirror .cmt-bubble.cmt-current::after {
   background: color-mix(in srgb, var(--warn) 20%, transparent);
 }
 .ProseMirror .cmt-bubble.cmt-done:hover::after,
-.ProseMirror .cmt-bubble.cmt-done.cmt-hot::after {
+.ProseMirror .cmt-bubble.cmt-done.cmt-hot::after,
+.ProseMirror .cmt-bubble.cmt-done.cmt-current::after {
   background: color-mix(in srgb, var(--faint) 24%, transparent);
 }
 
@@ -395,5 +383,94 @@ textarea {
   .fn-ref.fn-pulse::after {
     animation: none;
     background: color-mix(in srgb, var(--note) 24%, transparent);
+  }
+}
+
+/* The arrows "previous" and "next" of the whole application (the notes, the changes, the comments, the search): a plain icon, no frame,
+   as in the editor of the notes. */
+.nav-arrow {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: none;
+  border-radius: var(--radius);
+  color: var(--muted);
+  cursor: pointer;
+}
+.nav-arrow:hover:not(:disabled) {
+  background: var(--panel);
+  color: var(--text);
+}
+.nav-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* on a panel (not on the white of the paper) the light fill would not show: the neutral hover fill of the panels */
+.vtab-content .nav-arrow:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+/* The switches of the whole application (a `button role="switch"` holding a `span.knob`): a thin rectangular frame with a small square
+   that slides; off, grey; on, the frame and the square take the accent colour. Right angles everywhere, nothing filled. */
+.switch {
+  flex: none;
+  position: relative;
+  box-sizing: border-box;
+  width: 30px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: border-color 0.12s;
+}
+.switch[aria-checked="true"] {
+  border-color: var(--accent);
+}
+.switch:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.switch .knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
+  background: var(--faint);
+  transition: transform 0.12s, background 0.12s;
+}
+.switch[aria-checked="true"] .knob {
+  transform: translateX(14px);
+  background: var(--accent);
+}
+
+/* the target of the tab of the comments: the bubble of the comment pulses a little (the round tint behind its icon) */
+@keyframes cmt-bubble-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    background: color-mix(in srgb, var(--warn) 0%, transparent);
+  }
+  45% {
+    transform: scale(1.5);
+    background: color-mix(in srgb, var(--warn) 32%, transparent);
+  }
+}
+.ProseMirror .cmt-bubble.cmt-pulse::after {
+  animation: cmt-bubble-pulse 0.75s ease-in-out 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ProseMirror .cmt-bubble.cmt-pulse::after {
+    animation: none;
+    background: color-mix(in srgb, var(--warn) 26%, transparent);
   }
 }

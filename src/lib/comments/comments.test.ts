@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseComments, serializeComments } from "./format";
 import { makeAnchor, makeTitleAnchor } from "./anchor";
-import { dateLabel, reactionGroups, type Comment } from "./model";
+import { dateLabel, type Comment } from "./model";
 import { locateAnchor, type ChapterLike } from "$lib/exchange/locate";
 import { blockText } from "$lib/search/engine";
 
@@ -139,19 +139,17 @@ describe("the file of the comments", () => {
     body: "Un tiret serait mieux ?\nOu une virgule.",
     anchor,
     replies: [
-      { id: "r1", by: "Paul", at: "2026-10-10T09:00:00Z", body: "D'accord.", reactions: [{ emoji: "👌", by: "Marie" }] },
+      { id: "r1", by: "Paul", at: "2026-10-10T09:00:00Z", body: "D'accord." },
       { id: "r2", by: "Marie", at: "2026-10-11T10:00:00Z", body: "Merci", edited: "2026-10-11T10:05:00Z" }
     ],
     done: true,
     closed: { by: "Paul", at: "2026-10-12T08:00:00Z" },
-    reactions: [{ emoji: "🙏", by: "Paul" }],
     wordKey: "w1234"
   });
 
-  it("is written and read back, with the replies, the reactions, the state and the identity of a Word comment", () => {
+  it("is written and read back, with the replies, the state and the identity of a Word comment", () => {
     const text = serializeComments([comment()]);
     expect(text).toContain("around_before:");
-    expect(text).toContain("👌");
     const { comments, problems } = parseComments(text);
     expect(problems).toEqual([]);
     expect(comments).toEqual([comment()]);
@@ -184,17 +182,5 @@ describe("what is shown of a comment", () => {
   it("shows its date as jj/mm/aaaa hh:mm", () => {
     expect(dateLabel(new Date(2026, 9, 10, 8, 4).toISOString())).toBe("10/10/2026 08:04");
     expect(dateLabel("not a date")).toBe("");
-  });
-
-  it("groups the reactions by emoji, in the order of the list", () => {
-    const groups = reactionGroups([
-      { emoji: "🤩", by: "A" },
-      { emoji: "👌", by: "B" },
-      { emoji: "🤩", by: "C" }
-    ]);
-    expect(groups).toEqual([
-      { emoji: "👌", by: ["B"] },
-      { emoji: "🤩", by: ["A", "C"] }
-    ]);
   });
 });

@@ -4,7 +4,6 @@
   import { comments } from "$lib/stores/comments.svelte";
   import { commentsPanel } from "$lib/stores/commentsPanel.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
-  import { rightTabs } from "$lib/stores/rightTabs.svelte";
   import { setTitleRanges, rangeIn, offsetOf, type TitleRanges } from "$lib/editor/titleHighlights";
   import type { TitleKind } from "$lib/comments/anchor";
   // A chapter or scene title: one line of plain text, edited in place. Empty
@@ -42,7 +41,10 @@
   // "Comment the selection" is about. `sceneId` is the scene of the title (the first one of the chapter, or of the novel).
   const marks = $derived(
     kind && sceneId
-      ? comments.titleMarks(kind, sceneId).map((m) => (m.end === m.start ? { ...m, end: value.length, whole: true } : { ...m, whole: false }))
+      ? comments
+          .titleMarks(kind, sceneId)
+          .filter((m) => !m.done || commentsPanel.showClosed) // (a closed comment is hidden unless the switch of the tab is on)
+          .map((m) => (m.end === m.start ? { ...m, end: value.length, whole: true } : { ...m, whole: false }))
       : []
   );
 
@@ -150,8 +152,9 @@
     const at = selected();
     const hit = at && at.start === at.end ? commentAt(at.start) : undefined;
     if (!hit) return;
-    commentsPanel.select(hit.id);
-    if (!hit.whole && rightTabs.visible.comments) rightTabs.show("comments");
+    // (a click on words opens the comment; a click in a title that is commented as a whole only selects it: it is to put the cursor there)
+    if (hit.whole) commentsPanel.select(hit.id);
+    else commentsPanel.reveal(hit.id);
   }}
   onmousemove={(e) => {
     if (!marks.length || !el) return;
@@ -180,15 +183,16 @@
 ></span>{#each spots as s (s.id)}<button
     type="button"
     class="cmt-bubble"
+    data-comment={s.id}
     class:done={s.done}
     class:hot={commentsPanel.over === s.id}
+    class:current={commentsPanel.current === s.id && commentsPanel.tabShown}
     style="left:{s.left}px; top:{s.top}px"
     aria-label={t("Go to this passage")}
     onmouseenter={() => (commentsPanel.hot = commentsPanel.over = s.id)}
     onmouseleave={() => (commentsPanel.hot = commentsPanel.over = null)}
     onclick={() => {
-      commentsPanel.select(s.id);
-      if (rightTabs.visible.comments) rightTabs.show("comments");
+      commentsPanel.reveal(s.id);
     }}><Icon name="comment" size={14} /></button>{/each}
 
 <style>
@@ -212,15 +216,30 @@
     cursor: pointer;
     user-select: none;
   }
+  /* the target of the tab of the comments: the bubble pulses a little */
+  @keyframes cmt-title-pulse {
+    0%,
+    100% {
+      background: transparent;
+    }
+    45% {
+      background: color-mix(in srgb, var(--warn) 32%, transparent);
+    }
+  }
+  .cmt-bubble:global(.cmt-pulse) {
+    animation: cmt-title-pulse 0.75s ease-in-out 2;
+  }
   .cmt-bubble:hover,
-  .cmt-bubble.hot {
+  .cmt-bubble.hot,
+  .cmt-bubble.current {
     background: color-mix(in srgb, var(--warn) 20%, transparent);
   }
   .cmt-bubble.done {
     color: var(--faint);
   }
   .cmt-bubble.done:hover,
-  .cmt-bubble.done.hot {
+  .cmt-bubble.done.hot,
+  .cmt-bubble.done.current {
     background: color-mix(in srgb, var(--faint) 24%, transparent);
   }
   .title-text {

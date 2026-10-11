@@ -23,7 +23,6 @@
   import { commentRanges, reconcileMarks } from "$lib/editor/commentMarks";
   import { comments } from "$lib/stores/comments.svelte";
   import { commentsPanel } from "$lib/stores/commentsPanel.svelte";
-  import { rightTabs } from "$lib/stores/rightTabs.svelte";
   import { notesPlugin } from "$lib/editor/notesPlugin";
   import { enterIsRedundant } from "$lib/editor/emptyParagraph";
   import { notesPane } from "$lib/stores/notesPane.svelte";
@@ -72,6 +71,8 @@
     void commentsPanel.current;
     void commentsPanel.hot;
     void commentsPanel.over;
+    void commentsPanel.showClosed;
+    void commentsPanel.tabShown;
     editor?.dispatch(editor.state.tr.setMeta("comments", true));
   });
 
@@ -80,6 +81,7 @@
   $effect(() => {
     void doc.noteBases;
     void notesPane.open;
+    void notesPane.shown;
     editor?.dispatch(editor.state.tr.setMeta("notes", true));
   });
 
@@ -185,15 +187,12 @@
       handleDOMEvents: {
         mouseover: (_v, event) => {
           hoverCall(event);
-          commentsPanel.hot = commentsPanel.over = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-comment]")?.dataset.comment ?? null;
+          commentsPanel.hot = commentsPanel.over = commentsPanel.shownAt(event.target);
         },
         // a click on a passage that is commented, or on its bubble, goes to the comment
         click: (_v, event) => {
-          const id = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-comment]")?.dataset.comment;
-          if (id) {
-            commentsPanel.select(id);
-            if (rightTabs.visible.comments) rightTabs.show("comments");
-          }
+          const id = commentsPanel.shownAt(event.target);
+          if (id) commentsPanel.reveal(id);
           return false;
         },
         mouseleave: () => {

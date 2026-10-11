@@ -2,23 +2,9 @@
 // and said (never half-used); the others are kept, so that a file edited by hand, or touched by a synchronisation, does not lose them all.
 import { parse, stringify } from "yaml";
 import { t } from "$lib/i18n";
-import type { Anchor, Comment, Reaction, Reply } from "./model";
+import type { Anchor, Comment, Reply } from "./model";
 
 const str = (v: unknown): string => (typeof v === "string" ? v : v instanceof Date ? v.toISOString() : typeof v === "number" ? String(v) : "");
-
-function reactionsOf(value: unknown): Reaction[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const out: Reaction[] = [];
-  for (const v of value) {
-    if (v && typeof v === "object") {
-      const o = v as Record<string, unknown>;
-      const emoji = str(o.emoji);
-      const by = str(o.by);
-      if (emoji && by && !out.some((r) => r.emoji === emoji && r.by === by)) out.push({ emoji, by });
-    }
-  }
-  return out.length ? out : undefined;
-}
 
 function replyOf(o: Record<string, unknown>): Reply | null {
   const id = str(o.id);
@@ -26,8 +12,6 @@ function replyOf(o: Record<string, unknown>): Reply | null {
   if (!id || !str(o.by)) return null;
   const reply: Reply = { id, by: str(o.by), at: str(o.at), body };
   if (str(o.edited)) reply.edited = str(o.edited);
-  const reactions = reactionsOf(o.reactions);
-  if (reactions) reply.reactions = reactions;
   if (str(o.word_key)) reply.wordKey = str(o.word_key);
   return reply;
 }
@@ -95,7 +79,6 @@ const replyOut = (r: Reply) => ({
   at: r.at,
   body: r.body,
   ...(r.edited ? { edited: r.edited } : {}),
-  ...(r.reactions?.length ? { reactions: r.reactions.map((x) => ({ emoji: x.emoji, by: x.by })) } : {}),
   ...(r.wordKey ? { word_key: r.wordKey } : {})
 });
 

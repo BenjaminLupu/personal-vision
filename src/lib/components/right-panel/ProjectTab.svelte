@@ -141,23 +141,6 @@
     </button>
   </div>
 
-  <div class="option">
-    <div class="option-text">
-      <span id="opt-note-counter" class="option-label">{t("Footnote count per scene")}</span>
-      <span class="option-hint">{t("Shows, in the navigation, how many footnotes each scene holds.")}</span>
-    </div>
-    <button
-      class="switch"
-      role="switch"
-      aria-checked={doc.noteCounter}
-      aria-labelledby="opt-note-counter"
-      title={usable ? (doc.noteCounter ? t("Hide the footnote counts") : t("Show the footnote counts")) : t("Open a project to set its options")}
-      disabled={!usable}
-      onclick={() => doc.setNoteCounter(!doc.noteCounter)}
-    >
-      <span class="knob"></span>
-    </button>
-  </div>
 </div>
 
 <div class="panel-section">
@@ -375,37 +358,5 @@
   }
   .lang-select:disabled {
     opacity: 0.5;
-  }
-  .switch {
-    flex: none;
-    position: relative;
-    width: 38px;
-    height: 22px;
-    border-radius: 11px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    transition: background 0.12s, border-color 0.12s;
-  }
-  .switch[aria-checked="true"] {
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-  .switch:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  .knob {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--muted);
-    transition: transform 0.12s, background 0.12s;
-  }
-  .switch[aria-checked="true"] .knob {
-    transform: translateX(16px);
-    background: var(--on-accent);
   }
 </style>

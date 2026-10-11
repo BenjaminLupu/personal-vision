@@ -12,9 +12,9 @@ import { commentsPanel } from "$lib/stores/commentsPanel.svelte";
 const key = new PluginKey<DecorationSet>("comments");
 
 /** The little bubble, raised like an exponent, at the end of a passage: it opens the comment. */
-function bubble(id: string, done: boolean, hot: boolean): HTMLElement {
+function bubble(id: string, done: boolean, hot: boolean, current: boolean): HTMLElement {
   const el = document.createElement("span");
-  el.className = "cmt-bubble" + (done ? " cmt-done" : "") + (hot ? " cmt-hot" : "");
+  el.className = "cmt-bubble" + (done ? " cmt-done" : "") + (hot ? " cmt-hot" : "") + (current ? " cmt-current" : "");
   el.dataset.comment = id;
   el.contentEditable = "false";
   // (the outline of the icon of the navigation: not filled)
@@ -32,6 +32,7 @@ function build(doc: PMNode): DecorationSet {
       if (mark.type !== schema.marks.comment) continue;
       const id = String(mark.attrs.id);
       const c = comments.get(id);
+      if (c?.done && !commentsPanel.showClosed) continue; // (a closed comment is hidden unless the switch of the tab is on; the mark stays, so it follows the typing)
       const classes = ["cmt-on"];
       if (c?.done) classes.push("cmt-done");
       if (commentsPanel.current === id) classes.push("cmt-current");
@@ -41,7 +42,16 @@ function build(doc: PMNode): DecorationSet {
     }
     return true;
   });
-  for (const [id, end] of last) out.push(Decoration.widget(end, () => bubble(id, !!comments.get(id)?.done, commentsPanel.over === id), { side: 1, key: `cmt-${id}-${commentsPanel.over === id ? 1 : 0}-${comments.get(id)?.done ? 1 : 0}` }));
+  for (const [id, end] of last) {
+    const hot = commentsPanel.over === id;
+    const current = commentsPanel.current === id && commentsPanel.tabShown;
+    out.push(
+      Decoration.widget(end, () => bubble(id, !!comments.get(id)?.done, hot, current), {
+        side: 1,
+        key: `cmt-${id}-${hot ? 1 : 0}-${current ? 1 : 0}-${comments.get(id)?.done ? 1 : 0}`
+      })
+    );
+  }
   return DecorationSet.create(doc, out);
 }
 

@@ -61,9 +61,6 @@ msgstr "Valider cette modification"
 msgid "Accepting or refusing will be possible once Claude has finished."
 msgstr "Valider ou refuser sera possible quand Claude aura terminé."
 
-msgid "Add a chapter or a scene"
-msgstr "Ajouter un chapitre ou une scène"
-
 msgid "Add a scene"
 msgstr "Ajouter une scène"
 
@@ -464,17 +461,31 @@ msgstr "Sans objet : le projet n’a pas de chapitre."
 msgid "not loaded — load when the network is back"
 msgstr "non chargé — charger au retour du réseau"
 
+msgid "Counters"
+msgstr "Compteurs"
+
+msgid "Search results"
+msgstr "Résultats de recherche"
+
 msgid "Notes"
 msgstr "Notes"
 
-msgid "Open the notes"
-msgstr "Ouvrir l’éditeur de notes"
+msgid "note"
+msgid_plural "notes"
+msgstr[0] "note"
+msgstr[1] "notes"
 
-msgid "Close the notes"
-msgstr "Fermer l’éditeur de notes"
+msgid "Put the call of a new note at the cursor"
+msgstr "Mettre l’appel d’une nouvelle note au curseur"
+
+msgid "Go to this note"
+msgstr "Aller à cette note"
 
 msgid "No note open"
 msgstr "Aucune note ouverte"
+
+msgid "Back to the comment"
+msgstr "Revenir au commentaire"
 
 msgid "Back to the open note"
 msgstr "Revenir à la note ouverte"
@@ -910,18 +921,6 @@ msgstr "{n} dans les notes"
 
 msgid "in note {n}"
 msgstr "dans la note {n}"
-
-msgid "Footnote count per scene"
-msgstr "Nombre de notes par scène"
-
-msgid "Shows, in the navigation, how many footnotes each scene holds."
-msgstr "Affiche, dans la navigation, le nombre de notes de bas de page de chaque scène."
-
-msgid "Hide the footnote counts"
-msgstr "Masquer les nombres de notes"
-
-msgid "Show the footnote counts"
-msgstr "Afficher les nombres de notes"
 
 msgid "{n} chapter"
 msgid_plural "{n} chapters"
@@ -1740,17 +1739,11 @@ msgstr "Clos par {name}, le {date}"
 msgid "Open again"
 msgstr "Rouvrir"
 
-msgid "Reply…"
-msgstr "Répondre…"
-
 msgid "Reply"
 msgstr "Répondre"
 
 msgid "edited"
 msgstr "modifié"
-
-msgid "React"
-msgstr "Réagir"
 
 msgid "Edit"
 msgstr "Modifier"

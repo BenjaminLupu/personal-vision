@@ -22,7 +22,6 @@
   import { commentRanges, reconcileMarks } from "$lib/editor/commentMarks";
   import { comments } from "$lib/stores/comments.svelte";
   import { commentsPanel } from "$lib/stores/commentsPanel.svelte";
-  import { rightTabs } from "$lib/stores/rightTabs.svelte";
 
   let { sceneId, label, paragraphs, onescape }: { sceneId: string; label: string; paragraphs: string[]; onescape: () => void } = $props();
 
@@ -72,6 +71,8 @@
     void commentsPanel.current;
     void commentsPanel.hot;
     void commentsPanel.over;
+    void commentsPanel.showClosed;
+    void commentsPanel.tabShown;
     editor?.dispatch(editor.state.tr.setMeta("comments", true));
   });
   // The pane asks for the focus when a note is opened by a click or by the Note button.
@@ -127,17 +128,14 @@
         },
         // the passage under the pointer lights its comment, and a click on it (or on its bubble) goes to the comment
         mouseover: (_v, event) => {
-          commentsPanel.hot = commentsPanel.over = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-comment]")?.dataset.comment ?? null;
+          commentsPanel.hot = commentsPanel.over = commentsPanel.shownAt(event.target);
         },
         mouseleave: () => {
           commentsPanel.hot = commentsPanel.over = null;
         },
         click: (_v, event) => {
-          const id = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-comment]")?.dataset.comment;
-          if (id) {
-            commentsPanel.select(id);
-            if (rightTabs.visible.comments) rightTabs.show("comments");
-          }
+          const id = commentsPanel.shownAt(event.target);
+          if (id) commentsPanel.reveal(id);
           return false;
         }
       },

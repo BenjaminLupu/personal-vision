@@ -12,13 +12,13 @@ export function notesPlugin(sceneId: string): Plugin {
     props: {
       decorations(state) {
         const base = doc.noteBases.get(sceneId) ?? 0;
-        const open = notesPane.open;
+        const open = notesPane.shown ? notesPane.open : null;
         const decorations: Decoration[] = [];
         let n = base;
         state.doc.descendants((node, pos) => {
           if (node.type.name !== "footnote_ref") return;
           n++;
-          // the call of the note that is open in the pane looks as if the pointer were on it
+          // the call of the note that is open in the tab looks as if the pointer were on it
           const active = open !== null && open.sceneId === sceneId && open.label === node.attrs.label;
           decorations.push(Decoration.node(pos, pos + node.nodeSize, { "data-n": String(n), ...(active ? { class: "fn-active" } : {}) }));
         });

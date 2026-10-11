@@ -3,7 +3,7 @@
   // The two small buttons (validate / refuse) that appear, always in the same place — centred just above
   // the first line of the modification — when the pointer is on a proposed modification. They stay a moment
   // after the pointer leaves, so they can be reached. Not shown while Claude works on the text.
-  import Icon from "$lib/components/Icon.svelte";
+  import ActionIcon from "$lib/components/ActionIcon.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
 
   let key = $state<string | null>(null);
@@ -74,8 +74,8 @@
       later();
     }}
   >
-    <button class="ok" title={t("Accept this change")} aria-label={t("Accept")} onclick={() => void decide("accepted")}><Icon name="check" size={13} strokeWidth={2.4} /></button>
-    <button class="ko" title={t("Refuse this change (the original text is kept)")} aria-label={t("Refuse")} onclick={() => void decide("rejected")}><Icon name="x" size={13} strokeWidth={2.4} /></button>
+    <button class="ok" title={t("Accept this change")} aria-label={t("Accept")} onclick={() => void decide("accepted")}><ActionIcon name="check" size={14} /></button>
+    <button class="ko" title={t("Refuse this change (the original text is kept)")} aria-label={t("Refuse")} onclick={() => void decide("rejected")}><ActionIcon name="x" size={14} /></button>
   </div>
 {/if}
 
@@ -91,9 +91,9 @@
     margin-top: 3px;
   }
   button {
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    border-radius: 0;
     display: grid;
     place-items: center;
     padding: 0; /* the default padding of a button is wider than the icon's room: it pushed the icon aside */
@@ -102,18 +102,13 @@
     color: var(--muted);
     box-shadow: var(--shadow);
   }
-  .ok {
+  .ok:hover {
     color: var(--ok);
     border-color: var(--ok);
   }
-  .ok:hover {
-    background: var(--ok);
-    color: #fff;
-  }
   .ko:hover {
-    background: #c42b1c;
-    border-color: #c42b1c;
-    color: #fff;
+    color: var(--del-text);
+    border-color: var(--del-text);
   }
   button :global(svg) {
     display: block;

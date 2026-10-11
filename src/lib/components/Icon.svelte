@@ -17,7 +17,7 @@
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import Lock from "@lucide/svelte/icons/lock";
-  import FilePenLine from "@lucide/svelte/icons/file-pen-line";
+  import FileCheck from "@lucide/svelte/icons/file-check";
   import BookOpen from "@lucide/svelte/icons/book-open";
   import Dot from "@lucide/svelte/icons/dot";
   import Trash from "@lucide/svelte/icons/trash-2";
@@ -28,6 +28,7 @@
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import Undo from "@lucide/svelte/icons/undo-2";
   import Target from "@lucide/svelte/icons/target";
+  import NoteGlyph from "$lib/components/NoteGlyph.svelte";
 
   // Single entry point for icons (see GUIDE.md, Stack technique): every other
   // component asks <Icon name="..."/> for a picto, never a library import
@@ -49,7 +50,7 @@
     spark: Sparkles,
     warn: TriangleAlert,
     lock: Lock,
-    diff: FilePenLine,
+    diff: FileCheck,
     book: BookOpen,
     dot: Dot,
     trash: Trash,
@@ -59,7 +60,8 @@
     copy: Copy,
     comment: MessageSquare,
     undo: Undo,
-    target: Target
+    target: Target,
+    note: NoteGlyph
   } satisfies Record<string, Component<LucideProps>>;
 
   export type IconName = keyof typeof icons;

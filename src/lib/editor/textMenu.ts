@@ -7,7 +7,6 @@ import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { commentsPanel } from "$lib/stores/commentsPanel.svelte";
 import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
 import { exchange } from "$lib/stores/exchange.svelte";
-import { rightTabs } from "$lib/stores/rightTabs.svelte";
 import { search } from "$lib/stores/search.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { commentSelection } from "$lib/comments/compose";
@@ -45,7 +44,7 @@ export function textMenu(e: MouseEvent) {
   // the selection of the editor that was clicked (its focus has just made it the active one)
   const mine = !!activeEditor.view && activeEditor.view.dom.contains(e.target as Node);
   const selected = mine && activeEditor.hasSelection;
-  const commented = (e.target as Element).closest<HTMLElement>("[data-comment]")?.dataset.comment;
+  const commented = commentsPanel.shownAt(e.target);
   const items: MenuEntry[] = [
     { label: t("Cut"), shortcut: "Ctrl+X", disabled: !selected || exchange.locked, action: () => void copyOut(true) },
     { label: t("Copy"), shortcut: "Ctrl+C", disabled: !selected, action: () => void copyOut(false) },
@@ -57,8 +56,7 @@ export function textMenu(e: MouseEvent) {
           {
             label: t("Open the comment"),
             action: () => {
-              commentsPanel.select(commented);
-              rightTabs.openTab("comments");
+              commentsPanel.reveal(commented);
             }
           } satisfies MenuEntry
         ]

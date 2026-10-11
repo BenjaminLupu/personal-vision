@@ -166,7 +166,6 @@ class DocumentStore {
   noChapters = $state(false);
   /** Each chapter shows its number of signs beside its title (option of the project, off by default). */
   chapterCounter = $state(false);
-  noteCounter = $state(false); // the navigation counts the footnotes of each scene (B11)
   /** The language of the text of the novel (option of the project; French when it says nothing). */
   language = $state<TextLanguage>("fr");
   /** The editor underlines misspelled words (option of the project, on by default). */
@@ -220,13 +219,6 @@ class DocumentStore {
     this.metaVersion++;
     this.onChange?.();
   }
-  setNoteCounter(on: boolean) {
-    if ((!this.project && !this.demo) || on === this.noteCounter) return;
-    this.noteCounter = on;
-    this.metaDirty = true;
-    this.metaVersion++;
-    this.onChange?.();
-  }
   setLanguage(language: TextLanguage) {
     if ((!this.project && !this.demo) || language === this.language) return;
     this.language = language;
@@ -242,12 +234,11 @@ class DocumentStore {
     this.onChange?.();
   }
   /** The settings file was read (or changed outside the app): take what it says. */
-  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; noteCounter?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
+  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
     this.projectTitle = settings.title;
     this.chapterTitles = settings.chapterTitles;
     this.noChapters = settings.noChapters === true;
     this.chapterCounter = settings.chapterCounter === true;
-    this.noteCounter = settings.noteCounter === true;
     this.language = settings.language === "en" ? "en" : "fr";
     this.spellcheck = settings.spellcheck !== false;
     this.metaSavedText = text;
@@ -453,7 +444,6 @@ class DocumentStore {
     this.chapterTitles = true;
     this.noChapters = false;
     this.chapterCounter = false;
-    this.noteCounter = false;
     this.language = "fr";
     this.spellcheck = true;
     this.metaSavedText = null;

@@ -3,7 +3,7 @@ import { needsFile, parseProjectMeta, proofingOf, serializeProjectMeta } from ".
 
 describe("the project's settings", () => {
   it("have the defaults when the file is missing, empty, unreadable or incomplete", () => {
-    const defaults = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false, noteCounter: false, language: "fr", spellcheck: true };
+    const defaults = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false, language: "fr", spellcheck: true };
     expect(parseProjectMeta(null)).toEqual(defaults);
     expect(parseProjectMeta("")).toEqual(defaults);
     expect(parseProjectMeta("autre: 1\n")).toEqual(defaults);
@@ -21,7 +21,7 @@ describe("the project's settings", () => {
   it("write the chapter titles option only when it is off", () => {
     expect(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false })).not.toContain("chapterTitles");
     const off = serializeProjectMeta({ title: "T", chapterTitles: false, noChapters: false });
-    expect(parseProjectMeta(off)).toEqual({ title: "T", chapterTitles: false, noChapters: false, chapterCounter: false, noteCounter: false, language: "fr", spellcheck: true });
+    expect(parseProjectMeta(off)).toEqual({ title: "T", chapterTitles: false, noChapters: false, chapterCounter: false, language: "fr", spellcheck: true });
     expect(parseProjectMeta(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false }, off)).chapterTitles).toBe(true);
     const none = serializeProjectMeta({ title: "", chapterTitles: true, noChapters: true });
     expect(parseProjectMeta(none).noChapters).toBe(true);

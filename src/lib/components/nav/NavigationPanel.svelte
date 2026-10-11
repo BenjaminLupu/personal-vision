@@ -10,6 +10,7 @@
   import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
   import { rightTabs } from "$lib/stores/rightTabs.svelte";
   import { revealChange } from "$lib/exchange/reveal";
+  import { counters, type CounterName } from "$lib/stores/counters.svelte";
   import { comments } from "$lib/stores/comments.svelte";
   import { commentsPanel } from "$lib/stores/commentsPanel.svelte";
   import { revealComment } from "$lib/comments/reveal";
@@ -323,12 +324,34 @@
     if (c) return c.id;
     return doc.chapterOf(doc.selectedId)?.id;
   }
-  function addMenu(e: MouseEvent) {
+  /** A right click on the blank of the navigation (no button any more): to add a chapter, a scene or a raw text at the end, or the first
+   * one of an empty project. The rows have their own menus. */
+  /** The menu of the counters (the footer): which counters the navigation shows. It stays open while the choices are made. */
+  function counterItems(): MenuEntry[] {
+    const entry = (name: CounterName, label: string): MenuEntry => ({
+      label,
+      checked: counters.shown[name],
+      keepOpen: true,
+      action: () => {
+        counters.toggle(name);
+        contextMenu.items = counterItems();
+      }
+    });
+    return [entry("notes", t("Notes")), entry("changes", t("Changes")), entry("comments", t("Comments")), entry("search", t("Search results"))];
+  }
+  function countersMenu(e: MouseEvent) {
     e.stopPropagation();
-    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    contextMenu.showAt(box.left, box.top, counterItems());
+  }
+
+  function addMenu(e: MouseEvent) {
+    if (e.target !== e.currentTarget) return;
+    if ((!doc.project && !doc.demo) || exchange.locked) return;
+    e.preventDefault();
+    e.stopPropagation();
     const scene: MenuEntry = {
       label: t("Scene"),
-      shortcut: "+",
       action: () => structure({ kind: "insert-scene", target: resolveTargetChapterId() ?? doc.currentChapterId, where: "end" })
     };
     // without chapters (a short story) there is only the scene to add
@@ -346,20 +369,19 @@
       : [
           {
             label: t("Chapter"),
-            shortcut: "+",
             action: () => structure({ kind: "insert-chapter", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
           },
           scene,
           rawText
         ];
-    contextMenu.showAt(b.left, b.bottom + 4, frozen(items));
+    contextMenu.showAt(e.clientX, e.clientY, frozen(items));
   }
 </script>
 
 <div class="side-head">
   <span class="label">{t("Navigation")}</span>
 </div>
-<div class="tree" ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop}>
+<div class="tree" ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop} oncontextmenu={addMenu} role="presentation">
   {#if doc.project}
     <!-- the title of the project (optional): not a chapter, so not a target of drag and drop -->
     <div class="row project-title" class:muted={!doc.projectTitle} title={t("Project title")} role="button" tabindex="-1" onclick={() => void goToTitle()} onkeydown={() => {}}>
@@ -405,7 +427,7 @@
           <span class="name">{doc.chapterTitle(c)}</span>
         {/if}
         {#if c.raw}
-          {#if search.perChapter.get(c.id)}<span class="badge">{search.perChapter.get(c.id)}</span>{/if}
+          {#if counters.shown.search && search.perChapter.get(c.id)}<span class="badge">{search.perChapter.get(c.id)}</span>{/if}
         {:else if c.unloaded}
           <Icon name="cloud-off" size={16} />
         {:else if c.scenes.length === 0}
@@ -444,9 +466,9 @@
                 <span class="name">*</span>
               {:else if isRaw(s)}
                 <span class="name">{excerpt(s.paragraphs) || t("Raw text")}</span>
-                {#if doc.noteCounter && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
-                {#if search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
-                {#if comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
+                {#if counters.shown.notes && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
+                {#if counters.shown.search && search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
+                {#if counters.shown.comments && comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
               {:else}
               <span class="scene-num">{doc.sceneNumber(s.id)}</span>{#if renaming === s.id}
                 <input
@@ -463,10 +485,10 @@
               {:else}
                 <span class="name">{s.title}</span>
               {/if}
-              {#if doc.noteCounter && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
-              {#if search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
-              {#if comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
-              {#if exchange.perScene.get(s.id)}<button class="badge chg" title={t("Changes proposed by Claude")} onclick={(e) => openChanges(s.id, e)}>{exchange.perScene.get(s.id)}</button>{/if}
+              {#if counters.shown.notes && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
+              {#if counters.shown.search && search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
+              {#if counters.shown.comments && comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
+              {#if counters.shown.changes && exchange.perScene.get(s.id)}<button class="badge chg" title={t("Changes proposed by Claude")} onclick={(e) => openChanges(s.id, e)}>{exchange.perScene.get(s.id)}</button>{/if}
               {/if}
             </div>
           {/each}
@@ -475,13 +497,36 @@
     </div>
   {/each}
 </div>
-<div class="tree-foot">
-  <button class="icon-btn" title={t("Add a chapter or a scene")} aria-haspopup="true" disabled={(!doc.project && !doc.demo) || exchange.locked} onclick={addMenu}>
-    <Icon name="plus" size={16} />
+
+<div class="counters-foot">
+  <button class="counters-btn" aria-haspopup="true" onclick={countersMenu}>
+    {t("Counters")}<span class="chev"><Icon name="down" size={14} /></span>
   </button>
 </div>
 
 <style>
+  .counters-foot {
+    flex: none;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .counters-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .counters-btn:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+  .chev {
+    display: inline-grid;
+    transform: rotate(180deg); /* the menu opens upwards */
+  }
   .side-head {
     display: flex;
     align-items: center;
@@ -695,12 +740,5 @@
     background: var(--accent-soft);
     outline: 1px dashed var(--accent);
     outline-offset: -1px;
-  }
-  .tree-foot {
-    border-top: 1px solid var(--border);
-    padding: 6px 8px;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
   }
 </style>

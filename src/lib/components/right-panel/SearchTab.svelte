@@ -2,6 +2,7 @@
   import { t, tn } from "$lib/i18n";
   import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
+  import ActionIcon from "$lib/components/ActionIcon.svelte";
   import { search } from "$lib/stores/search.svelte";
   import { doc } from "$lib/stores/document.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
@@ -97,8 +98,8 @@
 <div class="panel-section">
   <div class="panel-section-label">{t("Results")}</div>
   <div class="nav-count">
-    <button class="round-btn sm" title={t("Previous match")} aria-label={t("Previous match")} disabled={total < 2} onclick={() => move(-1)}>
-      <Icon name="left" size={16} />
+    <button class="nav-arrow" title={t("Previous match")} aria-label={t("Previous match")} disabled={total < 2} onclick={() => move(-1)}>
+      <Icon name="left" size={15} />
     </button>
     <div class="count" aria-live="polite">
       {#if !search.query}
@@ -109,8 +110,8 @@
         <b>{search.index + 1}</b> {t("of")} <b>{total}</b> <mark class="hit">{tn(total, "match", "matches")}</mark>{#if !doc.hideChapters} · {tn(chapterCount, "{n} chapter", "{n} chapters")}{/if}
       {/if}
     </div>
-    <button class="round-btn sm" title={t("Next match")} aria-label={t("Next match")} disabled={total < 2} onclick={() => move(1)}>
-      <Icon name="right" size={16} />
+    <button class="nav-arrow" title={t("Next match")} aria-label={t("Next match")} disabled={total < 2} onclick={() => move(1)}>
+      <Icon name="right" size={15} />
     </button>
   </div>
   {#if inNotes}
@@ -119,10 +120,10 @@
   {/if}
   <div class="round-actions">
     <button class="round-btn accept" title={t("Accept (replaces and moves to the next)")} aria-label={t("Accept")} disabled={!canReplace} onclick={() => void replaceCurrent()}>
-      <Icon name="check" size={16} />
+      <ActionIcon name="check" />
     </button>
     <button class="round-btn reject" title={t("Refuse (moves to the next without replacing)")} aria-label={t("Refuse")} disabled={!canSeveral} onclick={() => move(1)}>
-      <Icon name="x" size={16} />
+      <ActionIcon name="x" />
     </button>
   </div>
 </div>

@@ -2,16 +2,10 @@
 // `resources/comments.yaml`, not in the chapters: the files of the chapters stay plain Markdown, and a comment finds its passage by the
 // words around it, like a proposal (a passage that is gone makes it an orphan, which is shown and never lost). The model is the one of
 // Word's own comments, so that they can be exported and read back: an author, a date, a text, a passage; a thread has one level of
-// replies; a thread is open or closed ("resolved").
+// replies; a thread is open or closed ("resolved"). There are no reactions: the emojis of Word are not supported.
 import type { Anchor } from "$lib/exchange/locate";
 
 export type { Anchor };
-
-/** The reactions: a short list of positive emojis. Word's file has no reactions: they go out as short replies (see the export). */
-export const REACTIONS = ["😆", "👌", "🙏", "🤩"] as const;
-
-/** `emoji` by `by`: one person puts one emoji of each kind at most. */
-export type Reaction = { emoji: string; by: string };
 
 /** A reply, or the start of a thread (a comment). `at` and `edited` are ISO 8601 dates. */
 export type Reply = {
@@ -21,7 +15,6 @@ export type Reply = {
   body: string;
   /** The text was changed after it was written, and when. */
   edited?: string;
-  reactions?: Reaction[];
   /** The identity of the comment in the Word document it was read from: reading the document again does not add it twice. */
   wordKey?: string;
 };
@@ -52,15 +45,4 @@ export function dateLabel(iso: string): string {
   if (Number.isNaN(d.getTime())) return "";
   const p = (n: number) => String(n).padStart(2, "0");
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-/** The reactions of a reply grouped by emoji, in the order of `REACTIONS` (others after), with who put each. */
-export function reactionGroups(reactions: Reaction[] | undefined): { emoji: string; by: string[] }[] {
-  const groups = new Map<string, string[]>();
-  for (const r of reactions ?? []) groups.set(r.emoji, [...(groups.get(r.emoji) ?? []), r.by]);
-  const order = (e: string) => {
-    const i = (REACTIONS as readonly string[]).indexOf(e);
-    return i < 0 ? REACTIONS.length : i;
-  };
-  return [...groups].map(([emoji, by]) => ({ emoji, by })).sort((a, b) => order(a.emoji) - order(b.emoji));
 }

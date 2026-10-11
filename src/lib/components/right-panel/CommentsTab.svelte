@@ -1,10 +1,12 @@
 <script lang="ts">
   import { t, tn } from "$lib/i18n";
   // The comments of the project (BACKLOG.md, B32): one comment at a time, as in the tab of the modifications: the passage it is about,
-  // who wrote it and when, its replies and reactions; a counter and arrows to go from one to the next (the page follows); round
+  // who wrote it and when, its replies; a counter and arrows to go from one to the next (the page follows); round
   // buttons to close the thread or delete it, which go on to the next; and, at the top, the button that comments the passage selected
   // in the text (or the title where the cursor is).
+  import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
+  import ActionIcon from "$lib/components/ActionIcon.svelte";
   import { comments } from "$lib/stores/comments.svelte";
   import { commentsPanel as ui } from "$lib/stores/commentsPanel.svelte";
   import { doc } from "$lib/stores/document.svelte";
@@ -12,7 +14,7 @@
   import { settings } from "$lib/stores/settings.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import { neighbour, readingOrder } from "$lib/comments/order";
-  import { REACTIONS, dateLabel, reactionGroups, type Comment, type Reply } from "$lib/comments/model";
+  import { dateLabel, type Comment, type Reply } from "$lib/comments/model";
   import { makeAnchor, makeTitleAnchor, titleOf } from "$lib/comments/anchor";
   import { revealComment } from "$lib/comments/reveal";
   import { commentSelection } from "$lib/comments/compose";
@@ -76,6 +78,16 @@
     ui.select(c.id);
     await revealComment(c.id);
   }
+  /** The target: the page goes back to the passage of the comment (out of the screen), and its bubble pulses a little. */
+  async function backToComment(id: string) {
+    await revealComment(id);
+    for (const bubble of document.querySelectorAll<HTMLElement>(`.cmt-bubble[data-comment="${CSS.escape(id)}"]`)) {
+      bubble.classList.remove("cmt-pulse");
+      void bubble.offsetWidth; // (so that the animation starts again when the target is pressed twice)
+      bubble.classList.add("cmt-pulse");
+      setTimeout(() => bubble.classList.remove("cmt-pulse"), 1600);
+    }
+  }
   const move = (way: 1 | -1) => void go(neighbour(list, shown?.id ?? null, way));
   /** The comment that comes after this one, or before it at the end; null when it is the only one. */
   function nextAfter(c: Comment): Comment | null {
@@ -110,6 +122,22 @@
     commentSelection();
   }
 
+  /** A field that grows with its lines, up to a limit (then it scrolls). */
+  const MAX_FIELD = 180;
+  function fit(el: HTMLTextAreaElement) {
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight + 2, MAX_FIELD) + "px";
+  }
+  /** The action of the field: fitted at the start, and again whenever its text changes from outside (emptied once the reply is sent). */
+  function grow(el: HTMLTextAreaElement, _text: string) {
+    fit(el);
+    return {
+      update() {
+        void tick().then(() => fit(el));
+      }
+    };
+  }
+
   /** The box where a comment is written takes the focus as soon as it is there (it is opened by the button, the menu or the shortcut). */
   function focusOnMount(node: HTMLElement) {
     node.focus();
@@ -137,11 +165,6 @@
     if (!body || !by) return;
     comments.reply(c.id, body, by);
     reply = { ...reply, [c.id]: "" };
-  }
-
-  function react(id: string, emoji: string) {
-    const by = author();
-    if (by) comments.react(id, emoji, by);
   }
 
   /** Closing the thread goes on to the next open comment, and the page follows. */
@@ -217,15 +240,18 @@
 
 {#if shown && !ui.composing}
   <div class="panel-section">
+    <div class="count" aria-live="polite">
+      {#if index}<b>{index}</b> {t("of")} <b>{list.length}</b> {tn(list.length, "comment", "comments")}{:else}{t("Closed")}{/if}
+    </div>
     <div class="nav-count">
-      <button class="round-btn sm" title={t("Previous comment")} aria-label={t("Previous comment")} disabled={!!index && list.length < 2} onclick={() => move(-1)}>
-        <Icon name="left" size={16} />
+      <button class="nav-arrow" title={t("Previous comment")} aria-label={t("Previous comment")} disabled={!!index && list.length < 2} onclick={() => move(-1)}>
+        <Icon name="left" size={15} />
       </button>
-      <div class="count" aria-live="polite">
-        {#if index}<b>{index}</b> {t("of")} <b>{list.length}</b> {tn(list.length, "comment", "comments")}{:else}{t("Closed")}{/if}
-      </div>
-      <button class="round-btn sm" title={t("Next comment")} aria-label={t("Next comment")} disabled={!!index && list.length < 2} onclick={() => move(1)}>
-        <Icon name="right" size={16} />
+      <button class="act target" title={t("Back to the comment")} aria-label={t("Back to the comment")} onclick={() => void backToComment(shown.id)}>
+        <Icon name="target" size={15} />
+      </button>
+      <button class="nav-arrow" title={t("Next comment")} aria-label={t("Next comment")} disabled={!!index && list.length < 2} onclick={() => move(1)}>
+        <Icon name="right" size={15} />
       </button>
     </div>
   </div>
@@ -234,9 +260,9 @@
     <button class="where" title={t("Go to this passage")} onclick={() => void revealComment(shown.id)}>{where(shown)}</button>
     <div class="card" class:done={shown.done} role="presentation" onmouseenter={() => (ui.hot = shown.id)} onmouseleave={() => (ui.hot = null)}>
       <div class="quote" class:point={!shown.anchor.text && !shown.anchor.title}>« {quote(shown)} »</div>
-      {@render message(shown, true)}
+      {@render message(shown, undefined, !!shown.done)}
       {#each shown.replies as r (r.id)}
-        <div class="reply">{@render message(r, false)}</div>
+        <div class="reply">{@render message(r, () => void removeReply(r), !!shown.done)}</div>
       {/each}
       {#if shown.done}
         <div class="closed-note">
@@ -246,35 +272,49 @@
         <div class="answer">
           <textarea
             rows="1"
-            placeholder={t("Reply…")}
+            aria-label={t("Reply")}
             value={reply[shown.id] ?? ""}
-            oninput={(e) => (reply = { ...reply, [shown.id]: e.currentTarget.value })}
+            use:grow={reply[shown.id] ?? ""}
+            oninput={(e) => {
+              reply = { ...reply, [shown.id]: e.currentTarget.value };
+              fit(e.currentTarget);
+            }}
             onkeydown={(e) => keyEnter(e, () => sendReply(shown))}
           ></textarea>
-          <button class="btn" disabled={!(reply[shown.id] ?? "").trim()} onclick={() => sendReply(shown)}>{t("Reply")}</button>
+          <div class="center-actions send">
+            <button class="btn" disabled={!(reply[shown.id] ?? "").trim()} onclick={() => sendReply(shown)}>{t("Reply")}</button>
+          </div>
         </div>
       {/if}
     </div>
     <div class="round-actions">
       {#if shown.done}
         <button class="round-btn" title={t("Open again")} aria-label={t("Open again")} onclick={() => comments.setDone(shown.id, false, me || ui.nameAsked || "")}>
-          <Icon name="undo" size={16} />
+          <ActionIcon name="undo" />
         </button>
       {:else}
         <button class="round-btn accept" title={t("Close the thread")} aria-label={t("Close the thread")} onclick={() => closeThread(shown)}>
-          <Icon name="check" size={16} />
+          <ActionIcon name="check" />
         </button>
       {/if}
       <button class="round-btn reject" title={t("Delete")} aria-label={t("Delete")} onclick={() => void removeThread(shown)}>
-        <Icon name="trash" size={16} />
+        <ActionIcon name="trash" />
       </button>
     </div>
   </div>
 {/if}
 
-{#snippet message(m: Reply, root: boolean)}
+{#snippet message(m: Reply, onDelete?: () => void, locked = false)}
   <div class="msg">
-    <div class="who"><b>{m.by}</b><span class="when">{dateLabel(m.at)}{#if m.edited}&nbsp;· {t("edited")}{/if}</span></div>
+    <div class="head">
+      <div class="who"><b>{m.by}</b><span class="when">{dateLabel(m.at)}{#if m.edited}&nbsp;· {t("edited")}{/if}</span></div>
+      {#if editing?.id !== m.id && !locked}
+        <div class="msg-actions">
+          <button class="round-btn xs" title={t("Edit")} aria-label={t("Edit")} onclick={() => (editing = { id: m.id, text: m.body })}><ActionIcon name="edit" size={13} /></button>
+          {#if onDelete}<button class="round-btn xs reject" title={t("Delete")} aria-label={t("Delete")} onclick={onDelete}><ActionIcon name="trash" size={13} /></button>{/if}
+        </div>
+      {/if}
+    </div>
     {#if editing?.id === m.id}
       <textarea rows="3" bind:value={editing.text} onkeydown={(e) => keyEnter(e, saveEdit)}></textarea>
       <div class="row-actions">
@@ -283,17 +323,6 @@
       </div>
     {:else}
       <div class="body">{m.body}</div>
-      <div class="react">
-        {#each reactionGroups(m.reactions) as g (g.emoji)}
-          <button class="chip" class:mine={g.by.includes(me)} title={g.by.join(", ")} onclick={() => react(m.id, g.emoji)}>{g.emoji}<span>{g.by.length}</span></button>
-        {/each}
-        {#each REACTIONS.filter((e) => !reactionGroups(m.reactions).some((g) => g.emoji === e)) as e (e)}
-          <button class="chip ghost" title={t("React")} onclick={() => react(m.id, e)}>{e}</button>
-        {/each}
-        <span class="spacer"></span>
-        <button class="link" onclick={() => (editing = { id: m.id, text: m.body })}>{t("Edit")}</button>
-        {#if !root}<button class="link danger" onclick={() => void removeReply(m)}>{t("Delete")}</button>{/if}
-      </div>
     {/if}
   </div>
 {/snippet}
@@ -305,8 +334,7 @@
     {#each orphans as c (c.id)}
       <div class="card orphan">
         <div class="quote">« {c.anchor.text || quote(c)} »</div>
-        {@render message(c, true)}
-        <div class="row-actions"><button class="link danger" onclick={() => void removeThread(c)}>{t("Delete")}</button></div>
+        {@render message(c, () => void removeThread(c))}
       </div>
     {/each}
   </div>
@@ -336,34 +364,6 @@
   .option-label {
     color: var(--text);
   }
-  .switch {
-    flex: none;
-    position: relative;
-    width: 38px;
-    height: 22px;
-    border-radius: 11px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    transition: background 0.12s, border-color 0.12s;
-  }
-  .switch[aria-checked="true"] {
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-  .knob {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--muted);
-    transition: transform 0.12s, background 0.12s;
-  }
-  .switch[aria-checked="true"] .knob {
-    transform: translateX(16px);
-    background: var(--on-accent);
-  }
   .nav-count {
     display: flex;
     align-items: center;
@@ -371,10 +371,31 @@
     gap: 10px;
   }
   .count {
+    text-align: center;
     color: var(--muted);
+    margin-bottom: 4px;
   }
   .count :global(b) {
     color: var(--text);
+  }
+  /* the target: in the brown of the comments, softer than the arrows */
+  .act {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: none;
+    background: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .act.target {
+    color: var(--warn);
+    opacity: 0.6;
+  }
+  .act.target:hover:not(:disabled) {
+    background: var(--hover);
+    opacity: 1;
   }
   .round-actions {
     display: flex;
@@ -389,9 +410,6 @@
   }
   .link:hover:not(:disabled) {
     color: var(--accent);
-  }
-  .link.danger:hover {
-    color: var(--del-text);
   }
   .link:disabled {
     opacity: 0.45;
@@ -437,6 +455,25 @@
   .card.done .quote {
     border-left-color: var(--faint);
   }
+  /* the author and the date on the left, the icons of the message (edit, delete) at the top right */
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  /* the icons of a message show only while the pointer is on it (or the keyboard is in it): the room is kept, nothing moves */
+  .msg-actions {
+    display: flex;
+    gap: 4px;
+    flex: none;
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .msg:hover > .head .msg-actions,
+  .msg:focus-within > .head .msg-actions {
+    opacity: 1;
+  }
   .who {
     display: flex;
     flex-wrap: wrap;
@@ -459,45 +496,16 @@
     padding-left: 8px;
     border-left: 2px solid var(--border);
   }
-  .react {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-  }
-  .spacer {
-    flex: 1;
-  }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    padding: 1px 6px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    font-size: 12px;
-    background: var(--surface);
-  }
-  .chip span {
-    font-size: 11px;
-    color: var(--muted);
-  }
-  .chip.mine {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-  }
-  .chip.ghost {
-    opacity: 0.45;
-    border-style: dashed;
-  }
-  .chip.ghost:hover {
-    opacity: 1;
-  }
   .answer {
-    display: flex;
-    gap: 6px;
-    align-items: flex-end;
     margin-top: 8px;
+  }
+  .answer textarea {
+    display: block; /* (no line box under the field: it is as high as one line) */
+    resize: none; /* it grows with the lines typed */
+    overflow-y: auto;
+  }
+  .send {
+    margin-top: 6px;
   }
   textarea,
   .name {

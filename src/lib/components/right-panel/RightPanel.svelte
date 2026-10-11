@@ -7,7 +7,7 @@
   import SearchTab from "./SearchTab.svelte";
   import ChangesTab from "./ChangesTab.svelte";
   import CommentsTab from "./CommentsTab.svelte";
-  import { comments } from "$lib/stores/comments.svelte";
+  import NotesTab from "./NotesTab.svelte";
   import ClaudeTab from "./ClaudeTab.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
 
@@ -18,8 +18,6 @@
     {#if rightTabs.visible[n]}
       <button class="vtab" class:active={rightTabs.active === n} title={tabTitle(n)} onclick={() => rightTabs.show(n)}>
         <Icon name={TAB_ICONS[n]} size={18} />
-        {#if n === "changes" && exchange.placed.length}<span class="pip">{exchange.placed.length}</span>{/if}
-        {#if n === "comments" && comments.list.some((c) => !c.done)}<span class="pip cmt">{comments.list.filter((c) => !c.done).length}</span>{/if}
         {#if n === "claude" && exchange.locked}<span class="working"></span>{/if}
       </button>
     {/if}
@@ -44,6 +42,8 @@
       <ChangesTab />
     {:else if rightTabs.active === "comments"}
       <CommentsTab />
+    {:else if rightTabs.active === "notes"}
+      <NotesTab />
     {:else}
       <ClaudeTab />
     {/if}
@@ -72,24 +72,6 @@
     color: var(--muted);
     border-right: 2px solid transparent;
     margin-right: -1px;
-  }
-  .pip {
-    position: absolute;
-    top: 1px;
-    right: 0;
-    min-width: 15px;
-    height: 15px;
-    padding: 0 4px;
-    border-radius: 8px;
-    background: var(--chg);
-    color: var(--on-accent);
-    font-size: 10px;
-    font-weight: 700;
-    display: grid;
-    place-items: center;
-  }
-  .pip.cmt {
-    background: var(--warn);
   }
   .working {
     position: absolute;

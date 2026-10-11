@@ -4,7 +4,7 @@ import { mainMenu } from "./mainMenu.svelte";
 
 export type MenuEntry =
   | { sep: true }
-  | { label: string; shortcut?: string; danger?: boolean; disabled?: boolean; action: () => void };
+  | { label: string; shortcut?: string; danger?: boolean; disabled?: boolean; checked?: boolean; keepOpen?: boolean; action: () => void };
 
 class ContextMenuStore {
   x = $state(0);

@@ -3,6 +3,7 @@
   // The modifications Claude proposed, waiting for the author: one at a time (counter, arrows, round
   // validate / refuse), or all at once. The same grammar as Chercher/remplacer.
   import Icon from "$lib/components/Icon.svelte";
+  import ActionIcon from "$lib/components/ActionIcon.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
   import { notesPane } from "$lib/stores/notesPane.svelte";
   import { doc } from "$lib/stores/document.svelte";
@@ -86,12 +87,12 @@
       </div>
     {/if}
     <div class="nav-count">
-      <button class="round-btn sm" title={t("Previous change")} aria-label={t("Previous change")} disabled={placed.length < 2} onclick={() => move(-1)}>
-        <Icon name="left" size={16} />
+      <button class="nav-arrow" title={t("Previous change")} aria-label={t("Previous change")} disabled={placed.length < 2} onclick={() => move(-1)}>
+        <Icon name="left" size={15} />
       </button>
       <div class="count" aria-live="polite"><b>{index}</b> {t("of")} <b>{placed.length}</b> {tn(placed.length, "change", "changes")}</div>
-      <button class="round-btn sm" title={t("Next change")} aria-label={t("Next change")} disabled={placed.length < 2} onclick={() => move(1)}>
-        <Icon name="right" size={16} />
+      <button class="nav-arrow" title={t("Next change")} aria-label={t("Next change")} disabled={placed.length < 2} onclick={() => move(1)}>
+        <Icon name="right" size={15} />
       </button>
     </div>
   </div>
@@ -107,10 +108,10 @@
     {#if current.change.why}<div class="why">{t("Reason: {why}", { why: current.change.why })}</div>{/if}
     <div class="round-actions">
       <button class="round-btn accept" title={t("Accept this change")} aria-label={t("Accept")} disabled={locked} onclick={() => void decide("accepted")}>
-        <Icon name="check" size={16} />
+        <ActionIcon name="check" />
       </button>
       <button class="round-btn reject" title={t("Refuse this change (the original text is kept)")} aria-label={t("Refuse")} disabled={locked} onclick={() => void decide("rejected")}>
-        <Icon name="x" size={16} />
+        <ActionIcon name="x" />
       </button>
     </div>
   </div>
