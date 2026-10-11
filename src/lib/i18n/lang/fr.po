@@ -1505,6 +1505,35 @@ msgid_plural "{n} proposals as tracked changes"
 msgstr[0] "{n} proposition en modification suivie"
 msgstr[1] "{n} propositions en modifications suivies"
 
+msgid "Include the comments"
+msgstr "Inclure les commentaires"
+
+msgid "In Word, each comment is a comment of the margin, with its replies, its author and its date."
+msgstr "Dans Word, chaque commentaire est un commentaire de la marge, avec ses réponses, son auteur et sa date."
+
+msgid "{n} closed thread is marked as resolved."
+msgid_plural "{n} closed threads are marked as resolved."
+msgstr[0] "{n} fil clos est marqué comme résolu."
+msgstr[1] "{n} fils clos sont marqués comme résolus."
+
+msgid "Some comments are not in the document:"
+msgstr "Certains commentaires ne sont pas dans le document :"
+
+msgid "{n} comment whose passage is not found (to be attached)"
+msgid_plural "{n} comments whose passage is not found (to be attached)"
+msgstr[0] "{n} commentaire dont le passage est introuvable (à rattacher)"
+msgstr[1] "{n} commentaires dont le passage est introuvable (à rattacher)"
+
+msgid "{n} comment on a title that is not in the document (hidden)"
+msgid_plural "{n} comments on titles that are not in the document (hidden)"
+msgstr[0] "{n} commentaire sur un titre qui n’est pas dans le document (masqué)"
+msgstr[1] "{n} commentaires sur des titres qui ne sont pas dans le document (masqués)"
+
+msgid "{n} comment that does not match the exported text"
+msgid_plural "{n} comments that do not match the exported text"
+msgstr[0] "{n} commentaire qui ne correspond pas au texte exporté"
+msgstr[1] "{n} commentaires qui ne correspondent pas au texte exporté"
+
 msgid "Some proposals are not in the document:"
 msgstr "Des propositions ne sont pas dans le document :"
 

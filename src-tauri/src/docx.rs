@@ -52,8 +52,9 @@ pub struct CommentMark {
     pub end: bool,
 }
 
-/// A comment of the margin: the reason of a proposal.
-#[derive(Debug, Deserialize)]
+/// A comment of the margin: the reason of a proposal, or a comment of the project. `parent`: the id of the comment it answers (a reply
+/// is a comment of its own in Word's file, with the same range); `done`: the thread is closed ("resolved" in Word).
+#[derive(Debug, Deserialize, Default)]
 pub struct Comment {
     pub id: u32,
     #[serde(default)]
@@ -61,6 +62,10 @@ pub struct Comment {
     #[serde(default)]
     pub date: String,
     pub text: String,
+    #[serde(default)]
+    pub parent: Option<u32>,
+    #[serde(default)]
+    pub done: bool,
 }
 
 /// A footnote: the paragraphs of its text, as runs. Word numbers the notes itself, in the order of their calls.
@@ -291,20 +296,40 @@ fn footnotes_xml(notes: &[Note], revision: &mut u32, ids: &Ids) -> String {
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:footnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">{body}</w:footnotes>")
 }
 
-/// The comments of the margin (the reasons of the proposals), one paragraph each.
+/// The identity of the last paragraph of a comment (Word's `w14:paraId`: eight hexadecimal digits, below 0x80000000), which the
+/// file of the threads (`commentsExtended.xml`) refers to.
+fn para_id(id: u32) -> String {
+    format!("{:08X}", 0x1000_0000u32 + id)
+}
+
+/// The comments of the margin (the reasons of the proposals and the comments of the project): one paragraph for each line of the text.
 fn comments_xml(comments: &[Comment]) -> String {
     let mut body = String::new();
     for c in comments {
-        let _ = write!(
-            body,
-            "<w:comment w:id=\"{}\" w:author=\"{}\" w:date=\"{}\"><w:p><w:r><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p></w:comment>",
-            c.id,
-            escape(&c.author),
-            escape(&c.date),
-            escape(&c.text)
-        );
+        let lines: Vec<&str> = c.text.split('\n').collect();
+        let last = lines.len() - 1;
+        let mut paragraphs = String::new();
+        for (i, line) in lines.iter().enumerate() {
+            let attribute = if i == last { format!(" w14:paraId=\"{}\"", para_id(c.id)) } else { String::new() };
+            let _ = write!(paragraphs, "<w:p{attribute}><w:r><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>", escape(line.trim_end_matches('\r')));
+        }
+        let _ = write!(body, "<w:comment w:id=\"{}\" w:author=\"{}\" w:date=\"{}\">{paragraphs}</w:comment>", c.id, escape(&c.author), escape(&c.date));
     }
-    format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">{body}</w:comments>")
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"w14\">{body}</w:comments>"
+    )
+}
+
+/// The threads (Word 2013 and later): which comment answers which, and which thread is resolved.
+fn comments_extended_xml(comments: &[Comment]) -> String {
+    let mut body = String::new();
+    for c in comments {
+        let parent = c.parent.map(|p| format!(" w15:paraIdParent=\"{}\"", para_id(p))).unwrap_or_default();
+        let _ = write!(body, "<w15:commentEx w15:paraId=\"{}\"{parent} w15:done=\"{}\"/>", para_id(c.id), if c.done { 1 } else { 0 });
+    }
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w15:commentsEx xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"w15\">{body}</w15:commentsEx>"
+    )
 }
 
 /// The settings: only which notes are the separators (Word wants them named).
@@ -471,10 +496,13 @@ pub fn build(export: &Export, template: Option<&Template>) -> Result<Vec<u8>, Ap
         );
     }
     if comments {
-        content_types = content_types.replace("</Types>", "<Override PartName=\"/word/comments.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml\"/></Types>");
+        content_types = content_types.replace(
+            "</Types>",
+            "<Override PartName=\"/word/comments.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml\"/><Override PartName=\"/word/commentsExtended.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml\"/></Types>",
+        );
         document_rels = document_rels.replace(
             "</Relationships>",
-            "<Relationship Id=\"rId6\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"comments.xml\"/></Relationships>",
+            "<Relationship Id=\"rId6\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"comments.xml\"/><Relationship Id=\"rId8\" Type=\"http://schemas.microsoft.com/office/2011/relationships/commentsExtended\" Target=\"commentsExtended.xml\"/></Relationships>",
         );
     }
     // (the ids of the changes do not meet the ids of the comments; the text of the notes goes on from the document's)
@@ -498,6 +526,7 @@ pub fn build(export: &Export, template: Option<&Template>) -> Result<Vec<u8>, Ap
     ];
     if comments {
         parts.push(("word/comments.xml", comments_xml(&export.comments)));
+        parts.push(("word/commentsExtended.xml", comments_extended_xml(&export.comments)));
     }
     let theme_bytes: Vec<u8> = template.and_then(|t| t.theme.clone()).unwrap_or_default();
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -724,15 +753,40 @@ mod tests {
     fn a_comment_has_its_part_its_range_and_its_reference() {
         let mark = |end: bool| Run { comment: Some(CommentMark { id: 0, end }), ..Default::default() };
         let runs = vec![run("Avant "), mark(false), run("mot"), mark(true), run(" après")];
-        let comments = vec![Comment { id: 0, author: "Claude".into(), date: "2026-10-10T08:04:05Z".into(), text: "Plus simple <ainsi>".into() }];
+        let comments = vec![Comment { id: 0, author: "Claude".into(), date: "2026-10-10T08:04:05Z".into(), text: "Plus simple <ainsi>".into(), ..Default::default() }];
         let export = Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments, notes: vec![], blocks: vec![block("Normal", runs)] };
         let bytes = build_plain(&export).unwrap();
         let xml = part(&bytes, "word/document.xml");
         assert!(xml.contains("<w:commentRangeStart w:id=\"0\"/><w:r><w:t xml:space=\"preserve\">mot</w:t></w:r><w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r>"), "{xml}");
         let comments = part(&bytes, "word/comments.xml");
-        assert!(comments.contains("<w:comment w:id=\"0\" w:author=\"Claude\" w:date=\"2026-10-10T08:04:05Z\"><w:p><w:r><w:t xml:space=\"preserve\">Plus simple &lt;ainsi&gt;</w:t></w:r></w:p></w:comment>"), "{comments}");
+        assert!(comments.contains("<w:comment w:id=\"0\" w:author=\"Claude\" w:date=\"2026-10-10T08:04:05Z\"><w:p w14:paraId=\"10000000\"><w:r><w:t xml:space=\"preserve\">Plus simple &lt;ainsi&gt;</w:t></w:r></w:p></w:comment>"), "{comments}");
         assert!(part(&bytes, "word/_rels/document.xml.rels").contains("comments.xml"));
         assert!(part(&bytes, "[Content_Types].xml").contains("comments+xml"));
+    }
+
+    #[test]
+    fn a_thread_is_the_comment_its_replies_and_its_state() {
+        let mark = |id: u32, end: bool| Run { comment: Some(CommentMark { id, end }), ..Default::default() };
+        let runs = vec![run("Avant "), mark(0, false), mark(1, false), run("mot"), mark(0, true), mark(1, true), run(" après")];
+        let comments = vec![
+            Comment { id: 0, author: "Marie".into(), date: "2026-10-10T08:04:05Z".into(), text: "Premier\nSecond".into(), done: true, ..Default::default() },
+            Comment { id: 1, author: "Paul".into(), date: "2026-10-11T09:00:00Z".into(), text: "D'accord".into(), parent: Some(0), ..Default::default() },
+        ];
+        let export = Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments, notes: vec![], blocks: vec![block("Normal", runs)] };
+        let bytes = build_plain(&export).unwrap();
+        let xml = part(&bytes, "word/document.xml");
+        assert!(
+            xml.contains("<w:commentRangeStart w:id=\"0\"/><w:commentRangeStart w:id=\"1\"/><w:r><w:t xml:space=\"preserve\">mot</w:t></w:r><w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r><w:commentRangeEnd w:id=\"1\"/><w:r><w:commentReference w:id=\"1\"/></w:r>"),
+            "{xml}"
+        );
+        let comments = part(&bytes, "word/comments.xml");
+        // the two lines of the first are two paragraphs; the identity is on the last one
+        assert!(comments.contains("<w:p><w:r><w:t xml:space=\"preserve\">Premier</w:t></w:r></w:p><w:p w14:paraId=\"10000000\"><w:r><w:t xml:space=\"preserve\">Second</w:t></w:r></w:p>"), "{comments}");
+        let threads = part(&bytes, "word/commentsExtended.xml");
+        assert!(threads.contains("<w15:commentEx w15:paraId=\"10000000\" w15:done=\"1\"/>"), "{threads}");
+        assert!(threads.contains("<w15:commentEx w15:paraId=\"10000001\" w15:paraIdParent=\"10000000\" w15:done=\"0\"/>"), "{threads}");
+        assert!(part(&bytes, "[Content_Types].xml").contains("commentsExtended+xml"));
+        assert!(part(&bytes, "word/_rels/document.xml.rels").contains("commentsExtended.xml"));
     }
 
     #[test]

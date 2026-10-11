@@ -1,6 +1,7 @@
 <script lang="ts">
-  // The window of the export (BACKLOG.md, B38), shown when proposals are waiting: they can go in the Word document as
-  // tracked changes (those of Claude, those of a Word document, or both), their reasons as comments.
+  // The window of the export (BACKLOG.md, B38 and B32), shown when proposals are waiting or the project has comments: the proposals
+  // can go in the Word document as tracked changes (those of Claude, those of a Word document, or both), their reasons as comments;
+  // the comments of the project go in as comments of the margin, with their replies.
   import { t, tn } from "$lib/i18n";
   import { exportDialog as d } from "$lib/stores/exportDialog.svelte";
 
@@ -8,6 +9,7 @@
   $effect(() => {
     if (d.open) firstInput?.focus();
   });
+  const hasProposals = $derived(d.claude + d.word > 0);
 
   function onkeydown(e: KeyboardEvent) {
     if (!d.open) return;
@@ -26,15 +28,30 @@
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="export-title" tabindex="-1" onkeydown={(e) => e.key === "Tab" && e.stopPropagation()}>
       <h2 id="export-title">{t("Export (.docx)")}</h2>
 
-      <div class="line">
+      {#if d.threads > 0}
+        <div class="line">
+          <label class="check">
+            <input type="checkbox" bind:this={firstInput} bind:checked={d.withThreads} />
+            <span class="label">{t("Include the comments")} <span class="n">({tn(d.threads, "{n} comment", "{n} comments")})</span></span>
+          </label>
+          <div class="hint">
+            {t("In Word, each comment is a comment of the margin, with its replies, its author and its date.")}
+            {#if d.closed > 0}{tn(d.closed, "{n} closed thread is marked as resolved.", "{n} closed threads are marked as resolved.")}{/if}
+          </div>
+        </div>
+      {/if}
+
+      {#if hasProposals}
+      <div class="line" class:next={d.threads > 0}>
         <label class="check">
           <input type="checkbox" bind:this={firstInput} bind:checked={d.include} />
           <span class="label">{t("Include the waiting proposals as tracked changes")}</span>
         </label>
         <div class="hint">{t("In Word, each proposal is a tracked change with its author and its date. The text itself is not changed.")}</div>
       </div>
+      {/if}
 
-      {#if d.include}
+      {#if hasProposals && d.include}
         <div class="sub">
           {#if d.claude > 0}
             <label class="check">
@@ -105,6 +122,13 @@
   .check input {
     accent-color: var(--accent);
     margin: 0;
+  }
+  .line.next {
+    margin-top: 14px;
+  }
+  .n {
+    font-weight: 400;
+    color: var(--muted);
   }
   .hint {
     margin-top: 2px;

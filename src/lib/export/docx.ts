@@ -39,8 +39,8 @@ export type Run = {
   /** The start or the end of the range of a comment (`ExportDoc.comments`); the run has no text. */
   comment?: { id: number; end?: boolean };
 };
-/** A comment of the margin: the reason of a proposal. */
-export type ExportComment = { id: number; author: string; date: string; text: string };
+/** A comment of the margin: the reason of a proposal, or a comment of the project. `parent`: the comment that a reply answers; `done`: its thread is closed ("resolved" in Word). */
+export type ExportComment = { id: number; author: string; date: string; text: string; parent?: number; done?: boolean };
 /** `at`: where a block of text comes from in the novel (chapter, scene and paragraph, by their index): what lets the tracked changes of a returned Word document be put back (BACKLOG.md). */
 export type BlockAt = { chapter: number; scene: number; paragraph: number };
 /** A heading of a chapter or of a scene: what it is, and the numbering prefix that comes before its title (it is not part of it). */

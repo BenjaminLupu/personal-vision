@@ -14,6 +14,8 @@ import { proofingOf } from "$lib/project/meta";
 import { buildExport, type ExportChapter } from "./docx";
 import { conformance, guessRoles, parseRoles, resolveTemplate, templateName, type ResolvedTemplate, type TemplateReport } from "./template";
 import { withProposals, wordDate, type ProposalInput, type ProposalReport } from "./proposals";
+import { withComments, type CommentInput, type CommentsReport } from "./comments";
+import { comments } from "$lib/stores/comments.svelte";
 
 /** A file name that every system accepts. */
 export const safeFileName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "");
@@ -48,13 +50,15 @@ export async function exportDocx() {
   // proposals that are waiting can go in the document as tracked changes (B38): the author is asked
   const waiting = exchange.placed;
   const fromWord = (batch: string) => exchange.batches.find((b) => b.name === batch)?.source === "word";
-  let choice: ExportChoice = { claude: false, word: false, comments: false };
-  if (waiting.length) {
+  let choice: ExportChoice = { claude: false, word: false, comments: false, projectComments: false };
+  if (waiting.length || comments.list.length) {
     const asked = await exportDialog.ask({
       claude: waiting.filter((c) => !fromWord(c.batch)).length,
       word: waiting.filter((c) => fromWord(c.batch)).length,
       reasons: waiting.some((c) => (c.change.why ?? "").trim() !== ""),
-      lost: exchange.obsolete.length
+      lost: exchange.obsolete.length,
+      threads: comments.list.length,
+      closed: comments.list.filter((c) => c.done).length
     });
     if (!asked) return;
     choice = asked;
@@ -97,12 +101,45 @@ export async function exportDocx() {
       model = done.model;
       included = done.report;
     }
+    // the comments of the project (B32): after the proposals, so that their marks are in the document with the tracked changes
+    let commented: CommentsReport | null = null;
+    if (choice.projectComments) {
+      const items: CommentInput[] = [];
+      let orphans = 0;
+      for (const c of comments.list) {
+        const found = comments.located.get(c.id);
+        const sceneId = found?.ok ? found.place.sceneId : "";
+        const chapter = doc.chapters.findIndex((ch) => ch.scenes.some((s) => s.id === sceneId));
+        if (!found?.ok || chapter < 0) {
+          orphans++;
+          continue;
+        }
+        const place = found.place;
+        items.push({
+          by: c.by,
+          at: wordDate(c.at),
+          body: c.body,
+          done: !!c.done,
+          replies: c.replies.map((r) => ({ by: r.by, at: wordDate(r.at), body: r.body })),
+          chapter,
+          scene: doc.chapters[chapter].scenes.findIndex((s) => s.id === sceneId),
+          place: { block: place.block, start: place.start, end: place.end, ...(place.note !== undefined ? { note: place.note } : {}), ...(place.title ? { title: place.title } : {}) },
+          text: c.anchor.text
+        });
+      }
+      const done = withComments(model, items);
+      model = done.model;
+      commented = { ...done.report, orphans: done.report.orphans + orphans };
+    }
     const path = await api.pickExportFile(defaultExportName(doc.projectTitle, project.name));
     if (!path) return;
     await api.exportDocx(path, model);
     const file = path.split(/[\\/]/).pop() ?? "";
     // the name of the file is a link: a click opens the document, and the message stays long enough to be reached
-    const how = (included?.exported ? ` — ${tn(included.exported, "{n} proposal as a tracked change", "{n} proposals as tracked changes")}` : "") + (styles ? ` — ${t("template “{name}”", { name: styles.name })}` : "");
+    const how =
+      (included?.exported ? ` — ${tn(included.exported, "{n} proposal as a tracked change", "{n} proposals as tracked changes")}` : "") +
+      (commented?.exported ? ` — ${tn(commented.exported, "{n} comment", "{n} comments")}` : "") +
+      (styles ? ` — ${t("template “{name}”", { name: styles.name })}` : "");
     toast.show(t("Novel exported: {file}", { file }) + how, {
       lasts: 8000,
       link: { text: file, run: () => void api.openDocument(path).catch((e) => toast.show(t("Cannot open the document — {error}", { error: api.describeError(e) }))) }
@@ -116,9 +153,22 @@ export async function exportDocx() {
       const left = leftOut(included);
       if (left.length) await api.showMessage([t("Some proposals are not in the document:"), ...left.map((l) => `• ${l}`)].join("\n"), t("Export (.docx)"));
     }
+    if (commented) {
+      const left = commentsLeftOut(commented);
+      if (left.length) await api.showMessage([t("Some comments are not in the document:"), ...left.map((l) => `• ${l}`)].join("\n"), t("Export (.docx)"));
+    }
   } catch (e) {
     toast.show(t("Export impossible — {error}", { error: api.describeError(e) }));
   }
+}
+
+/** What the export did not write of the comments of the project, as counts (only the ones that are not zero). */
+export function commentsLeftOut(r: CommentsReport): string[] {
+  const list: string[] = [];
+  if (r.orphans) list.push(tn(r.orphans, "{n} comment whose passage is not found (to be attached)", "{n} comments whose passage is not found (to be attached)"));
+  if (r.titles) list.push(tn(r.titles, "{n} comment on a title that is not in the document (hidden)", "{n} comments on titles that are not in the document (hidden)"));
+  if (r.mismatch) list.push(tn(r.mismatch, "{n} comment that does not match the exported text", "{n} comments that do not match the exported text"));
+  return list;
 }
 
 /** What the export did not write of the proposals, as counts (only the ones that are not zero). */

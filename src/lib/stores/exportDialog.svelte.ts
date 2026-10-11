@@ -1,19 +1,21 @@
-// The window of the export, shown only when proposals are waiting (BACKLOG.md, B38): whether they go in the Word document as
-// tracked changes, which ones (Claude's, a Word document's) and whether their reasons become comments. The export asks
-// (`ask`) and goes on with the answer; Cancel answers null.
+// The window of the export, shown when proposals are waiting (BACKLOG.md, B38) or when the project has comments (B32): whether the
+// proposals go in the Word document as tracked changes, which ones (Claude's, a Word document's), whether their reasons become
+// comments, and whether the comments of the project go in as comments of the margin. The export asks (`ask`) and goes on with the
+// answer; Cancel answers null.
 const KEY = "pv-export-proposals";
 
 /** What the author chose last, so that the window opens as it was left (it starts with nothing included). */
-function remembered(): { include: boolean; comments: boolean } {
+function remembered(): { include: boolean; comments: boolean; project: boolean } {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    return { include: v.include === true, comments: v.comments !== false };
+    return { include: v.include === true, comments: v.comments !== false, project: v.project !== false };
   } catch {
-    return { include: false, comments: true };
+    return { include: false, comments: true, project: true };
   }
 }
 
-export type ExportChoice = { claude: boolean; word: boolean; comments: boolean };
+/** `projectComments`: the comments of the project go in the document (with their replies; a closed thread is resolved). */
+export type ExportChoice = { claude: boolean; word: boolean; comments: boolean; projectComments: boolean };
 
 class ExportDialog {
   open = $state(false);
@@ -24,22 +26,29 @@ class ExportDialog {
   reasons = $state(false);
   /** Some proposals no longer fit the text: they cannot be exported. */
   lost = $state(0);
+  /** The comments of the project (threads), and how many of them are closed. */
+  threads = $state(0);
+  closed = $state(0);
 
   include = $state(false);
   withClaude = $state(true);
   withWord = $state(true);
   comments = $state(true);
+  withThreads = $state(true);
 
   private resolve: ((choice: ExportChoice | null) => void) | null = null;
 
-  ask(counts: { claude: number; word: number; reasons: boolean; lost: number }): Promise<ExportChoice | null> {
+  ask(counts: { claude: number; word: number; reasons: boolean; lost: number; threads: number; closed: number }): Promise<ExportChoice | null> {
     this.claude = counts.claude;
     this.word = counts.word;
     this.reasons = counts.reasons;
     this.lost = counts.lost;
+    this.threads = counts.threads;
+    this.closed = counts.closed;
     const last = remembered();
     this.include = last.include;
     this.comments = last.comments;
+    this.withThreads = last.project;
     this.withClaude = counts.claude > 0;
     this.withWord = counts.word > 0;
     this.open = true;
@@ -48,11 +57,17 @@ class ExportDialog {
 
   confirm() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ include: this.include, comments: this.comments }));
+      localStorage.setItem(KEY, JSON.stringify({ include: this.include, comments: this.comments, project: this.withThreads }));
     } catch {
       /* unavailable: it will not be remembered */
     }
-    const choice: ExportChoice | null = this.include && (this.withClaude || this.withWord) ? { claude: this.withClaude && this.claude > 0, word: this.withWord && this.word > 0, comments: this.comments && this.reasons } : { claude: false, word: false, comments: false };
+    const proposals = this.include && (this.withClaude || this.withWord);
+    const choice: ExportChoice = {
+      claude: proposals && this.withClaude && this.claude > 0,
+      word: proposals && this.withWord && this.word > 0,
+      comments: proposals && this.comments && this.reasons,
+      projectComments: this.withThreads && this.threads > 0
+    };
     this.finish(choice);
   }
 
