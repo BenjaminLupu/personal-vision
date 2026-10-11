@@ -191,6 +191,12 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
       continue;
     }
     if (role === "chapterTitle") role = null; // (not after an empty chapter: it is text)
+    // a paragraph that is only asterisks (`*`, `* * *`) is an asterism, whatever its style: no style is needed in Word, and it is what the
+    // export writes (an item of a list is not one)
+    if (!role && !para.bullet && /^\*(?:\s*\*)*$/.test(plain)) {
+      items.push({ role: "asterism", title: "*", markdown: "" });
+      continue;
+    }
     const styleName = para.styles[0] ?? "Normal";
     const seen = styleRoles.get(styleName) ?? { count: 0, role: (role ?? "text") as ImportReport["styles"][number]["role"] };
     seen.count++;

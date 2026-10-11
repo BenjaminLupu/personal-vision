@@ -130,6 +130,42 @@ describe("the styles that mean a role", () => {
   });
 });
 
+describe("an asterism written as a lone asterisk", () => {
+  it("is an asterism whatever its style: no style of its own is needed in Word", () => {
+    const r = build(model([para("Un chapitre", "heading 1"), para("Une scène", "heading 2"), para("Texte."), para("*"), para("Suite."), para("* * *"), para("Fin."), para("2 * 3")]));
+    const parsed = chapterOf(r, 0);
+    expect(parsed.scenes.map((s) => [s.kind ?? "scene", s.paragraphs])).toEqual([
+      ["scene", ["Texte."]],
+      ["asterism", []],
+      ["scene", ["Suite."]],
+      ["asterism", []],
+      ["scene", ["Fin.", "2 \\* 3"]]
+    ]);
+    expect(r.report.counts.asterisms).toBe(2);
+  });
+
+  it("is not counted as a paragraph of the style it is in", () => {
+    const r = build(model([para("Un chapitre", "heading 1"), para("Une scène", "heading 2"), para("*", "Normal"), para("Texte.", "Normal")]));
+    expect(r.report.styles.find((s) => s.name === "Normal")?.count).toBe(1);
+  });
+
+  it("is what the export writes: a lone asterisk in a paragraph of its own", async () => {
+    const { buildExport } = await import("$lib/export/docx");
+    const built = buildExport({
+      projectTitle: "Le Livre",
+      chapters: [{ name: "Départ", scenes: [{ title: "Une", paragraphs: ["Texte."] }, { kind: "asterism", title: "*", paragraphs: [] }, { title: "Deux", paragraphs: ["Suite."] }] }],
+      numbering: DEFAULT_NUMBERING,
+      chapterTitles: true,
+      noChapters: false
+    });
+    const stars = built.blocks.filter((b) => b.runs.map((x) => x.text).join("") === "*");
+    expect(stars).toHaveLength(1);
+    // read back with no style for the asterism
+    const back = build(model(built.blocks.map((b) => para(b.runs.map((x) => x.text).join(""), b.heading ? (b.heading.kind === "chapter" ? "heading 1" : b.heading.kind === "scene" ? "heading 2" : "title") : "Normal"))));
+    expect(chapterOf(back, 0).scenes.map((s) => s.kind ?? "scene")).toEqual(["scene", "asterism", "scene"]);
+  });
+});
+
 describe("the details of the text", () => {
   it("has no stray space: none doubled, none at either end", () => {
     expect(tidyRuns([run("  un  "), run(" deux ", true), run(" ")]).map((r) => r.text)).toEqual(["un ", "deux"]);
