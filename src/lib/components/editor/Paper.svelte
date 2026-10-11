@@ -16,6 +16,7 @@
   import { isAsterism, isRaw } from "$lib/project/scenes";
   import { marginClick } from "$lib/editor/marginClick";
   import { exchange } from "$lib/stores/exchange.svelte";
+  import { revise } from "$lib/stores/revise.svelte";
   import * as api from "$lib/project/api";
   import SceneEditor from "./SceneEditor.svelte";
   import ClaudeBanner from "./ClaudeBanner.svelte";
@@ -196,7 +197,7 @@
     {#if doc.project && !doc.hasUnmountedBefore}
       {@const pt = exchange.titleChange("project", "")}
       <div class="project-title" class:chg-title={!!pt} data-chg={pt?.key} id="project-title" role="presentation" onclick={titleClick}>
-        <EditableTitle value={doc.projectTitle} placeholder={t("Project title")} allowEmpty readonly={exchange.locked} onchange={(v) => doc.setProjectTitle(v.trim())} kind="project" sceneId={doc.chapters.find((c) => !c.unloaded && c.scenes.length)?.scenes[0]?.id} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />{#if pt}<span class="chg-ins title-new">{pt.change.after}</span>{/if}
+        {#key revise.titleStamp("project", "")}<EditableTitle value={doc.projectTitle} placeholder={t("Project title")} allowEmpty readonly={exchange.locked} onchange={(v) => revise.setTitle("project", "", v)} kind="project" sceneId={doc.chapters.find((c) => !c.unloaded && c.scenes.length)?.scenes[0]?.id} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />{/key}{#if pt}<span class="chg-ins title-new">{pt.change.after}</span>{/if}
       </div>
     {/if}
     {#each mountedChapters as c, ci (c.id)}
@@ -205,15 +206,15 @@
       {@const tc = exchange.titleChange("chapter", c.id)}
       <h1 id="ch-{c.id}" class:chg-title={!!tc} data-chg={tc?.key}>
         {#if doc.chapterTitles}
-          <span class="prefix">{doc.chapterPrefix(c.id)}</span><EditableTitle
+          <span class="prefix">{doc.chapterPrefix(c.id)}</span>{#key revise.titleStamp("chapter", c.id)}<EditableTitle
             value={c.name}
             readonly={exchange.locked}
-            onchange={(v) => doc.setChapterName(c.id, v)}
+            onchange={(v) => revise.setTitle("chapter", c.id, v)}
             onfocus={() => doc.setCurrentChapter(c.id)}
             kind="chapter"
             sceneId={c.scenes[0]?.id}
             onenter={() => enterText(c.scenes[0]?.id)}
-          />{#if tc}<span class="chg-ins title-new">{tc.change.after}</span>{/if}
+          />{/key}{#if tc}<span class="chg-ins title-new">{tc.change.after}</span>{/if}
         {:else}
           <!-- the titles are hidden (option of the project): only the number; the titles stay in the files -->
           <span class="prefix">{doc.chapterLabel(c.id)}</span>
@@ -237,26 +238,26 @@
           <!-- a raw text (B27): text that is not in a chapter or a scene yet; no title, no number, only a thin rounded line around it -->
           <div class="raw-box" id="sc-{s.id}">
             <svg class="raw-frame" aria-hidden="true"><rect /></svg>
-            {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}`}
-              <div class="body"><SceneEditor sceneId={s.id} blocks={s.paragraphs} /></div>
+            {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}:${revise.stamp(s.id)}`}
+              <div class="body"><SceneEditor sceneId={s.id} blocks={revise.blocksFor(s)} /></div>
             {/key}
           </div>
         {:else}
         {@const tc = exchange.titleChange("scene", s.id)}
         <h2 id="sc-{s.id}" class:chg-title={!!tc} data-chg={tc?.key}>
-          <span class="scene-num">{doc.sceneNumber(s.id)}</span><EditableTitle
+          <span class="scene-num">{doc.sceneNumber(s.id)}</span>{#key revise.titleStamp("scene", s.id)}<EditableTitle
             value={s.title}
             readonly={exchange.locked}
-            onchange={(v) => doc.setSceneTitle(s.id, v)}
+            onchange={(v) => revise.setTitle("scene", s.id, v)}
             onfocus={() => doc.setCurrentScene(s.id)}
             kind="scene"
             sceneId={s.id}
             onenter={() => enterText(s.id)}
-          />{#if tc}<span class="chg-ins title-new">{tc.change.after}</span>{/if}
+          />{/key}{#if tc}<span class="chg-ins title-new">{tc.change.after}</span>{/if}
         </h2>
         <!-- the key rebuilds the editor when the chapter is replaced from disk -->
-        {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}`}
-          <div class="body"><SceneEditor sceneId={s.id} blocks={s.paragraphs} /></div>
+        {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}:${revise.stamp(s.id)}`}
+          <div class="body"><SceneEditor sceneId={s.id} blocks={revise.blocksFor(s)} /></div>
         {/key}
         {/if}
       {/each}

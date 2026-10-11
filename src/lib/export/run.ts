@@ -16,7 +16,8 @@ import { conformance, guessRoles, parseRoles, resolveTemplate, templateName, typ
 import { withProposals, wordDate, type ProposalInput, type ProposalReport } from "./proposals";
 import { withComments, type CommentInput, type CommentsReport } from "./comments";
 import { comments } from "$lib/stores/comments.svelte";
-import { nameInWord } from "$lib/comments/model";
+import { MADE_HERE, nameInWord } from "$lib/comments/model";
+import { REVISION_SOURCE } from "$lib/stores/revise.svelte";
 
 /** A file name that every system accepts. */
 export const safeFileName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "");
@@ -50,12 +51,17 @@ export async function exportDocx() {
 
   // proposals that are waiting can go in the document as tracked changes (B38): the author is asked
   const waiting = exchange.placed;
-  const fromWord = (batch: string) => exchange.batches.find((b) => b.name === batch)?.source === "word";
-  let choice: ExportChoice = { claude: false, word: false, comments: false, projectComments: false };
+  // (where a proposal comes from: Claude, a Word document, or the revisions made in PersonalVision, by the author or by a reader)
+  const originOf = (batch: string): "claude" | "word" | "mine" => {
+    const source = exchange.batches.find((b) => b.name === batch)?.source;
+    return source === "word" ? "word" : source === REVISION_SOURCE ? "mine" : "claude";
+  };
+  let choice: ExportChoice = { claude: false, word: false, mine: false, comments: false, projectComments: false };
   if (waiting.length || comments.list.length) {
     const asked = await exportDialog.ask({
-      claude: waiting.filter((c) => !fromWord(c.batch)).length,
-      word: waiting.filter((c) => fromWord(c.batch)).length,
+      claude: waiting.filter((c) => originOf(c.batch) === "claude").length,
+      word: waiting.filter((c) => originOf(c.batch) === "word").length,
+      mine: waiting.filter((c) => originOf(c.batch) === "mine").length,
       reasons: waiting.some((c) => (c.change.why ?? "").trim() !== ""),
       lost: exchange.obsolete.length,
       threads: comments.list.length,
@@ -88,15 +94,18 @@ export async function exportDocx() {
     }
     let model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters, template: styles?.template }, settings.author, proofingOf(doc.language));
     let included: ProposalReport | null = null;
-    if (choice.claude || choice.word) {
+    if (choice.claude || choice.word || choice.mine) {
       const items: ProposalInput[] = [];
       for (const pending of waiting) {
-        if (fromWord(pending.batch) ? !choice.word : !choice.claude) continue;
+        if (!choice[originOf(pending.batch)]) continue;
         const batch = exchange.batches.find((b) => b.name === pending.batch);
         const chapter = doc.chapters.findIndex((c) => c.scenes.some((s) => s.id === pending.place!.sceneId));
         if (chapter < 0) continue;
         const scene = doc.chapters[chapter].scenes.findIndex((s) => s.id === pending.place!.sceneId);
-        items.push({ change: pending.change, place: pending.place!, chapter, scene, by: pending.change.by || batch?.by || "Claude", date: wordDate(pending.change.at || batch?.created) });
+        // (a revision made in PersonalVision is signed "Name (PersonalVision)", as the comments are)
+        const by = pending.change.by || batch?.by || "Claude";
+        const signed = originOf(pending.batch) === "mine" && by !== "PersonalVision" ? `${by}${MADE_HERE}` : by;
+        items.push({ change: pending.change, place: pending.place!, chapter, scene, by: signed, date: wordDate(pending.change.at || batch?.created) });
       }
       const done = withProposals(model, items, { comments: choice.comments });
       model = done.model;

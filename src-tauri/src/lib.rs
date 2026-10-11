@@ -69,6 +69,7 @@ fn open_project(path: String, app: AppHandle, state: State<AppState>) -> Result<
     // Re-opening the project already open here just re-reads it.
     let already_open = guard.as_ref().is_some_and(|p| p.root == root);
     if !already_open {
+        let _ = exchange::migrate_legacy(&root); // (a project made before the folder of the exchange was renamed)
         let lock_dir = app
             .path()
             .app_local_data_dir()
@@ -164,7 +165,7 @@ fn apply_changes(changes: project::Changes, state: State<AppState>) -> Result<()
     project::apply_changes(&open.root, &changes)
 }
 
-/// Everything in `resources/ai/` (PROTOCOLE-IA.md): the lock, its acknowledgement, the proposals, the decisions.
+/// Everything in `resources/revisions/` (PROTOCOLE-IA.md): the lock, its acknowledgement, the proposals, the decisions.
 #[tauri::command]
 fn read_exchange(state: State<AppState>) -> Result<exchange::Exchange, AppError> {
     let guard = state.project.lock().unwrap();

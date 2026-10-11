@@ -599,6 +599,7 @@ fn project_root(arg: Option<&String>) -> Result<PathBuf, String> {
     if !root.is_dir() {
         return Err(format!("“{path}” is not a folder"));
     }
+    let _ = exchange::migrate_legacy(&root); // (a project made before the folder of the exchange was renamed)
     Ok(root)
 }
 
@@ -727,7 +728,7 @@ fn cmd_propose(a: &Args) -> i32 {
     if let Err(e) = exchange::write(&root, &format!("proposals/{name}"), &text) {
         return fail(e.message);
     }
-    println!("Batch deposited: resources/ai/proposals/{name} ({} change{}).", changes.len(), if changes.len() == 1 { "" } else { "s" });
+    println!("Batch deposited: resources/revisions/proposals/{name} ({} change{}).", changes.len(), if changes.len() == 1 { "" } else { "s" });
     0
 }
 
@@ -764,7 +765,7 @@ fn cmd_check(a: &Args) -> i32 {
     }
     let ai = exchange::read_all(&root);
     if ai.lock.is_some() {
-        println!("A lock is set (resources/ai/lock.yaml).");
+        println!("A lock is set (resources/revisions/lock.yaml).");
     }
     if !ai.proposals.is_empty() {
         println!("{} batch{} of proposals waiting.", ai.proposals.len(), if ai.proposals.len() == 1 { "" } else { "es" });

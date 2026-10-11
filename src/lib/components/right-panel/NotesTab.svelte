@@ -14,6 +14,7 @@
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { doc } from "$lib/stores/document.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
+  import { revise } from "$lib/stores/revise.svelte";
   import { notesPane, type NoteRef } from "$lib/stores/notesPane.svelte";
   import { confirmDelete } from "$lib/project/api";
 
@@ -153,9 +154,9 @@
 
   <div class="panel-section">
     <button class="where" title={t("Go to this note")} onclick={() => void go(ref, false)}>{where}</button>
-    {#key `${ref.sceneId}:${ref.label}:${doc.chapterOf(ref.sceneId)?.rev ?? 0}:${doc.findScene(ref.sceneId)?.rev ?? 0}:${note.rev ?? 0}`}
+    {#key `${ref.sceneId}:${ref.label}:${doc.chapterOf(ref.sceneId)?.rev ?? 0}:${doc.findScene(ref.sceneId)?.rev ?? 0}:${note.rev ?? 0}:${revise.stamp(ref.sceneId)}`}
       <div class="note-body card" lang={doc.language} oncontextmenu={textMenu} role="presentation">
-        <NoteEditor sceneId={ref.sceneId} label={ref.label} paragraphs={note.paragraphs} onescape={leave} />
+        <NoteEditor sceneId={ref.sceneId} label={ref.label} paragraphs={revise.blocksForNote(ref.sceneId, ref.label, note.paragraphs)} onescape={leave} />
       </div>
     {/key}
     {#if creating}

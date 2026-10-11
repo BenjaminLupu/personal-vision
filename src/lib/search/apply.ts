@@ -8,6 +8,8 @@ import { doc } from "$lib/stores/document.svelte";
 import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
 import { search } from "$lib/stores/search.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
+import { revise } from "$lib/stores/revise.svelte";
+import { SceneMap, diffBlocks } from "$lib/revision/diff";
 import { toast } from "$lib/stores/toast.svelte";
 import * as api from "$lib/project/api";
 import { callLabels } from "$lib/project/notes";
@@ -29,7 +31,8 @@ export function clearGlobalUndo() {
   search.hasGlobalUndo = false;
 }
 
-const setParagraphs = (sceneId: string, paragraphs: string[]) => doc.replaceSceneBlocks(sceneId, paragraphs);
+/** (With the mode "Propose changes" on, a replacement is a revision: the text of the files is not changed, the proposals are.) */
+const setParagraphs = (sceneId: string, paragraphs: string[]) => revise.propose(sceneId, paragraphs);
 
 /** Nothing is replaced while Claude works on the text. */
 function refusedWhileLocked(): boolean {
@@ -55,10 +58,21 @@ export async function replaceCurrent() {
   }
   const scene = doc.findScene(hit.sceneId);
   if (!scene) return;
-  const done = replaceInScene(scene.paragraphs, run, { block: hit.block, start: hit.start });
+  // (with the mode "Propose changes" on, the text that is replaced is the one of the editor: the place of the occurrence is laid on it)
+  const blocks = revise.blocksFor(scene);
+  let at = { block: hit.block, start: hit.start };
+  if (blocks !== scene.paragraphs) {
+    const spot = new SceneMap(diffBlocks(scene.paragraphs, blocks)).toProposed(hit.block, hit.start);
+    if (!spot) {
+      toast.show(t("This text is a proposed change: accept or refuse it before replacing it."));
+      return;
+    }
+    at = { block: spot.block, start: spot.offset };
+  }
+  const done = replaceInScene(blocks, run, at);
   if (!done.count) return;
-  const written = run(blockText(scene.paragraphs[hit.block])).find((r) => r.start === hit.start)?.text ?? "";
-  const emptied = done.paragraphs.length < scene.paragraphs.length; // the block had nothing left and went
+  const written = run(blockText(blocks[at.block] ?? "")).find((r) => r.start === at.start)?.text ?? "";
+  const emptied = done.paragraphs.length < blocks.length; // the block had nothing left and went
   setParagraphs(hit.sceneId, done.paragraphs);
   // next: the first occurrence after what was just written (which may itself match the search)
   search.selectAfter(hit.sceneId, hit.part, hit.block, emptied ? 0 : hit.start + written.length);
@@ -90,7 +104,8 @@ export async function replaceAll() {
   for (const chapter of doc.chapters) {
     if (chapter.unloaded) continue;
     for (const scene of chapter.scenes) {
-      const done = replaceInScene(scene.paragraphs, run);
+      const blocks = revise.blocksFor(scene);
+      const done = replaceInScene(blocks, run);
       // the notes that have a call are part of the novel too
       const called = new Set(callLabels(scene.paragraphs));
       const notes: NoteChange[] = [];
@@ -104,7 +119,7 @@ export async function replaceAll() {
       if (!done.count && !notes.length) continue;
       total += done.count;
       chapters.add(chapter.id);
-      changes.push({ sceneId: scene.id, before: [...scene.paragraphs], after: done.paragraphs, notes });
+      changes.push({ sceneId: scene.id, before: [...blocks], after: done.paragraphs, notes });
     }
   }
   if (!total) {
@@ -120,7 +135,7 @@ export async function replaceAll() {
   const noteText = (c: SceneChange, n: NoteChange) => doc.findScene(c.sceneId)?.notes?.find((x) => x.label === n.label)?.paragraphs ?? [];
   const fresh = changes.filter((c) => {
     const scene = doc.findScene(c.sceneId);
-    return !!scene && same(scene.paragraphs, c.before) && c.notes.every((n) => same(noteText(c, n), n.before));
+    return !!scene && same(revise.blocksFor(scene), c.before) && c.notes.every((n) => same(noteText(c, n), n.before));
   });
   for (const change of fresh) {
     if (!same(change.before, change.after)) setParagraphs(change.sceneId, change.after);
@@ -142,7 +157,7 @@ export function undoGlobal() {
   for (const change of lastGlobal) {
     const scene = doc.findScene(change.sceneId);
     const untouched = (n: NoteChange) => same(scene?.notes?.find((x) => x.label === n.label)?.paragraphs ?? [], n.after);
-    if (scene && same(scene.paragraphs, change.after) && change.notes.every(untouched)) {
+    if (scene && same(revise.blocksFor(scene), change.after) && change.notes.every(untouched)) {
       if (!same(change.before, change.after)) setParagraphs(change.sceneId, change.before);
       for (const n of change.notes) doc.replaceNoteText(change.sceneId, n.label, n.before);
       restored++;

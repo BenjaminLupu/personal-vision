@@ -19,6 +19,8 @@
   import { exchange } from "$lib/stores/exchange.svelte";
   import { searchPlugin } from "$lib/editor/searchPlugin";
   import { changesPlugin } from "$lib/editor/changesPlugin";
+  import { revisionPlugin, sceneMap } from "$lib/editor/revisionPlugin";
+  import { revise } from "$lib/stores/revise.svelte";
   import { commentsPlugin } from "$lib/editor/commentsPlugin";
   import { commentRanges, reconcileMarks } from "$lib/editor/commentMarks";
   import { comments } from "$lib/stores/comments.svelte";
@@ -57,7 +59,7 @@
   let held = new Set<string>();
   function reconcile() {
     if (!editor || typing) return;
-    const tr = reconcileMarks(editor.state, comments.wantedIn(sceneId));
+    const tr = reconcileMarks(editor.state, comments.wantedIn(sceneId), sceneMap(editor.state));
     if (tr) editor.dispatch(tr);
     held = new Set(commentRanges(editor.state.doc).map((r) => r.id));
   }
@@ -123,6 +125,7 @@
           history(),
           searchPlugin(sceneId),
           changesPlugin(sceneId),
+          revisionPlugin(sceneId),
           commentsPlugin(),
           notesPlugin(sceneId),
           keymap({
@@ -214,8 +217,15 @@
     function sync() {
       clearTimeout(pending);
       pending = undefined;
-      doc.setSceneBlocks(sceneId, docToBlocks(view.state.doc));
+      const blocks = docToBlocks(view.state.doc);
       typing = false;
+      if (revise.on) {
+        // the mode "Propose changes": what differs from the files is kept as proposals, and the files are not changed. A passage that
+        // is commented stays where its words are in the files, whatever the proposals do with it.
+        revise.record(sceneId, blocks);
+        return;
+      }
+      doc.setSceneBlocks(sceneId, blocks);
       // where the passages are now: the comments follow them, and one whose passage was erased goes (undoing brings it back)
       held = comments.syncScene(sceneId, commentRanges(view.state.doc), held);
     }

@@ -18,6 +18,8 @@
   import { search } from "$lib/stores/search.svelte";
   import { searchPlugin } from "$lib/editor/searchPlugin";
   import { changesPlugin } from "$lib/editor/changesPlugin";
+  import { revisionPlugin, sceneMap } from "$lib/editor/revisionPlugin";
+  import { revise } from "$lib/stores/revise.svelte";
   import { commentsPlugin } from "$lib/editor/commentsPlugin";
   import { commentRanges, reconcileMarks } from "$lib/editor/commentMarks";
   import { comments } from "$lib/stores/comments.svelte";
@@ -57,7 +59,7 @@
   let held = new Set<string>();
   function reconcile() {
     if (!editor || typing) return;
-    const tr = reconcileMarks(editor.state, comments.wantedIn(sceneId, label));
+    const tr = reconcileMarks(editor.state, comments.wantedIn(sceneId, label), sceneMap(editor.state));
     if (tr) editor.dispatch(tr);
     held = new Set(commentRanges(editor.state.doc).map((r) => r.id));
   }
@@ -89,6 +91,7 @@
           history(),
           searchPlugin(sceneId, label),
           changesPlugin(sceneId, label),
+          revisionPlugin(sceneId, label),
           commentsPlugin(),
           keymap({
             "Mod-z": undo,
@@ -158,8 +161,14 @@
     function sync() {
       clearTimeout(pending);
       pending = undefined;
-      doc.setNoteText(sceneId, label, docToBlocks(view.state.doc, { empty: false }));
+      const blocks = docToBlocks(view.state.doc, { empty: false });
       typing = false;
+      if (revise.on) {
+        // the mode "Propose changes": what differs from the text of the note in the files is kept as proposals
+        revise.recordNote(sceneId, label, blocks);
+        return;
+      }
+      doc.setNoteText(sceneId, label, blocks);
       // where the passages are now: the comments follow them, and one whose passage was erased goes (undoing brings it back)
       held = comments.syncScene(sceneId, commentRanges(view.state.doc), held, label);
     }

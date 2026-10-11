@@ -1,4 +1,4 @@
-// The files Claude and the application exchange (PROTOCOLE-IA.md), under resources/ai/: what they
+// The files Claude and the application exchange (PROTOCOLE-IA.md), under resources/revisions/: what they
 // hold and how they are read. Everything here is pure. A file that cannot be understood is never
 // half-used: a bad lock is no lock, and a bad batch of proposals is refused whole, with the reason.
 import { t } from "$lib/i18n";

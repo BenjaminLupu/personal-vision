@@ -10,6 +10,7 @@
   import NotesTab from "./NotesTab.svelte";
   import ClaudeTab from "./ClaudeTab.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
+  import { revise } from "$lib/stores/revise.svelte";
 
 </script>
 
@@ -19,6 +20,7 @@
       <button class="vtab" class:active={rightTabs.active === n} title={tabTitle(n)} onclick={() => rightTabs.show(n)}>
         <Icon name={TAB_ICONS[n]} size={18} />
         {#if n === "claude" && exchange.locked}<span class="working"></span>{/if}
+        {#if n === "changes" && revise.on}<span class="revising" title={t("The mode “Propose changes” is on")}></span>{/if}
       </button>
     {/if}
   {/each}
@@ -82,6 +84,16 @@
     border-radius: 50%;
     background: var(--chg);
     animation: pulse 1.4s ease-in-out infinite;
+  }
+  /* the mode "Propose changes" is on: a dot, still (nothing is working), where the one of Claude is */
+  .revising {
+    position: absolute;
+    top: 4px;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--chg);
   }
   @keyframes pulse {
     0%,

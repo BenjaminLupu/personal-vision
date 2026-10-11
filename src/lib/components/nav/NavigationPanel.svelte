@@ -3,6 +3,7 @@
   import { tick } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { doc, type Chapter } from "$lib/stores/document.svelte";
+  import { revise } from "$lib/stores/revise.svelte";
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
@@ -105,8 +106,8 @@
     renaming = null;
     if (value === null) return;
     const title = value.replace(/\s+/g, " ").trim() || "…";
-    if (doc.chapters.some((c) => c.id === id)) doc.setChapterName(id, title);
-    else doc.setSceneTitle(id, title);
+    if (doc.chapters.some((c) => c.id === id)) revise.setTitle("chapter", id, title);
+    else revise.setTitle("scene", id, title);
   }
   /** Puts the field into edit mode with the whole title selected. */
   function startEdit(node: HTMLInputElement) {

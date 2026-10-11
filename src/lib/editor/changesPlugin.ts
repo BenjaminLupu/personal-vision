@@ -6,6 +6,8 @@ import { Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { leafTextOf, positionIn, textblocks } from "./positions";
 import { exchange } from "$lib/stores/exchange.svelte";
+import { revise } from "$lib/stores/revise.svelte";
+import { sceneMap } from "./revisionPlugin";
 import { parseInline, plainText } from "$lib/project/inline";
 import { isListItem, listItemText } from "$lib/project/paragraphs";
 import { blocksOf } from "$lib/exchange/locate";
@@ -74,14 +76,29 @@ export function changesPlugin(sceneId: string, noteLabel?: string): Plugin {
   return new Plugin({
     props: {
       decorations(state) {
-        const items = exchange.placed.filter((c) => c.place!.sceneId === sceneId && c.place!.note === noteLabel);
+        // (with the mode "Propose changes" on, the revisions of the author are in the text itself: the revision plugin draws them)
+        const own = (c: { batch: string }) => revise.on && revise.isMineName(c.batch);
+        const items = exchange.placed.filter((c) => c.place!.sceneId === sceneId && c.place!.note === noteLabel && !own(c));
         if (!items.length) return null;
+        // (and the text of the editor may differ from the files: a place of the files is laid on it)
+        const layout = sceneMap(state);
         const currentKey = exchange.current?.key;
         const hotKey = exchange.hotKey;
         const blocks = textblocks(state.doc).map(({ node, pos }) => ({ node, offset: pos }));
         const decorations: Decoration[] = [];
         for (const item of items) {
-          const { place, change, key } = item;
+          const { change, key } = item;
+          let place = item.place;
+          if (layout) {
+            const whole = place!.count !== undefined;
+            const a = layout.toProposed(place!.block, whole ? 0 : place!.start) ?? (whole && place!.block > 0 ? (() => {
+              const before = layout.toProposed(place!.block - 1, 0);
+              return before ? { block: before.block + 1, offset: 0 } : null;
+            })() : null);
+            const z = whole ? a : layout.toProposed(place!.block, place!.end);
+            if (!a || !z || a.block !== z.block) continue;
+            place = { ...place!, block: a.block, start: a.offset, end: z.offset };
+          }
           const classes0 = (key === currentKey ? " chg-current" : "") + (key === hotKey ? " hot" : "");
           // whole paragraphs (B36): the paragraphs to replace struck through, the new ones after them
           if (place!.count !== undefined) {

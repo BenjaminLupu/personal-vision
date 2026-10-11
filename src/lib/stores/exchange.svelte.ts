@@ -15,6 +15,7 @@ import {
   parseHandled,
   parseLock,
   serializeAck,
+  serializeBatch,
   serializeDecisions,
   type Ack,
   type Batch,
@@ -64,6 +65,17 @@ class ExchangeStore {
   wordHandled = new Set<string>();
   /** The proposal under the pointer, framed in the text (set by the small buttons that appear there). */
   hotKey = $state<string | null>(null);
+  /** The session of the batch that the author's own revisions are written in (set by `revise`): its changes are not "arrivals". */
+  mySession = "";
+  /** Told when proposals of the author's own revisions were accepted or refused (the scenes they are in), and when the folder was read. */
+  onDecided: ((sceneIds: Set<string>) => void) | null = null;
+  onRead: (() => void) | null = null;
+  /**
+   * Batches that this application writes itself (the author's revisions, B39) and that are not on the disk yet, by file name: the text
+   * of the batch to write, or null to remove the file. What is here wins over what a reading of the folder says, until it is written.
+   */
+  private unwritten = new Map<string, Batch | null>();
+  private writeTimer: ReturnType<typeof setTimeout> | undefined;
 
   private ticker: ReturnType<typeof setInterval> | undefined;
   private sweeping = false;
@@ -170,6 +182,15 @@ class ExchangeStore {
       if (r.ok) batches.push(r.batch);
       else refused.push({ name: r.name, error: r.error });
     }
+    // (what this application has not written yet is newer than the file)
+    for (const [name, batch] of this.unwritten) {
+      const at = batches.findIndex((b) => b.name === name);
+      if (batch === null) {
+        if (at >= 0) batches.splice(at, 1);
+      } else if (at >= 0) batches[at] = batch;
+      else batches.push(batch);
+    }
+    batches.sort((a, b) => a.name.localeCompare(b.name));
     this.batches = batches;
     this.refused = refused;
     for (const r of refused) {
@@ -181,6 +202,7 @@ class ExchangeStore {
     this.watchTime();
     this.settle();
     this.noteArrivals();
+    this.onRead?.();
     await this.sweepLock();
     // a batch whose changes were all decided but not moved yet (the application stopped in between)
     if (this.batches.some((b) => b.changes.every((c) => this.decisions[decisionKey(b.name, c.id)]))) await this.persist();
@@ -189,7 +211,9 @@ class ExchangeStore {
   /** New proposals that appeared since the last reading: while Claude works they wait (the text is not to be moved
    * under the author's eyes), and count once the lock is lifted. The first one, in reading order, becomes the current one. */
   private noteArrivals() {
-    const keys = this.placed.map((c) => c.key);
+    // (the author's own revisions are made by the author: the page does not go to them)
+    const mine = this.mySession ? this.batches.filter((b) => b.session === this.mySession).map((b) => decisionKey(b.name, "")) : [];
+    const keys = this.placed.filter((c) => !mine.some((stem) => c.key.startsWith(stem))).map((c) => c.key);
     if (!this.primed) {
       this.known = new Set(keys);
       this.primed = true;
@@ -201,6 +225,54 @@ class ExchangeStore {
     if (fresh.length) {
       this.currentKey = keys[0];
       this.arrival = { key: keys[0] };
+    }
+  }
+
+  /** Puts a batch that this application writes itself (new, or changed): it is in memory at once, and written a moment later. */
+  putBatch(batch: Batch) {
+    const at = this.batches.findIndex((b) => b.name === batch.name);
+    this.batches = at < 0 ? [...this.batches, batch].sort((a, b) => a.name.localeCompare(b.name)) : this.batches.map((b, i) => (i === at ? batch : b));
+    this.unwritten.set(batch.name, batch);
+    this.scheduleWrite();
+  }
+
+  /** Takes a batch that this application wrote out of the folder (it has no change left). */
+  dropBatch(name: string) {
+    this.batches = this.batches.filter((b) => b.name !== name);
+    this.unwritten.set(name, null);
+    this.scheduleWrite();
+  }
+
+  private scheduleWrite() {
+    clearTimeout(this.writeTimer);
+    this.writeTimer = setTimeout(() => void this.flushFiles(), 400);
+  }
+
+  /** Batches of this application's own revisions that are not on the disk yet. */
+  get hasUnwritten(): boolean {
+    return this.unwritten.size > 0;
+  }
+
+  /** Writes what is waiting to be written (also before the project is closed). */
+  async flushFiles() {
+    clearTimeout(this.writeTimer);
+    if (!this.unwritten.size || !api.inTauri() || !doc.project) {
+      this.unwritten.clear();
+      return;
+    }
+    const todo = [...this.unwritten];
+    for (const [name, batch] of todo) {
+      try {
+        if (batch === null) await api.deleteExchange(`proposals/${name}`);
+        else {
+          const { name: _name, ...rest } = batch;
+          await api.writeExchange(`proposals/${name}`, serializeBatch(rest));
+        }
+        if (this.unwritten.get(name) === batch) this.unwritten.delete(name); // (not changed again while it was written)
+      } catch (e) {
+        toast.show(api.describeError(e));
+        this.unwritten.delete(name);
+      }
     }
   }
 
@@ -288,6 +360,7 @@ class ExchangeStore {
 
   /** Frees the chapter files before the project (or the window) is closed: none is left read-only. */
   async release() {
+    await this.flushFiles();
     if (this.protectedFiles !== true || !api.inTauri() || !doc.project) return;
     this.protectedFiles = false;
     const names = doc.chapters.filter((c) => !c.unloaded && c.filename).map((c) => c.filename!);
@@ -320,9 +393,11 @@ class ExchangeStore {
     }
     activeEditor.flushAll();
     let skipped = 0;
+    const mineScenes = new Set<string>();
     for (const key of keys) {
       const item = this.all.find((c) => c.key === key);
       if (!item) continue;
+      if (item.place && this.mySession && this.batches.find((b) => b.name === item.batch)?.session === this.mySession) mineScenes.add(item.place.sceneId);
       if (decision === "accepted") {
         if (!item.place) {
           skipped++;
@@ -379,6 +454,7 @@ class ExchangeStore {
       this.decisions = { ...this.decisions, [key]: decision };
     }
     await this.persist();
+    if (mineScenes.size) this.onDecided?.(mineScenes);
     if (skipped) toast.show(tn(skipped, "{n} change no longer applies to the text and is left as it is.", "{n} changes no longer apply to the text and are left as they are."));
   }
 
@@ -391,6 +467,7 @@ class ExchangeStore {
   private async persist() {
     try {
       const done = this.batches.filter((b) => b.changes.every((c) => this.decisions[decisionKey(b.name, c.id)]));
+      if (done.length) await this.flushFiles(); // (the batch is archived as it is in memory)
       for (const b of done) {
         await api.archiveBatch(b.name);
         const stem = decisionKey(b.name, "");
@@ -406,6 +483,8 @@ class ExchangeStore {
   /** The project was closed. */
   reset() {
     clearInterval(this.ticker);
+    clearTimeout(this.writeTimer);
+    this.unwritten.clear();
     this.ticker = undefined;
     this.lock = null;
     this.ack = null;

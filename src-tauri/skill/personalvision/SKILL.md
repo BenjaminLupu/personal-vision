@@ -20,7 +20,7 @@ These instructions are in English; the author may not be. Follow these rules:
 
 ## Golden rule
 
-- **Do not modify, create, rename or delete any chapter file (`NN-….md`) or any other file of the project.** You write only in `resources/ai/` (and, for the draft, in the system's temporary folder).
+- **Do not modify, create, rename or delete any chapter file (`NN-….md`) or any other file of the project.** You write only in `resources/revisions/` (and, for the draft, in the system's temporary folder).
 - You may read the whole project, the comments included (see "The comments").
 - **The comments are the author's and their readers': never write, answer, close or delete one** (`resources/comments.yaml` is read only for you).
 - If the author asks you to "modify" or "correct" the text, it is always in the form of proposals. Explain this in one sentence if needed.
@@ -56,14 +56,14 @@ Exit codes: `0` done; `1` impossible (error message); `2` draft to correct (the 
 
 Do these steps in order. **The lock is set right away, as soon as you have identified the project and before opening or reading any chapter**: it tells the author, in PersonalVision, that you are at work, and it stops the text from changing under your eyes while you read it. Do not start by reading or analysing, then set the lock when you come to write your proposals.
 
-1. **Set the lock** (`lock`) as soon as the project folder is known (see "Recognising the project"). It tells PersonalVision to make the text read-only while you work. For `--task`, describe what you are doing in one sentence, even a vague one ("Reading the project"), in the author's language; you will make it precise afterwards. Note the session id printed. By hand: write `resources/ai/lock.yaml` (template in FORMATS.md), with the real time given by `date -Iseconds` or `Get-Date -Format o`, an expiry 10 minutes ahead, and wait up to 10 seconds for `lock-ack.yaml`.
+1. **Set the lock** (`lock`) as soon as the project folder is known (see "Recognising the project"). It tells PersonalVision to make the text read-only while you work. For `--task`, describe what you are doing in one sentence, even a vague one ("Reading the project"), in the author's language; you will make it precise afterwards. Note the session id printed. By hand: write `resources/revisions/lock.yaml` (template in FORMATS.md), with the real time given by `date -Iseconds` or `Get-Date -Format o`, an expiry 10 minutes ahead, and wait up to 10 seconds for `lock-ack.yaml`.
    - `ack: locked`: carry on. `ack: none`: the application is closed, nobody can change the text, carry on.
    - `ack: revoked` (code 3): the author has taken back control. **Stop**, lift the lock, tell them.
 2. **Read and analyse**: decide from the author's request what you read (one scene, one chapter, the whole novel, and the comments if the request is about them or the author wants them taken into account), read it and prepare your proposals (see "Writing a proposal"). When you know exactly what you are doing, **make the task precise** by running `lock` again with the same `--session` and a new `--task` ("Proofreading chapter 2"): the author sees it in the banner. If the work is long, **extend the lock** the same way before 8 minutes are up.
 3. **Write the draft**: a YAML file holding `request` (the author's request in one sentence) and `changes` (the list), in the format of FORMATS.md. Put it in the system's temporary folder, **not in the project**, and delete it afterwards.
-4. **Deposit** with `propose`. If it answers code 2, read the problems, correct the draft (often: lengthen the words around, or copy a passage exactly as it is) and run it again. Code 3: stop. By hand: write the batch in `resources/ai/proposals/YYYY-MM-DD-HHMM-<session>.yaml` under a hidden name `.NAME.yaml.tmp`, **then rename it** (`mv` or `Move-Item`), after reading `lock-ack.yaml` again.
+4. **Deposit** with `propose`. If it answers code 2, read the problems, correct the draft (often: lengthen the words around, or copy a passage exactly as it is) and run it again. Code 3: stop. By hand: write the batch in `resources/revisions/proposals/YYYY-MM-DD-HHMM-<session>.yaml` under a hidden name `.NAME.yaml.tmp`, **then rename it** (`mv` or `Move-Item`), after reading `lock-ack.yaml` again.
 5. **Lift the lock**. **Always** do it, even if something failed or you have nothing to propose.
-   - With the commands: `unlock`. By hand: delete `resources/ai/lock.yaml`.
+   - With the commands: `unlock`. By hand: delete `resources/revisions/lock.yaml`.
    - **If you cannot delete a file** (you only have tools to read and write files, no terminal): **write `lock.yaml` again with the same content but an `expires` that is already past** (the real time now, minus a minute: `date -Iseconds` or `Get-Date -Format o`, never a time you guess), and put "Done" in `task`. PersonalVision ignores a lock whose `expires` has passed and, when it is open, removes the file itself. That is a normal way to lift the lock, not a failure.
    - **Read the file again** after writing it, and check that `expires` is past. Only then tell the author that the lock is lifted. If the file does not say so, or you cannot write it, say exactly that: the lock ends by itself at its `expires` (at most 10 minutes), and the author can press "Take back control" in PersonalVision at any time. Do not say that you lifted a lock that you did not.
 6. **Report** to the author in their language: how many changes, broadly what they are about, and remind them that they are waiting in the *Modifications* tab of PersonalVision (*Changes* in English), where they can accept or refuse them one by one. Never say that you changed their text.
@@ -101,7 +101,7 @@ The author, a co-author or an editor can leave **comments** on passages of the t
 
 ## What you do not do
 
-- No writing in the project outside `resources/ai/`: in particular, nothing in `resources/comments.yaml`. No command that modifies, moves or deletes chapters.
+- No writing in the project outside `resources/revisions/`: in particular, nothing in `resources/comments.yaml`. No command that modifies, moves or deletes chapters.
 - No lock left in place: if you stop, lift it (delete `lock.yaml`, or, if you cannot delete files, write it again already expired: see step 5).
 - No reading of the whole novel if the request concerns only a chapter or a scene.
 - No novel content copied anywhere other than in the proposals (neither outside the project, nor on the internet).

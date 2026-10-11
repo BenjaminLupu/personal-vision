@@ -6,7 +6,7 @@ import { doc } from "$lib/stores/document.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { comments } from "$lib/stores/comments.svelte";
 import { notesPane } from "$lib/stores/notesPane.svelte";
-import { positionIn, textblocks } from "$lib/editor/positions";
+import { positionOf } from "$lib/editor/revisionPlugin";
 import { revealNote } from "$lib/editor/revealNote";
 
 let seq = 0;
@@ -41,10 +41,9 @@ export async function revealComment(id: string | null) {
     } else if (place.block < 0) {
       view.dom.scrollIntoView({ block: "start", behavior: "instant" });
     } else {
-      const block = textblocks(view.state.doc)[place.block];
-      if (block) {
-        const from = block.pos + 1 + positionIn(block.node, place.start, false);
-        const to = block.pos + 1 + positionIn(block.node, place.end, true);
+      const from = positionOf(view.state, place.block, place.start, false);
+      const to = positionOf(view.state, place.block, place.end, true);
+      if (from !== null && to !== null) {
         view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, Math.max(from, to))).scrollIntoView());
         const middle = view.coordsAtPos(from);
         const page = document.querySelector(".editor")?.getBoundingClientRect();

@@ -5,6 +5,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import ActionIcon from "$lib/components/ActionIcon.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
+  import { revise, REVISION_SOURCE } from "$lib/stores/revise.svelte";
   import { notesPane } from "$lib/stores/notesPane.svelte";
   import { doc } from "$lib/stores/document.svelte";
   import { parseInline, plainText } from "$lib/project/inline";
@@ -76,6 +77,16 @@
   const locked = $derived(exchange.locked);
 </script>
 
+<!-- the mode "Propose changes" (B39): what is typed is kept as proposals, and the text is not changed -->
+<div class="panel-section">
+  <div class="option">
+    <span id="opt-revise" class="option-label">{t("Propose changes")}</span>
+    <button class="switch" role="switch" aria-checked={revise.on} aria-labelledby="opt-revise" disabled={locked} onclick={() => void revise.set(!revise.on)}>
+      <span class="knob"></span>
+    </button>
+  </div>
+</div>
+
 {#if current}
   <div class="panel-section">
     <div class="panel-section-label">{t("Proposed changes")}</div>
@@ -83,7 +94,7 @@
     {#if batch}
       <!-- (the revisions of a Word document: who made each one, and when, and that it comes from Word) -->
       <div class="source">
-        {t("By {author}", { author: batch.source === "word" ? `${current.change.by ?? batch.by} (Word)` : batch.by })}{#if since(batch.source === "word" ? current.change.at : batch.created)}&nbsp;· {since(batch.source === "word" ? current.change.at : batch.created)}{/if}
+        {t("By {author}", { author: batch.source === "word" ? `${current.change.by ?? batch.by} (Word)` : batch.source === REVISION_SOURCE ? ((current.change.by ?? batch.by) === "PersonalVision" ? "PersonalVision" : `${current.change.by ?? batch.by} (PersonalVision)`) : batch.by })}{#if since(batch.source === "word" || batch.source === REVISION_SOURCE ? current.change.at ?? batch.created : batch.created)}&nbsp;· {since(batch.source === "word" || batch.source === REVISION_SOURCE ? current.change.at ?? batch.created : batch.created)}{/if}
       </div>
     {/if}
     <div class="nav-count">
@@ -154,6 +165,15 @@
 {/if}
 
 <style>
+  .option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .option-label {
+    color: var(--text);
+  }
   .source,
   .note,
   .why,

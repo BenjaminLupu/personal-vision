@@ -5,6 +5,7 @@ import type { Node as PMNode } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import { schema } from "./schema";
 import { positionIn, textblocks } from "./positions";
+import type { SceneMap } from "$lib/revision/diff";
 
 /** A passage: in the paragraph `block` of the scene, from `start` to `end` (offsets in the text of the paragraph). */
 export type MarkRange = { id: string; block: number; start: number; end: number };
@@ -37,7 +38,7 @@ export function commentRanges(doc: PMNode): MarkRange[] {
  * off, those that are wanted and not there are put on (a point is the character after it, or before it at the end of a paragraph).
  * Null when there is nothing to do. It is no step of the history: undoing never takes a comment off the text it was put on.
  */
-export function reconcileMarks(state: EditorState, wanted: MarkRange[]): Transaction | null {
+export function reconcileMarks(state: EditorState, wanted: MarkRange[], layout: SceneMap | null = null): Transaction | null {
   const tr = state.tr;
   let changed = false;
   const ids = new Set(wanted.map((w) => w.id));
@@ -53,7 +54,15 @@ export function reconcileMarks(state: EditorState, wanted: MarkRange[]): Transac
   });
   const present = new Set(commentRanges(state.doc).map((r) => r.id));
   const blocks = textblocks(state.doc);
-  for (const w of wanted) {
+  for (const original of wanted) {
+    let w = original;
+    if (layout) {
+      // (the editor holds the text of a revision: the passage is where its words are now, and nowhere when they were taken out)
+      const a = layout.toProposed(w.block, w.start);
+      const z = layout.toProposed(w.block, Math.max(w.end, w.start));
+      if (!a || !z || a.block !== z.block) continue;
+      w = { ...w, block: a.block, start: a.offset, end: z.offset };
+    }
     if (present.has(w.id)) continue;
     const block = blocks[w.block];
     if (!block) continue;

@@ -1,6 +1,7 @@
-//! The small files Claude and the application exchange (PROTOCOLE-IA.md), all under
-//! `resources/ai/`: the lock Claude sets while it works, the application's acknowledgement,
-//! the proposals Claude leaves, and the decisions of the author. Each file has one author.
+//! The small files Claude, the readers and the application exchange (PROTOCOLE-IA.md), all under
+//! `resources/revisions/`: the lock Claude sets while it works, the application's acknowledgement,
+//! the proposals (Claude's, those of a Word document, those made in PersonalVision), and the decisions
+//! of the author. Each file has one author. (The folder was `resources/ai/` until 0.1.9.)
 //! This only reads and writes them; what they mean is the interface's business.
 
 use crate::error::AppError;
@@ -15,7 +16,7 @@ const DECISIONS: &str = "decisions.yaml";
 const PROPOSALS: &str = "proposals";
 const ARCHIVE: &str = "archive";
 
-/// What is in `resources/ai/`: raw texts, parsed and checked by the interface.
+/// What is in `resources/revisions/`: raw texts, parsed and checked by the interface.
 #[derive(Debug, Serialize, Default, PartialEq, Eq)]
 pub struct Exchange {
     pub lock: Option<String>,
@@ -31,8 +32,59 @@ pub struct NamedText {
     pub text: String,
 }
 
+const FOLDER: &str = "revisions";
+/// The name the folder had before it held the proposals of the readers and of the author too.
+const LEGACY_FOLDER: &str = "ai";
+
 fn dir(root: &Path) -> PathBuf {
-    root.join("resources").join("ai")
+    root.join("resources").join(FOLDER)
+}
+
+/// A project made before the folder was renamed: its `resources/ai/` becomes `resources/revisions/`. When both exist (a skill that
+/// still writes in the old one), what is only in the old one is moved over and the old one goes when it is empty. Says whether
+/// anything was moved.
+pub fn migrate_legacy(root: &Path) -> Result<bool, AppError> {
+    let old = root.join("resources").join(LEGACY_FOLDER);
+    if !old.is_dir() {
+        return Ok(false);
+    }
+    let new = dir(root);
+    if !new.exists() {
+        fs::rename(&old, &new)?;
+        return Ok(true);
+    }
+    let mut moved = false;
+    let mut stack = vec![PathBuf::new()];
+    while let Some(rel) = stack.pop() {
+        for entry in fs::read_dir(old.join(&rel))?.flatten() {
+            let sub = rel.join(entry.file_name());
+            if entry.path().is_dir() {
+                stack.push(sub);
+                continue;
+            }
+            let target = new.join(&sub);
+            if target.exists() {
+                continue; // (the new folder has it: it wins)
+            }
+            fs::create_dir_all(target.parent().unwrap())?;
+            fs::rename(entry.path(), &target)?;
+            moved = true;
+        }
+    }
+    // the old folder goes when only empty folders are left in it
+    fn prune(path: &Path) -> bool {
+        let Ok(entries) = fs::read_dir(path) else { return false };
+        let mut empty = true;
+        for entry in entries.flatten() {
+            if entry.path().is_dir() && prune(&entry.path()) {
+                continue;
+            }
+            empty = false;
+        }
+        empty && fs::remove_dir(path).is_ok()
+    }
+    prune(&old);
+    Ok(moved)
 }
 
 /// A batch file name: plain, `.yaml`, nothing that could leave the folder or be a temporary file.
@@ -153,6 +205,32 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
+    fn the_folder_of_an_older_project_is_renamed_and_what_is_only_in_the_old_one_is_moved_over() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        // no old folder: nothing to do
+        assert!(!migrate_legacy(root).unwrap());
+        // an old folder alone: renamed
+        let old = root.join("resources/ai");
+        fs::create_dir_all(old.join("proposals")).unwrap();
+        fs::write(old.join("proposals/a.yaml"), "un").unwrap();
+        fs::write(old.join("lock.yaml"), "verrou").unwrap();
+        assert!(migrate_legacy(root).unwrap());
+        assert!(!old.exists());
+        assert_eq!(read_all(root).lock.as_deref(), Some("verrou"));
+        assert_eq!(read_all(root).proposals.len(), 1);
+        // both: the new one wins, the rest of the old one is moved
+        fs::create_dir_all(old.join("proposals")).unwrap();
+        fs::write(old.join("proposals/a.yaml"), "ancien").unwrap();
+        fs::write(old.join("proposals/b.yaml"), "deux").unwrap();
+        assert!(migrate_legacy(root).unwrap());
+        assert!(!old.exists() || fs::read_dir(&old).unwrap().next().is_some()); // (a.yaml of the old one stays where it is, so it stays)
+        let names: Vec<String> = read_all(root).proposals.into_iter().map(|p| p.name).collect();
+        assert_eq!(names, ["a.yaml", "b.yaml"]);
+        assert_eq!(read_all(root).proposals[0].text, "un");
+    }
+
+    #[test]
     fn nothing_in_the_folder_is_an_empty_exchange() {
         let dir = tempdir().unwrap();
         assert_eq!(read_all(dir.path()), Exchange::default());
@@ -181,7 +259,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let root = dir.path();
         write(root, "proposals/a.yaml", "ok").unwrap();
-        let folder = root.join("resources/ai/proposals");
+        let folder = root.join("resources/revisions/proposals");
         fs::write(folder.join(".b.yaml.tmp"), "à moitié écrit").unwrap();
         fs::write(folder.join("notes.txt"), "autre chose").unwrap();
         assert_eq!(read_all(root).proposals.len(), 1);
@@ -192,8 +270,8 @@ mod tests {
     fn a_byte_order_mark_is_dropped() {
         let dir = tempdir().unwrap();
         let root = dir.path();
-        fs::create_dir_all(root.join("resources/ai")).unwrap();
-        fs::write(root.join("resources/ai/lock.yaml"), "\u{feff}version: 1").unwrap();
+        fs::create_dir_all(root.join("resources/revisions")).unwrap();
+        fs::write(root.join("resources/revisions/lock.yaml"), "\u{feff}version: 1").unwrap();
         assert_eq!(read_all(root).lock.as_deref(), Some("version: 1"));
     }
 
@@ -243,7 +321,7 @@ mod tests {
         write(root, "proposals/a.yaml", "un").unwrap();
         archive(root, "a.yaml").unwrap();
         assert!(read_all(root).proposals.is_empty());
-        assert_eq!(fs::read_to_string(root.join("resources/ai/archive/a.yaml")).unwrap(), "un");
+        assert_eq!(fs::read_to_string(root.join("resources/revisions/archive/a.yaml")).unwrap(), "un");
         archive(root, "a.yaml").unwrap(); // already gone: nothing to do
     }
 }

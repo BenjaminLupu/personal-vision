@@ -9,7 +9,7 @@
   $effect(() => {
     if (d.open) firstInput?.focus();
   });
-  const hasProposals = $derived(d.claude + d.word > 0);
+  const hasProposals = $derived(d.claude + d.word + d.mine > 0);
 
   function onkeydown(e: KeyboardEvent) {
     if (!d.open) return;
@@ -63,6 +63,12 @@
             <label class="check">
               <input type="checkbox" bind:checked={d.withWord} />
               <span>{tn(d.word, "{n} proposal from a Word document", "{n} proposals from a Word document")}</span>
+            </label>
+          {/if}
+          {#if d.mine > 0}
+            <label class="check">
+              <input type="checkbox" bind:checked={d.withMine} />
+              <span>{tn(d.mine, "{n} proposal made in PersonalVision", "{n} proposals made in PersonalVision")}</span>
             </label>
           {/if}
           {#if d.reasons}

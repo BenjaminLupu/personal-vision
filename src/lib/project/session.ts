@@ -23,6 +23,7 @@ import { parseProjectMeta, serializeProjectMeta, type TextLanguage } from "./met
 import { filenameFor } from "./plan";
 import { clearGlobalUndo } from "$lib/search/apply";
 import { exchange } from "$lib/stores/exchange.svelte";
+import { revise } from "$lib/stores/revise.svelte";
 import { directEdits } from "$lib/stores/directEdits.svelte";
 import { comments } from "$lib/stores/comments.svelte";
 import { rightTabs } from "$lib/stores/rightTabs.svelte";
@@ -58,9 +59,11 @@ async function load(info: api.ProjectInfo) {
   const chapters = await Promise.all(info.chapters.map((f) => readOne(f, numbering)));
   doc.loadProject({ path: info.path, name: info.name, provider: info.provider }, chapters, numbering, parseProjectMeta(info.meta), info.meta);
   exchange.reset();
+  revise.reset();
   directEdits.clear();
   comments.reset();
   await exchange.refresh().catch(() => {}); // what Claude left or is doing
+  revise.load(info.path); // the mode "Propose changes" of this project, on this computer
   await comments.load();
   const unreadable = chapters.filter((c) => c.note).length;
   if (warning) toast.show(warning);
@@ -222,6 +225,7 @@ export async function closeProject() {
   clearGlobalUndo();
   save.reset();
   exchange.reset();
+  revise.reset();
   directEdits.clear();
   comments.reset();
 }
@@ -238,7 +242,7 @@ async function syncExternal(paths: string[]) {
   let commentsChanged = false;
   for (const path of paths) {
     if (path === "resources/styles.yaml") continue;
-    if (path.startsWith("resources/ai/")) {
+    if (path.startsWith("resources/revisions/")) {
       exchangeChanged = true; // Claude's files: read together once the others are dealt with
       continue;
     }
@@ -357,7 +361,15 @@ export async function startProjectSession(): Promise<() => void> {
   const win = getCurrentWindow();
   const unlistenClose = await win.onCloseRequested(async (event) => {
     activeEditor.flushAll(); // typing from the last moment is not in the document yet
-    if (!doc.hasUnsaved && !exchange.locked) return;
+    if (!doc.hasUnsaved && !exchange.locked) {
+      // (the revisions made here are written a moment after they are typed: the window waits for them)
+      if (exchange.hasUnwritten) {
+        event.preventDefault();
+        await exchange.flushFiles();
+        await win.destroy();
+      }
+      return;
+    }
     event.preventDefault();
     if (!(await confirmLeaving(t("Close anyway")))) return;
     if (!doc.hasUnsaved || (await save.saveAll()) || (await api.askQuitAnyway())) {

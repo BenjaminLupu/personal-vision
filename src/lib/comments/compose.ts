@@ -10,6 +10,7 @@ import { notesPane } from "$lib/stores/notesPane.svelte";
 import { rightTabs } from "$lib/stores/rightTabs.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { offsetIn, textblocks } from "$lib/editor/positions";
+import { sceneMap } from "$lib/editor/revisionPlugin";
 import { blockText } from "$lib/search/engine";
 import { titleOf } from "./anchor";
 import { firstWord, lastWord, wordAt } from "./wordAt";
@@ -80,16 +81,30 @@ export function selectionToComment(): Composing | null {
     return null;
   }
   const blocks = textblocks(view.state.doc);
-  const block = blocks.findIndex((b) => b.pos === resolvedFrom.before());
+  let block = blocks.findIndex((b) => b.pos === resolvedFrom.before());
   if (block < 0) return null;
   const node = blocks[block].node;
   const scene = doc.findScene(sceneId);
   const paragraphs = open ? scene?.notes?.find((n) => n.label === open.label)?.paragraphs : scene?.paragraphs;
+  let cursor = offsetIn(node, from - resolvedFrom.start());
+  let endAt = offsetIn(node, to - resolvedFrom.start());
+  // (the editor holds the text of a revision: the passage is looked for in the text of the files, where the comment is kept)
+  const layout = sceneMap(view.state);
+  if (layout) {
+    const a = layout.toBase(block, cursor);
+    const z = layout.toBase(block, endAt);
+    if (!a || !z || a.block !== z.block) {
+      toast.show(t("This text is a proposed change: accept or refuse it before commenting it."));
+      return null;
+    }
+    block = a.block;
+    cursor = a.offset;
+    endAt = z.offset;
+  }
   const paragraph = paragraphs?.[block];
   const plain = paragraph === undefined ? "" : blockText(paragraph);
-  const cursor = offsetIn(node, from - resolvedFrom.start());
   // (nothing selected: the word at the cursor, as Word does; a paragraph without a word keeps a point)
-  const span = from === to ? wordAt(plain, cursor) : trimmed(plain, cursor, offsetIn(node, to - resolvedFrom.start()));
+  const span = from === to ? wordAt(plain, cursor) : trimmed(plain, cursor, endAt);
   if (!span) {
     // (a paragraph without a word: the last word that precedes it; in a note, the nearest word of the note)
     if (open) {

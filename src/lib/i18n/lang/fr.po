@@ -1835,3 +1835,23 @@ msgstr[1] "{n} d’entre eux sont clôturés (résolus dans Word) : activez « A
 
 msgid "Click to edit"
 msgstr "Cliquez pour éditer"
+
+msgid "Propose changes"
+msgstr "Proposer des modifications"
+
+msgid "The mode “Propose changes” is on"
+msgstr "Le mode « Proposer des modifications » est activé"
+
+msgid "Revisions made in PersonalVision"
+msgstr "Révisions faites dans PersonalVision"
+
+msgid "This text is a proposed change: accept or refuse it before commenting it."
+msgstr "Ce texte est une modification proposée : acceptez-la ou refusez-la avant de le commenter."
+
+msgid "This text is a proposed change: accept or refuse it before replacing it."
+msgstr "Ce texte est une modification proposée : acceptez-la ou refusez-la avant de le remplacer."
+
+msgid "{n} proposal made in PersonalVision"
+msgid_plural "{n} proposals made in PersonalVision"
+msgstr[0] "{n} proposition faite dans PersonalVision"
+msgstr[1] "{n} propositions faites dans PersonalVision"

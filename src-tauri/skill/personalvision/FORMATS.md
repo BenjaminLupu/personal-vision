@@ -1,9 +1,9 @@
 # Formats of the exchange files
 
-Everything happens in the `resources/ai/` folder of the project. Each file has **one author only**.
+Everything happens in the `resources/revisions/` folder of the project. Each file has **one author only**.
 
 ```
-resources/ai/
+resources/revisions/
   lock.yaml          written by you (Claude): "I am working on the text"
   lock-ack.yaml      written by PersonalVision: "received" or "the author takes back control"
   proposals/
