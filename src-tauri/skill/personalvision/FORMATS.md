@@ -102,6 +102,40 @@ changes:
     why: "Évite « se réveille », déjà utilisé plus haut."
 ```
 
+## comments.yaml (read only)
+
+The comments left on the text, by the author or by others, in `resources/comments.yaml`. **You never write it.** A comment can be on a passage of a scene or of a footnote, on words of a title or on a whole title.
+
+```yaml
+version: 1
+comments:
+  - id: cfk3p9a1
+    by: Marie                              # who wrote it (a name as it was typed, or as Word has it)
+    at: 2026-10-10T08:04:05Z               # when (ISO 8601)
+    body: "Je ne comprends pas pourquoi il hésite ici."
+    edited: 2026-10-11T09:00:00Z           # only when the text was changed afterwards
+    word_key: w1qpidvd                     # only on a comment that comes from a Word document
+    file: 02-la-traversee.md               # the chapter file
+    scene: "-4- La tempête"                # the scene, as written in the file (empty for a title of chapter or of the project)
+    around_before: "sous la coque, comme "
+    text: "une bête qui se réveille"       # the commented words; empty: a point, or a whole title
+    around_after: ", et il serra"
+    paragraph: 2                           # the rank of the paragraph in the scene when it was made (from 0), only a hint
+    done: true                             # the thread is closed (resolved); missing: open
+    closed_by: Benjamin
+    closed_at: 2026-10-12T10:00:00Z
+    replies:                               # the discussion, in order (a reply is never answered itself)
+      - id: cq81x2b4
+        by: Benjamin
+        at: 2026-10-10T20:15:00Z
+        body: "C’est voulu : il a peur."
+```
+
+- `title`: `scene`, `chapter` or `project` when the comment is on a **title**: the title of the scene named by `scene`, the title of the chapter of `file`, or the title of the novel. With `text` empty it is about the whole title, otherwise about those words of the title. A comment on the title of the project has no `file`; one on the title of a chapter has no `scene`.
+- `note`: the label of the footnote (for example `n3`) when the passage is in a footnote of the scene instead of in its text.
+- The passage is found like the place of a proposal: `around_before + text + around_after` is the text as it reads, once in the scene (`paragraph` tells two identical places apart). A passage that is not found any more makes the comment one "to attach": say so, do not guess.
+- A file that is missing, or an empty `comments` list, means there is no comment.
+
 ## The text of the project
 
 ```markdown
@@ -118,6 +152,6 @@ Le vent tourna avant midi. Aldric sentit la mer changer sous la coque…
 À l'aube, on repêcha un homme…
 ```
 
-One chapter per file, `NN-title-of-the-chapter.md`; a line `* * *` is an asterism (not a scene); a line that starts with `- ` is an item of a list of bullets (an item is a paragraph for you: propose changes to its text, never to the `- `); a call `[^label]` in a paragraph is the call of a **footnote**, and the lines `[^label]: text` at the end of the scene are the notes (the next paragraphs of a note are indented by four spaces): a note is text you may propose changes to, with its scene (see SKILL.md), but a call or the start of a definition is not text, so never write one in a field; a line `&nbsp;` alone is an empty paragraph (the author's mark for a short ellipse): leave it where it is; a line `<!-- raw -->` starts a raw text, text that is not in a scene yet (no title, no number): do not propose changes to it, and leave its line alone. A file that is only a raw text, with no chapter title, is not a chapter. `resources/` holds the settings of the project (`project.yaml`, `styles.yaml`), `little-darlings/` (cut texts) and `ai/`. Do not modify them. You may **read** `project.yaml`: its key `language` (`fr` or `en`; missing means French) is the language of the manuscript.
+One chapter per file, `NN-title-of-the-chapter.md`; a line `* * *` is an asterism (not a scene); a line that starts with `- ` is an item of a list of bullets (an item is a paragraph for you: propose changes to its text, never to the `- `); a call `[^label]` in a paragraph is the call of a **footnote**, and the lines `[^label]: text` at the end of the scene are the notes (the next paragraphs of a note are indented by four spaces): a note is text you may propose changes to, with its scene (see SKILL.md), but a call or the start of a definition is not text, so never write one in a field; a line `&nbsp;` alone is an empty paragraph (the author's mark for a short ellipse): leave it where it is; a line `<!-- raw -->` starts a raw text, text that is not in a scene yet (no title, no number): do not propose changes to it, and leave its line alone. A file that is only a raw text, with no chapter title, is not a chapter. `resources/` holds the settings of the project (`project.yaml`, `styles.yaml`), the comments (`comments.yaml`, read only, see above), `little-darlings/` (cut texts) and `ai/`. Do not modify them. You may **read** `project.yaml`: its key `language` (`fr` or `en`; missing means French) is the language of the manuscript.
 
 The headings `# Chapitre N – …` are written with the word "Chapitre" whatever the language of the interface, because it comes from the numbering format of the project: use the heading exactly as it is in the file.

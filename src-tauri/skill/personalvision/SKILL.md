@@ -1,6 +1,6 @@
 ---
 name: personalvision
-description: Work on a PersonalVision novel project (a folder holding chapters NN-title.md and a resources/ folder): proofread, correct, tighten, harmonise, or more generally propose changes to the text. Claude never edits the chapters itself: it deposits proposals that the author accepts or refuses one by one in PersonalVision. Works in the author's language. / Travailler sur un projet de roman PersonalVision : relire, corriger, alléger, harmoniser, proposer des modifications du texte ; l'auteur valide les propositions une à une dans PersonalVision.
+description: Work on a PersonalVision novel project (a folder holding chapters NN-title.md and a resources/ folder): proofread, correct, tighten, harmonise, or more generally propose changes to the text. Claude never edits the chapters itself: it deposits proposals that the author accepts or refuses one by one in PersonalVision. It can also read the comments left on the text (resources/comments.yaml) to take them into account, without ever writing them. Works in the author's language. / Travailler sur un projet de roman PersonalVision : relire, corriger, alléger, harmoniser, proposer des modifications du texte, en tenant compte des commentaires laissés sur le texte (lus, jamais écrits) ; l'auteur valide les propositions une à une dans PersonalVision.
 ---
 
 # Working on a PersonalVision project
@@ -21,7 +21,8 @@ These instructions are in English; the author may not be. Follow these rules:
 ## Golden rule
 
 - **Do not modify, create, rename or delete any chapter file (`NN-….md`) or any other file of the project.** You write only in `resources/ai/` (and, for the draft, in the system's temporary folder).
-- You may read the whole project.
+- You may read the whole project, the comments included (see "The comments").
+- **The comments are the author's and their readers': never write, answer, close or delete one** (`resources/comments.yaml` is read only for you).
 - If the author asks you to "modify" or "correct" the text, it is always in the form of proposals. Explain this in one sentence if needed.
 
 ## Recognising the project
@@ -58,7 +59,7 @@ Do these steps in order. **The lock is set right away, as soon as you have ident
 1. **Set the lock** (`lock`) as soon as the project folder is known (see "Recognising the project"). It tells PersonalVision to make the text read-only while you work. For `--task`, describe what you are doing in one sentence, even a vague one ("Reading the project"), in the author's language; you will make it precise afterwards. Note the session id printed. By hand: write `resources/ai/lock.yaml` (template in FORMATS.md), with the real time given by `date -Iseconds` or `Get-Date -Format o`, an expiry 10 minutes ahead, and wait up to 10 seconds for `lock-ack.yaml`.
    - `ack: locked`: carry on. `ack: none`: the application is closed, nobody can change the text, carry on.
    - `ack: revoked` (code 3): the author has taken back control. **Stop**, lift the lock, tell them.
-2. **Read and analyse**: decide from the author's request what you read (one scene, one chapter, the whole novel), read it and prepare your proposals (see "Writing a proposal"). When you know exactly what you are doing, **make the task precise** by running `lock` again with the same `--session` and a new `--task` ("Proofreading chapter 2"): the author sees it in the banner. If the work is long, **extend the lock** the same way before 8 minutes are up.
+2. **Read and analyse**: decide from the author's request what you read (one scene, one chapter, the whole novel, and the comments if the request is about them or the author wants them taken into account), read it and prepare your proposals (see "Writing a proposal"). When you know exactly what you are doing, **make the task precise** by running `lock` again with the same `--session` and a new `--task` ("Proofreading chapter 2"): the author sees it in the banner. If the work is long, **extend the lock** the same way before 8 minutes are up.
 3. **Write the draft**: a YAML file holding `request` (the author's request in one sentence) and `changes` (the list), in the format of FORMATS.md. Put it in the system's temporary folder, **not in the project**, and delete it afterwards.
 4. **Deposit** with `propose`. If it answers code 2, read the problems, correct the draft (often: lengthen the words around, or copy a passage exactly as it is) and run it again. Code 3: stop. By hand: write the batch in `resources/ai/proposals/YYYY-MM-DD-HHMM-<session>.yaml` under a hidden name `.NAME.yaml.tmp`, **then rename it** (`mv` or `Move-Item`), after reading `lock-ack.yaml` again.
 5. **Lift the lock**. **Always** do it, even if something failed or you have nothing to propose.
@@ -83,9 +84,24 @@ A proposal replaces a short passage (`before`) with another (`after`), inside **
 - Put every text between **double quotes** in the YAML and escape `\` and `"`.
 - Ids `c1`, `c2`… unique within the batch. At most 500 changes per batch.
 
+## The comments
+
+The author, a co-author or an editor can leave **comments** on passages of the text: in PersonalVision they are in the tab *Commentaires* (*Comments* in English), and some come from the comments of a Word document. They are in `resources/comments.yaml` (format in FORMATS.md). **You only read them.**
+
+**When to read them**: when the author asks you to take the comments into account, to summarise them, to say what is left to do, or to work on a scene or a chapter "with their comments" in mind. Do not go looking for them otherwise. You need no lock to read `comments.yaml` alone; as soon as you read chapters, follow the procedure above.
+
+**How to use them**:
+
+- A thread without `done` is **open**: it is what is still to be dealt with. A thread with `done: true` is **closed** (resolved): do not bring it up again unless the author asks.
+- A comment is **about a passage**: `file` and `scene` say where, `text` is the commented words (empty for a point in the text, or for the whole title when `title` is set), `around_before` and `around_after` tell the place. Find the passage in the chapter and read it in its context. If you cannot find it (the text changed since), say that the comment cannot be placed rather than guess.
+- The `replies` are the discussion; the last one tells where the thread stands. `by` is the author of each message, and `at` its date.
+- **A comment is an opinion, a question or a note, not an order.** Summarise what is asked and what the thread concluded. Turn a comment into a proposal only when the author asked you to act on the comments (or on that one), and quote it briefly in the `why` ("Comment of Marie: …"); a proposal is still a small change inside one paragraph, and the comment itself is left as it is. When a comment asks for something that is not a small change, say so in your answer.
+- **To answer a comment**, write the answer in your reply to the author, for them to put in the comment. You never write in `comments.yaml`.
+- Comments that carry a `word_key` come from a Word document: they are people's remarks (a reader, an editor), kept with their names. Do not take them for the author's own words.
+
 ## What you do not do
 
-- No writing in the project outside `resources/ai/`. No command that modifies, moves or deletes chapters.
+- No writing in the project outside `resources/ai/`: in particular, nothing in `resources/comments.yaml`. No command that modifies, moves or deletes chapters.
 - No lock left in place: if you stop, lift it (delete `lock.yaml`, or, if you cannot delete files, write it again already expired: see step 5).
 - No reading of the whole novel if the request concerns only a chapter or a scene.
 - No novel content copied anywhere other than in the proposals (neither outside the project, nor on the internet).

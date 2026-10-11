@@ -731,6 +731,15 @@ fn cmd_propose(a: &Args) -> i32 {
     0
 }
 
+/// The comments of the project (`resources/comments.yaml`): how many threads are open and how many are closed; none when there is no file.
+fn comment_counts(root: &Path) -> Option<(usize, usize)> {
+    let text = crate::project::read_resource(root, "comments.yaml")?;
+    let data: serde_yaml::Value = serde_yaml::from_str(&text).ok()?;
+    let list = data.get("comments")?.as_sequence()?;
+    let closed = list.iter().filter(|c| c.get("done").and_then(serde_yaml::Value::as_bool) == Some(true)).count();
+    Some((list.len() - closed, closed))
+}
+
 fn cmd_check(a: &Args) -> i32 {
     let root = match project_root(a.positional.first()) {
         Ok(r) => r,
@@ -750,6 +759,9 @@ fn cmd_check(a: &Args) -> i32 {
         println!("{}: {} scene{}", c.filename, n, if n == 1 { "" } else { "s" });
     }
     println!("{} chapter{}, {} scene{}.", chapters.len(), if chapters.len() == 1 { "" } else { "s" }, scenes, if scenes == 1 { "" } else { "s" });
+    if let Some((open, closed)) = comment_counts(&root) {
+        println!("{open} open comment{}, {closed} closed (resources/comments.yaml, read only).", if open == 1 { "" } else { "s" });
+    }
     let ai = exchange::read_all(&root);
     if ai.lock.is_some() {
         println!("A lock is set (resources/ai/lock.yaml).");
@@ -799,6 +811,39 @@ mod tests {
     use tempfile::tempdir;
 
     const CHAPTER: &str = "# Chapitre 2 – La traversée\n\n## -3- La tempête\n\nLe vent tourna. Aldric sentit la *mer* changer sous la coque, comme une bête qui se réveille, et il serra la barre.\n\nLes vagues montaient déjà plus haut que le pont.\n\n* * *\n\n## -4- La tempête\n\nAutre scène du même nom.\n";
+
+    #[test]
+    fn the_comments_are_counted_open_and_closed_and_none_without_the_file() {
+        let dir = tempdir().unwrap();
+        assert_eq!(comment_counts(dir.path()), None);
+        let resources = dir.path().join("resources");
+        std::fs::create_dir_all(&resources).unwrap();
+        std::fs::write(
+            resources.join("comments.yaml"),
+            "version: 1
+comments:
+  - id: a
+    by: Marie
+    body: x
+    file: 01.md
+    scene: s
+  - id: b
+    by: Paul
+    body: y
+    file: 01.md
+    scene: s
+    done: true
+    replies:
+      - id: c
+        by: Marie
+        body: z
+",
+        )
+        .unwrap();
+        assert_eq!(comment_counts(dir.path()), Some((1, 1)));
+        std::fs::write(resources.join("comments.yaml"), "pas du yaml : [").unwrap();
+        assert_eq!(comment_counts(dir.path()), None);
+    }
 
     #[test]
     fn a_line_nbsp_is_an_empty_paragraph() {

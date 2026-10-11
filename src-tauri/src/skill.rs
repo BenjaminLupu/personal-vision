@@ -57,6 +57,15 @@ mod tests {
     }
 
     #[test]
+    fn the_skill_teaches_that_the_comments_are_read_and_never_written() {
+        let (skill, formats) = (FILES[0].1, FILES[1].1);
+        assert!(skill.contains("## The comments"));
+        assert!(skill.contains("never write, answer, close or delete one"));
+        assert!(skill.contains("nothing in `resources/comments.yaml`"));
+        assert!(formats.contains("## comments.yaml (read only)"));
+    }
+
+    #[test]
     fn the_skill_name_is_valid_for_claude() {
         // lowercase letters, digits and hyphens only, and not the reserved words
         assert!(FOLDER.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'));
