@@ -1,5 +1,34 @@
 # PersonalVision — release notes
 
+## 0.1.9 — test build (12 October 2026)
+
+Tenth test build of the portable program, delivered as **`PersonalVision - 0.1.9.exe`** (Windows). This one is about **revising directly in PersonalVision**, like Claude or a reader in Word does. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.1.8
+
+- **The mode "Propose changes"** (switch at the top of the **Changes** tab, off by default; a dot on the icon of the tab says that it is on, and it is kept for each project on this computer):
+  - With the mode **on**, what you type does **not change the chapter files**: it is compared with their text, word by word, and what differs becomes **proposals**, of the same kind as Claude's and those of a Word document, in the Changes tab (**"By Name (PersonalVision)"**), to accept or refuse one by one or all at once.
+  - In the text they are drawn as in Word: what was put in is in **green**, what was taken out stays there, **struck through in red**; a paragraph put in is green, a paragraph taken out stays, struck through. A bar in the margin and the small ✓ / ✗ buttons are there as for Claude's proposals.
+  - **Titles** (scene, chapter, book) and the **text of the footnotes** are followed too; **Search and replace** (replace all) makes proposals; **Ctrl+Z** takes back the typing and updates the proposal.
+  - With the mode **off**, the proposals **stay** (to accept or refuse) and what you type changes the text again. **Claude's proposals are never typed over**: they always wait for you, whatever the mode.
+  - **Export (.docx)**: a third box, **"n proposals made in PersonalVision"**, puts them in the Word document as tracked changes, signed "Name (PersonalVision)".
+- **The folder of the exchange is renamed**: `resources/ai/` is now **`resources/revisions/`** (it holds the proposals of Claude, of the readers and of the author). A project made before is moved when it is opened.
+- **Save and Cancel** are links, as when a message is edited, when a **comment** is written, and the same two links (with the bin only once the note is saved) when a **note** is made.
+- **The preview of a note** (the pointer resting on its number) says **"Click to edit"**.
+
+### Good to know
+
+- **To re-import**: **the skill has changed** (the folder `resources/revisions/`): save it again from the Claude tab and import it again in Claude Desktop. A Claude that still works with the old skill writes in `resources/ai/`: the application moves it when the project is opened again, but it is better to update the skill.
+- A project that was open with the mode on keeps its proposals in `resources/revisions/proposals/` (a batch named `…-pv-….yaml`): another computer that synchronises the project shows them as proposals of a reader.
+
+### Known limits
+
+- **Bold and italic alone are not followed**: a passage that you only put in bold is written as it is; the words that you type in bold keep their bold in the proposal.
+- **A scene that has no text yet** is written as it is (there is nothing to propose against); **the call of a footnote** put in or taken out is written as it is, and **paragraphs put in or taken out in a footnote** too (only the changes inside a paragraph of a note are proposals).
+- **Comments**: erasing a commented passage does not delete its comment while the proposal waits; a comment cannot be made on text that is itself a proposal (accept or refuse it first).
+- **Checked by hand in this build**: the mode on a project of a few scenes, in the text, the titles and a note, with the export opened in Word. A long novel with several hundred proposals has not been tried.
+- The limits listed under 0.1.1 to 0.1.8 still apply, except those that were lifted.
+
 ## 0.1.8 — test build (11 October 2026)
 
 Ninth test build of the portable program, delivered as **`PersonalVision - 0.1.8.exe`** (Windows). This one is about **comments** (in the project, to and from Word, and read by Claude), the **notes tab**, a **lighter interface**, and an **export that follows a Word template of the project**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
