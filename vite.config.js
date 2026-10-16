@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { sveltekit } from "@sveltejs/kit/vite";
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
@@ -8,7 +8,8 @@ export default defineConfig(() => ({
   plugins: [sveltekit()],
 
   // the tests see a system that speaks French (see src/test-setup.ts)
-  test: { setupFiles: ["./src/test-setup.ts"] },
+  // (the worktrees that Claude sessions make under .claude/ have no node_modules: their copies of the tests must not run here)
+  test: { setupFiles: ["./src/test-setup.ts"], exclude: [...configDefaults.exclude, ".claude/**"] },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
