@@ -383,6 +383,8 @@
 
 <div class="side-head">
   <span class="label">{t("Navigation")}</span>
+  <!-- go to the marker "where I am" (B45), when there is one: one of the buttons of the actions (app.css) -->
+  {#if bookmark.place}<button class="round-btn xs" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={() => void revealBookmark()}><Icon name="target" size={13} /></button>{/if}
 </div>
 <div class="tree" ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop} oncontextmenu={addMenu} role="presentation">
   {#if doc.project}
@@ -430,6 +432,7 @@
           <span class="name">{doc.chapterTitle(c)}</span>
         {/if}
         {#if c.raw}
+          {#if c.scenes.some((x) => x.id === bookmark.place?.sceneId)}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="target" size={13} /></button>{/if}
           {#if counters.shown.search && search.perChapter.get(c.id)}<span class="badge">{search.perChapter.get(c.id)}</span>{/if}
         {:else if c.unloaded}
           <Icon name="cloud-off" size={16} />
@@ -469,7 +472,7 @@
                 <span class="name">*</span>
               {:else if isRaw(s)}
                 <span class="name">{excerpt(s.paragraphs) || t("Raw text")}</span>
-                {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}></button>{/if}
+                {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="target" size={13} /></button>{/if}
                 {#if counters.shown.notes && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
                 {#if counters.shown.search && search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
                 {#if counters.shown.comments && comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
@@ -489,7 +492,7 @@
               {:else}
                 <span class="name">{s.title}</span>
               {/if}
-              {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}></button>{/if}
+              {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="target" size={13} /></button>{/if}
               {#if counters.shown.notes && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
               {#if counters.shown.search && search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
               {#if counters.shown.comments && comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
@@ -518,7 +521,7 @@
   .counters-btn {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 4px; /* the chevron sits against the label; the whole bar stays the button */
     width: 100%;
     padding: 6px 12px;
     font-size: 12px;
@@ -535,7 +538,7 @@
   .side-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 8px; /* the button of the marker sits against the label */
     padding: 6px 8px 6px 12px;
     border-bottom: 1px solid var(--border);
     height: 38px;
@@ -694,19 +697,16 @@
   }
   /* the marker "where I am" (B45): a plain blue dot, as in the margin of the page */
   .row .bm-badge {
-    width: 11px;
-    height: 11px;
+    display: inline-grid;
+    width: 13px;
+    height: 13px;
     padding: 0;
     margin-left: 6px;
     border: none;
-    border-radius: 50%;
-    background: var(--marker);
+    background: none;
+    color: var(--marker-hover); /* always the strong blue: no change under the pointer */
     flex: none;
     cursor: pointer;
-    transition: background 0.12s;
-  }
-  .row .bm-badge:hover {
-    background: var(--marker-hover);
   }
   .row .badge.chg {
     background: var(--chg);

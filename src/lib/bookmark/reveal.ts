@@ -1,5 +1,5 @@
 // Takes the page to the marker "where I am" (BACKLOG.md, B45): mounts its chapter, puts the cursor at the point and the line in the
-// middle of the screen. Used by the shortcut, the menu, the dot of the navigation, and when the project is opened.
+// middle of the screen. Used by the shortcut, the menu, the target of the navigation and of its header, and when the project is opened.
 import { tick } from "svelte";
 import { TextSelection } from "prosemirror-state";
 import { doc } from "$lib/stores/document.svelte";
@@ -34,6 +34,27 @@ export async function revealBookmark(options: { focus?: boolean } = {}): Promise
     const page = editor?.getBoundingClientRect();
     if (editor && page) editor.scrollBy({ top: middle.top - (page.top + page.height / 2), behavior: "instant" });
     doc.setCurrentScene(place.sceneId);
+    // the navigation goes to the row of the marker too: the reading mark is set there, as a click in the navigation does (a raw text that is a
+    // file of its own has only the row of its chapter)
+    const rowId = owner.raw ? owner.id : place.sceneId;
+    // when the row of the marker is not in view in the navigation, the list scrolls to put it in the middle of its height, as far as the
+    // list allows (it is asked before the reading mark is moved: the navigation follows that mark by itself, to the nearest edge)
+    const row = document.querySelector(`[data-row-id="${CSS.escape(rowId)}"]`);
+    const list = row?.closest(".tree") as HTMLElement | null;
+    const hidden = (() => {
+      if (!row || !list) return false;
+      const r = row.getBoundingClientRect();
+      const l = list.getBoundingClientRect();
+      return r.top < l.top || r.bottom > l.bottom;
+    })();
+    doc.readingId = rowId;
+    doc.readingPinned = true;
+    await tick();
+    if (hidden && row && list) {
+      const r = row.getBoundingClientRect();
+      const l = list.getBoundingClientRect();
+      list.scrollTop += r.top + r.height / 2 - (l.top + l.height / 2);
+    }
     await new Promise((r) => setTimeout(r, 100));
     return true;
   } finally {

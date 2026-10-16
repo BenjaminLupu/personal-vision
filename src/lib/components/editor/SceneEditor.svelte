@@ -321,7 +321,7 @@
     outline-offset: 2px;
     border-radius: 2px;
   }
-  /* the marker "where I am" (B45): a plain blue dot in the left margin of the page, at the height of the line; the anchor takes no room */
+  /* the marker "where I am" (B45): a blue target in the left margin of the page, at the height of the line; the anchor takes no room */
   .scene-editor :global(.bm-anchor) {
     display: inline-block;
     width: 0;
@@ -330,17 +330,21 @@
   }
   .scene-editor :global(.bm-dot) {
     position: absolute;
-    left: -58px;
-    width: 15px;
-    height: 15px;
-    margin-top: -0.75em;
-    border-radius: 50%;
-    background: var(--marker);
+    left: -53px;
+    width: 18px;
+    height: 18px;
+    margin-top: -0.7em;
+    color: var(--marker);
     cursor: pointer;
-    transition: background 0.12s;
+    transition: color 0.12s;
+  }
+  .scene-editor :global(.bm-dot svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
   .scene-editor :global(.bm-dot:hover) {
-    background: var(--marker-hover);
+    color: var(--marker-hover);
   }
   /* the call of a footnote: its number, small and raised, with a wider zone to hit */
   .scene-editor :global(.fn-ref) {
