@@ -2,6 +2,7 @@
 
 ## Next build (not delivered yet)
 
+- **The frame of a raw text** is lighter: shorter dashes, square corners, and a small inner margin (6 px instead of 14 px above and 18 px at the sides). The frame goes out into the margins of the sheet by as much as its inner margin, so the text of a raw text has exactly the width of the other paragraphs.
 - **The Bold button** of the Formatting tab shows **B** when the interface is in English (it showed the French **G** in both languages).
 
 ## 0.1.9 — test build (12 October 2026)

@@ -247,7 +247,7 @@
             </button>
           </div>
         {:else if isRaw(s)}
-          <!-- a raw text (B27): text that is not in a chapter or a scene yet; no title, no number, only a thin rounded line around it -->
+          <!-- a raw text (B27): text that is not in a chapter or a scene yet; no title, no number, only a thin dashed line around it -->
           <div class="raw-box" id="sc-{s.id}">
             <svg class="raw-frame" aria-hidden="true"><rect /></svg>
             {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}:${revise.stamp(s.id)}`}
@@ -384,10 +384,11 @@
   }
   .raw-box {
     position: relative;
-    margin: 22px 0 14px;
-    padding: 14px 18px 2px;
+    /* the frame goes out into the margins of the sheet by as much as its padding: the text keeps the width of the other paragraphs */
+    margin: 22px -6px 14px;
+    padding: 6px;
   }
-  /* the line is drawn, not made with a border, to choose the length of its dashes: a rounded frame of long dashes */
+  /* the line is drawn, not made with a border, to choose the length of its dashes: a square frame of short dashes */
   .raw-frame {
     position: absolute;
     inset: 0;
@@ -400,12 +401,10 @@
     y: 0.5px;
     width: calc(100% - 1px);
     height: calc(100% - 1px);
-    rx: 12px;
-    ry: 12px;
     fill: none;
     stroke: color-mix(in srgb, var(--faint) 65%, var(--paper));
     stroke-width: 1px;
-    stroke-dasharray: 10 6;
+    stroke-dasharray: 4 3;
   }
   .asterism {
     position: relative;
