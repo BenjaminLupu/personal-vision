@@ -787,7 +787,7 @@ PersonalVision is young. What it does not do yet, or does only partly, is listed
 **The program**
 
 - The **theme choice is not remembered** between sessions.
-- Programs are **not signed**: Windows may show a warning the first time you run the file. This guide describes the Windows build. A **macOS build** (Apple-silicon Macs only, also unsigned) was made for 0.1.9: see [INSTALL-MAC.md](INSTALL-MAC.md); on a Mac, read Ctrl as Cmd.
+- Programs are **not signed**: Windows may show a warning the first time you run the file. This guide describes the Windows build. A **macOS build** (Apple-silicon Macs only, also unsigned) exists for 0.2.0: see [INSTALL-MAC.md](INSTALL-MAC.md); on a Mac, read Ctrl as Cmd.
 - The interface exists in **English and French**; the English has not been proofread by a native speaker. The language of the *text* can be English or French only.
 - **Spell checking** depends on the languages installed in Windows.
 - There is **no built-in help and no "About" window** — this guide is the documentation.

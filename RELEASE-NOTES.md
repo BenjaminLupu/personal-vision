@@ -17,7 +17,7 @@ Eleventh test build of the portable program, delivered as **`PersonalVision - 0.
 - **The skill has not changed**: no need to import it again in Claude Desktop.
 - **Nothing changes in the files of a project**: a project made or used with 0.1.9 opens as it is (the marker is still `resources/bookmark.yaml`).
 - **The Windows description of the program** says "PersonalVision - 0.2.0" (hover the `.exe` in Explorer).
-- **A user guide** in English, with screenshots, is in the repository: `docs/USER-GUIDE.md`. A macOS build was made for 0.1.9 only (see `docs/INSTALL-MAC.md`); none for 0.2.0.
+- **A user guide** in English, with screenshots, is in the repository: `docs/USER-GUIDE.md`. A macOS build is made by hand on GitHub (see `docs/INSTALL-MAC.md`): there is one for 0.2.0.
 - The limits listed under 0.1.1 to 0.1.9 still apply, except those that were lifted.
 
 ## 0.1.9 — test build (12 October 2026)
