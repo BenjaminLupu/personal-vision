@@ -78,7 +78,7 @@
       aria-label={t("Bold")}
       disabled={exchange.locked}
       onmousedown={keepFocus}
-      onclick={() => format("strong")}>G</button
+      onclick={() => format("strong")}>{t("B")}</button
     >
     <button
       class="format-btn"

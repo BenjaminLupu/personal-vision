@@ -90,6 +90,9 @@ msgstr "Astérisme"
 msgid "Author"
 msgstr "Auteur"
 
+msgid "B"
+msgstr "G"
+
 msgid "Before"
 msgstr "Avant"
 
