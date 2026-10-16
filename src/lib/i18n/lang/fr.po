@@ -1855,3 +1855,21 @@ msgid "{n} proposal made in PersonalVision"
 msgid_plural "{n} proposals made in PersonalVision"
 msgstr[0] "{n} proposition faite dans PersonalVision"
 msgstr[1] "{n} propositions faites dans PersonalVision"
+
+msgid "Where I am: the project opens here. Double-click to take it off."
+msgstr "Où j’en suis : le projet s’ouvre ici. Double-cliquez pour l’enlever."
+
+msgid "Where I am: go to the marker"
+msgstr "Où j’en suis : aller au repère"
+
+msgid "Go to the marker"
+msgstr "Aller au repère"
+
+msgid "Open at the marker"
+msgstr "Ouvrir au repère"
+
+msgid "The project opens where the marker “where I am” is: a double click in the left margin of the page puts it."
+msgstr "Le projet s’ouvre là où est le repère « où j’en suis » : un double clic dans la marge gauche de la page le pose."
+
+msgid "This text is a proposed change: accept or refuse it before putting the marker there."
+msgstr "Ce texte est une modification proposée : acceptez-la ou refusez-la avant d’y poser le repère."

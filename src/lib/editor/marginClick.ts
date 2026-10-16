@@ -42,3 +42,20 @@ export function marginClick(e: MouseEvent, scroller: HTMLElement, paper: HTMLEle
   getSelection()?.collapse(title, atEnd ? title.childNodes.length : 0);
   return true;
 }
+
+/**
+ * A double click in the left margin of the page, at the height of a line of the text of a scene (the marker "where I am", B45): the
+ * editor of the scene and the position of the end of that line. Null when it is not there (right margin, text, title, scroll bar).
+ */
+export function marginPoint(e: MouseEvent, scroller: HTMLElement, paper: HTMLElement): { view: NonNullable<ReturnType<typeof activeEditor.viewAtHeight>>; pos: number } | null {
+  if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return null;
+  if (e.target !== scroller && e.target !== paper) return null;
+  if (e.clientX >= scroller.getBoundingClientRect().left + scroller.clientWidth) return null;
+  const box = paper.getBoundingClientRect();
+  if (e.clientX >= box.left + box.width / 2) return null;
+  const view = activeEditor.viewAtHeight(e.clientY);
+  if (!view) return null;
+  const r = view.dom.getBoundingClientRect();
+  const hit = view.posAtCoords({ left: r.right - 2, top: Math.min(Math.max(e.clientY, r.top + 1), r.bottom - 1) });
+  return hit ? { view, pos: hit.pos } : null;
+}

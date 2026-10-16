@@ -4,6 +4,8 @@
   import Icon from "$lib/components/Icon.svelte";
   import { doc, type Chapter } from "$lib/stores/document.svelte";
   import { revise } from "$lib/stores/revise.svelte";
+  import { bookmark } from "$lib/stores/bookmark.svelte";
+  import { revealBookmark } from "$lib/bookmark/reveal";
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
@@ -467,6 +469,7 @@
                 <span class="name">*</span>
               {:else if isRaw(s)}
                 <span class="name">{excerpt(s.paragraphs) || t("Raw text")}</span>
+                {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}></button>{/if}
                 {#if counters.shown.notes && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
                 {#if counters.shown.search && search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
                 {#if counters.shown.comments && comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
@@ -486,6 +489,7 @@
               {:else}
                 <span class="name">{s.title}</span>
               {/if}
+              {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}></button>{/if}
               {#if counters.shown.notes && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
               {#if counters.shown.search && search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
               {#if counters.shown.comments && comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
@@ -687,6 +691,22 @@
     background: color-mix(in srgb, var(--warn) 22%, var(--surface));
     color: var(--text);
     margin-left: 4px;
+  }
+  /* the marker "where I am" (B45): a plain blue dot, as in the margin of the page */
+  .row .bm-badge {
+    width: 11px;
+    height: 11px;
+    padding: 0;
+    margin-left: 6px;
+    border: none;
+    border-radius: 50%;
+    background: var(--marker);
+    flex: none;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .row .bm-badge:hover {
+    background: var(--marker-hover);
   }
   .row .badge.chg {
     background: var(--chg);

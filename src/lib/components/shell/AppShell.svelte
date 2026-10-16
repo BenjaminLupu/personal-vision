@@ -13,6 +13,7 @@
   import Paper from "$lib/components/editor/Paper.svelte";
   import { commentSelection } from "$lib/comments/compose";
   import { toggleNotesTab } from "$lib/editor/noteTab";
+  import { revealBookmark } from "$lib/bookmark/reveal";
   import NoteBubble from "$lib/components/editor/NoteBubble.svelte";
   import ImportDialog from "./ImportDialog.svelte";
   import ExportDialog from "./ExportDialog.svelte";
@@ -103,6 +104,12 @@
       // Ctrl+Alt+M: a comment on the selection (or on the title where the cursor is)
       e.preventDefault();
       commentSelection();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === "r") {
+      // Ctrl+Alt+R: the page goes to the marker "where I am"
+      e.preventDefault();
+      void revealBookmark();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === "n") {

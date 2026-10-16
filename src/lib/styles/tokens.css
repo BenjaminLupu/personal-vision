@@ -25,6 +25,9 @@
   --ins-text: #12864a;
   --chg: #4a6bc2;
   --chg-soft: #e1e8f8;
+  /* the marker "where I am" (B45): its dot is pale, and darker under the pointer (on the dark theme, the plain blue: a darker one would not be seen) */
+  --marker: color-mix(in srgb, var(--chg) 45%, transparent);
+  --marker-hover: #0d3562;
   --warn: #a86a12;
   /* footnotes: the call in the text, the label of the note and the count in the navigation (violet: apart from the
      clay accent, the yellow of the search and the blue of the modifications) */
@@ -70,6 +73,7 @@
   --ins-text: #4fd88d;
   --chg: #8aa4ee;
   --chg-soft: #2b3552;
+  --marker-hover: #8aa4ee;
   --warn: #e0b45c;
   --note: #b79be6;
   --note-soft: #3a2f4d;

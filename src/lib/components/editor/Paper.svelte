@@ -14,7 +14,8 @@
   import { splitPath } from "$lib/project/recent";
   import { runStructure } from "$lib/project/structure";
   import { isAsterism, isRaw } from "$lib/project/scenes";
-  import { marginClick } from "$lib/editor/marginClick";
+  import { marginClick, marginPoint } from "$lib/editor/marginClick";
+  import { placeBookmark } from "$lib/bookmark/place";
   import { exchange } from "$lib/stores/exchange.svelte";
   import { revise } from "$lib/stores/revise.svelte";
   import * as api from "$lib/project/api";
@@ -162,6 +163,17 @@
     // in the margin of the page the cursor goes to the start or the end of the line at the height of the click
     const paper = editorEl?.querySelector<HTMLElement>(".paper");
     if (editorEl && paper && marginClick(e, editorEl, paper)) e.preventDefault();
+    // (the second press of a double click in the left margin selects nothing: the double click puts the marker)
+    else if (e.detail > 1 && editorEl && paper && marginPoint(e, editorEl, paper)) e.preventDefault();
+  }}
+  ondblclick={(e) => {
+    // a double click in the left margin of the page: the marker "where I am" is put at the end of that line
+    const paper = editorEl?.querySelector<HTMLElement>(".paper");
+    const hit = editorEl && paper ? marginPoint(e, editorEl, paper) : null;
+    if (hit) {
+      e.preventDefault();
+      placeBookmark(hit.view, hit.pos);
+    }
   }}
   onkeydown={(e) => SCROLL_KEYS.includes(e.key) && unpin()}
 >

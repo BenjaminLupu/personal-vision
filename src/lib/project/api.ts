@@ -74,6 +74,8 @@ export const exportDocx = (path: string, model: unknown) => invoke<void>("export
 /** The comments of the project: the text of `resources/comments.yaml` (null: there is none). */
 export const readComments = () => invoke<string | null>("read_comments");
 export const writeComments = (text: string) => invoke<void>("write_comments", { text });
+export const readBookmark = () => invoke<string | null>("read_bookmark");
+export const writeBookmark = (text: string) => invoke<void>("write_bookmark", { text });
 
 /** The Word template of the project: its styles and the text of the file of the roles (null: no template). */
 export type ExportTemplateInfo = { styles: { id: string; name: string; kind: string; basedOn?: string | null; numbered: boolean }[]; roles: string | null };

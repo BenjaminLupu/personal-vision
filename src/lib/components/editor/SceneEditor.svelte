@@ -20,6 +20,9 @@
   import { searchPlugin } from "$lib/editor/searchPlugin";
   import { changesPlugin } from "$lib/editor/changesPlugin";
   import { revisionPlugin, sceneMap } from "$lib/editor/revisionPlugin";
+  import { bookmarkPlugin } from "$lib/editor/bookmarkPlugin";
+  import { bookmarkRange, reconcileBookmark } from "$lib/editor/bookmarkMarks";
+  import { bookmark } from "$lib/stores/bookmark.svelte";
   import { revise } from "$lib/stores/revise.svelte";
   import { commentsPlugin } from "$lib/editor/commentsPlugin";
   import { commentRanges, reconcileMarks } from "$lib/editor/commentMarks";
@@ -67,6 +70,18 @@
     void comments.located;
     void comments.list;
     reconcile();
+  });
+  // The marker "where I am" (B45): its mark is put in from the store, and the editor holds it while the text is typed in.
+  let marked = false;
+  function reconcileMarker() {
+    if (!editor || typing) return;
+    const tr = reconcileBookmark(editor.state, bookmark.wantedIn(sceneId), sceneMap(editor.state));
+    if (tr) editor.dispatch(tr);
+    marked = !!bookmarkRange(editor.state.doc);
+  }
+  $effect(() => {
+    void bookmark.located;
+    reconcileMarker();
   });
   $effect(() => {
     void comments.list;
@@ -126,6 +141,7 @@
           searchPlugin(sceneId),
           changesPlugin(sceneId),
           revisionPlugin(sceneId),
+          bookmarkPlugin(),
           commentsPlugin(),
           notesPlugin(sceneId),
           keymap({
@@ -151,7 +167,7 @@
         const next = view.state.apply(tr);
         view.updateState(next);
         // (the marks of the comments that are put in or taken off are not typing)
-        if (tr.docChanged && !tr.getMeta("commentMarks")) {
+        if (tr.docChanged && !tr.getMeta("commentMarks") && !tr.getMeta("bookmarkMarks")) {
           typing = true;
           clearTimeout(pending);
           pending = setTimeout(sync, SYNC_MS);
@@ -213,6 +229,7 @@
 
     editor = view;
     reconcile(); // the passages of the comments of this scene
+    reconcileMarker();
 
     function sync() {
       clearTimeout(pending);
@@ -228,6 +245,8 @@
       doc.setSceneBlocks(sceneId, blocks);
       // where the passages are now: the comments follow them, and one whose passage was erased goes (undoing brings it back)
       held = comments.syncScene(sceneId, commentRanges(view.state.doc), held);
+      // and the marker "where I am": it follows its line, and goes with it
+      marked = bookmark.follow(sceneId, bookmarkRange(view.state.doc), marked);
     }
 
     activeEditor.register(sceneId, view, () => {
@@ -301,6 +320,27 @@
     outline: 1px solid color-mix(in srgb, var(--chg) 45%, transparent);
     outline-offset: 2px;
     border-radius: 2px;
+  }
+  /* the marker "where I am" (B45): a plain blue dot in the left margin of the page, at the height of the line; the anchor takes no room */
+  .scene-editor :global(.bm-anchor) {
+    display: inline-block;
+    width: 0;
+    height: 0;
+    text-indent: 0;
+  }
+  .scene-editor :global(.bm-dot) {
+    position: absolute;
+    left: -58px;
+    width: 15px;
+    height: 15px;
+    margin-top: -0.75em;
+    border-radius: 50%;
+    background: var(--marker);
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .scene-editor :global(.bm-dot:hover) {
+    background: var(--marker-hover);
   }
   /* the call of a footnote: its number, small and raised, with a wider zone to hit */
   .scene-editor :global(.fn-ref) {

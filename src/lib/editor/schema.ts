@@ -61,6 +61,13 @@ export const schema = new Schema({
     // The passage of a comment (BACKLOG.md, B32): a mark that lives in the editor only, never in the files. It makes the editor follow
     // the passage while it is typed in (retouched: the comment stays; erased: it goes; undone: it comes back with the text). Several
     // comments can lie on the same words, and typing at the end of a passage does not extend it.
+    // The marker "where I am" (BACKLOG.md, B45): on the character before the point, so that the editor follows it while the text is typed
+    // in; a mark of the editor only, never in the files. The dot is drawn beside the line by a plugin.
+    bookmark: {
+      inclusive: false,
+      excludes: "",
+      toDOM: () => ["span", { class: "bm" }, 0]
+    },
     comment: {
       attrs: { id: {} },
       inclusive: false,

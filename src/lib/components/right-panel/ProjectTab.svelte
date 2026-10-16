@@ -4,6 +4,7 @@
   import { TEXT_LANGUAGES } from "$lib/project/meta";
   import Icon from "$lib/components/Icon.svelte";
   import { toast } from "$lib/stores/toast.svelte";
+  import { bookmark } from "$lib/stores/bookmark.svelte";
   import * as api from "$lib/project/api";
   import { splitPath } from "$lib/project/recent";
   import { conformance, guessRoles, parseRoles, resolveTemplate, serializeRoles, templateName } from "$lib/export/template";
@@ -136,6 +137,23 @@
       title={usable ? (doc.spellcheck ? t("Turn spell checking off") : t("Turn spell checking on")) : t("Open a project to set its options")}
       disabled={!usable}
       onclick={() => doc.setSpellcheck(!doc.spellcheck)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+
+  <div class="option">
+    <div class="option-text">
+      <span id="opt-resume" class="option-label">{t("Open at the marker")}</span>
+      <span class="option-hint">{t("The project opens where the marker “where I am” is: a double click in the left margin of the page puts it.")}</span>
+    </div>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={bookmark.resume}
+      aria-labelledby="opt-resume"
+      disabled={!usable}
+      onclick={() => bookmark.setResume(!bookmark.resume)}
     >
       <span class="knob"></span>
     </button>

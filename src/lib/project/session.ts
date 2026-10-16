@@ -24,6 +24,8 @@ import { filenameFor } from "./plan";
 import { clearGlobalUndo } from "$lib/search/apply";
 import { exchange } from "$lib/stores/exchange.svelte";
 import { revise } from "$lib/stores/revise.svelte";
+import { bookmark } from "$lib/stores/bookmark.svelte";
+import { revealBookmark } from "$lib/bookmark/reveal";
 import { directEdits } from "$lib/stores/directEdits.svelte";
 import { comments } from "$lib/stores/comments.svelte";
 import { rightTabs } from "$lib/stores/rightTabs.svelte";
@@ -62,10 +64,14 @@ async function load(info: api.ProjectInfo) {
   revise.reset();
   directEdits.clear();
   comments.reset();
+  bookmark.reset();
   await exchange.refresh().catch(() => {}); // what Claude left or is doing
   revise.load(info.path); // the mode "Propose changes" of this project, on this computer
   await comments.load();
+  await bookmark.load(info.path); // the marker "where I am"
   const unreadable = chapters.filter((c) => c.note).length;
+  // the project opens where the marker is (unless the author turned it off for this project)
+  if (bookmark.resume && bookmark.place) void revealBookmark();
   if (warning) toast.show(warning);
   else if (unreadable) toast.show(tn(unreadable, "{n} chapter cannot be read (not a UTF-8 file?).", "{n} chapters cannot be read (not UTF-8 files?)."));
 }
@@ -228,6 +234,7 @@ export async function closeProject() {
   revise.reset();
   directEdits.clear();
   comments.reset();
+  bookmark.reset();
 }
 
 /** Folds a change made outside the app into the open project. */

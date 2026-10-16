@@ -11,6 +11,8 @@
   import { save } from "$lib/stores/save.svelte";
   import { exportDocx } from "$lib/export/run";
   import { importRevisions } from "$lib/import/revisionsRun";
+  import { bookmark } from "$lib/stores/bookmark.svelte";
+  import { revealBookmark } from "$lib/bookmark/reveal";
 
   /** The item that imports the tracked changes of a returned Word document is hidden for now (the import of a document does it too). */
   const SHOW_REVISIONS_IMPORT = false;
@@ -193,6 +195,15 @@
     >
       {t("Tabs")}<span class="kbd"><Icon name="right" size={14} /></span>
     </button>
+    <button
+      class="item"
+      class:disabled={!bookmark.place}
+      disabled={!bookmark.place}
+      onclick={() => {
+        mainMenu.close();
+        void revealBookmark();
+      }}>{t("Go to the marker")}<span class="kbd">Ctrl+Alt+R</span></button
+    >
     <hr />
     <button
       class="item"

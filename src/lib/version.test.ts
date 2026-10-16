@@ -16,4 +16,13 @@ describe("the version of the program", () => {
     expect(fromPackage).toBe(fromTauri);
     expect(fromCargo).toBe(fromTauri);
   });
+
+  // What Windows says of the file when the pointer rests on it (its description) comes from the name of the product:
+  // "PersonalVision - dév" for the development build, "PersonalVision - <version>" for the packaged one (scripts/package.mjs).
+  it("says its version in its Windows description when it is packaged, and 'dév' in development", () => {
+    const conf = JSON.parse(read("src-tauri/tauri.conf.json")) as { productName: string; mainBinaryName: string };
+    expect(conf.productName).toBe("PersonalVision - dév");
+    expect(conf.mainBinaryName).toBe("personal-vision"); // (the built file keeps its name, and so does the data folder)
+    expect(read("scripts/package.mjs")).toContain("`PersonalVision - ${version}`");
+  });
 });
