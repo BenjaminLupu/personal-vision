@@ -1,5 +1,9 @@
 # PersonalVision — release notes
 
+## Next build (not delivered yet)
+
+- **The Bold button** of the Formatting tab shows **B** when the interface is in English (it showed the French **G** in both languages).
+
 ## 0.1.9 — test build (12 October 2026)
 
 Tenth test build of the portable program, delivered as **`PersonalVision - 0.1.9.exe`** (Windows). This one is about **revising directly in PersonalVision**, like Claude or a reader in Word does. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
