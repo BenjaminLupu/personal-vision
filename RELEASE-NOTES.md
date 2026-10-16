@@ -1,12 +1,24 @@
 # PersonalVision — release notes
 
-## Next build (not delivered yet)
+## 0.2.0 — test build (16 October 2026)
+
+Eleventh test build of the portable program, delivered as **`PersonalVision - 0.2.0.exe`** (Windows). It makes the **marker "where I am"** a target with its own button, lightens the **frame of the raw texts**, fixes the **Bold button** in English, and comes with a **user guide in English**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.1.9
 
 - **The marker "where I am" is a target** (the icon of the target buttons of the tabs) instead of a dot: pale blue in the text and darker under the pointer, **always the strong blue** in the navigation (no change under the pointer), and a clearer blue in the **dark theme**, where the pale one was hardly seen. It is a little closer to the text than the dot was.
 - **A target button in the header of the navigation**, against the label *Navigation*, goes to the marker (it is there only while there is a marker). The chevron of the foot is now against the label *Counters*. A **raw text that is a file of its own** shows the target too.
 - **Going to the marker also moves the navigation**: its row is put in the middle of the list when it was out of view.
 - **The frame of a raw text** is lighter: shorter dashes, square corners, and a small inner margin (6 px instead of 14 px above and 18 px at the sides). The frame goes out into the margins of the sheet by as much as its inner margin, so the text of a raw text has exactly the width of the other paragraphs.
 - **The Bold button** of the Formatting tab shows **B** when the interface is in English (it showed the French **G** in both languages).
+
+### Good to know
+
+- **The skill has not changed**: no need to import it again in Claude Desktop.
+- **Nothing changes in the files of a project**: a project made or used with 0.1.9 opens as it is (the marker is still `resources/bookmark.yaml`).
+- **The Windows description of the program** says "PersonalVision - 0.2.0" (hover the `.exe` in Explorer).
+- **A user guide** in English, with screenshots, is in the repository: `docs/USER-GUIDE.md`. A macOS build was made for 0.1.9 only (see `docs/INSTALL-MAC.md`); none for 0.2.0.
+- The limits listed under 0.1.1 to 0.1.9 still apply, except those that were lifted.
 
 ## 0.1.9 — test build (12 October 2026)
 
