@@ -2,6 +2,9 @@
 
 ## Next build (not delivered yet)
 
+- **The marker "where I am" is a target** (the icon of the target buttons of the tabs) instead of a dot: pale blue in the text and darker under the pointer, **always the strong blue** in the navigation (no change under the pointer), and a clearer blue in the **dark theme**, where the pale one was hardly seen. It is a little closer to the text than the dot was.
+- **A target button in the header of the navigation**, against the label *Navigation*, goes to the marker (it is there only while there is a marker). The chevron of the foot is now against the label *Counters*. A **raw text that is a file of its own** shows the target too.
+- **Going to the marker also moves the navigation**: its row is put in the middle of the list when it was out of view.
 - **The frame of a raw text** is lighter: shorter dashes, square corners, and a small inner margin (6 px instead of 14 px above and 18 px at the sides). The frame goes out into the margins of the sheet by as much as its inner margin, so the text of a raw text has exactly the width of the other paragraphs.
 - **The Bold button** of the Formatting tab shows **B** when the interface is in English (it showed the French **G** in both languages).
 

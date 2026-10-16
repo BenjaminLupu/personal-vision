@@ -560,15 +560,16 @@ PersonalVision is made to live in a folder synchronised by OneDrive (or any simi
 
 ### 8.2 The marker "where I am"
 
-A double-click in the **left margin** of the page, beside a line, drops a small **dot** there: your bookmark, to pick the work up where you left it.
+A double-click in the **left margin** of the page, beside a line, drops a small **target** there: your bookmark, to pick the work up where you left it.
 
-![A marker dot in the left margin beside a line](images/marker.png)
+![The marker, a target in the left margin beside a line](images/marker.png)
 
 *Figure 21 — The marker, in the left margin.*
 
-- **There is one marker at a time**: a new double-click moves it. Double-click the dot to remove it.
+- **There is one marker at a time**: a new double-click moves it. Double-click the target to remove it. It is pale blue in the text, and turns darker under the pointer (clearer in the dark theme).
 - **It follows the text** as you write, and disappears if the character it sits on is erased (it comes back with Ctrl+Z).
-- **It is also shown in the navigation panel**, beside the scene that holds it; click it to go there. **Ctrl+Alt+R** or **Menu › Go to the marker** takes the page to it.
+- **It is also shown in the navigation panel**, beside the scene (or the raw text) that holds it, always in the same strong blue; click it to go there. While there is a marker, a **target button** also appears in the header of the panel, right after the word NAVIGATION.
+- **Ctrl+Alt+R**, **Menu › Go to the marker** and these two targets take the page to it; the navigation scrolls to its row too (centred, when the row was out of view).
 - **The project opens at the marker** the next time you open it, when the option **Open at the marker** of the Project tab is on (it is, by default; the choice is remembered per project on this computer).
 - It cannot be placed on text that is only a proposal (accept or refuse that first).
 - It is stored in `resources/bookmark.yaml` in the project.
