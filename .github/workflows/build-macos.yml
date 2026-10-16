@@ -31,11 +31,12 @@ jobs:
         run: npm test
         continue-on-error: true
 
+      # tauri.conf.json says "PersonalVision - dév" (the description of the Windows file in development): the Mac bundle is named PersonalVision
       - name: Build the application
-        run: npm run tauri build -- --bundles app,dmg
+        run: npm run tauri build -- --bundles app,dmg --config '{"productName":"PersonalVision"}'
 
       - name: Pack the application
-        run: ditto -c -k --keepParent src-tauri/target/release/bundle/macos/personal-vision.app PersonalVision-macos.zip
+        run: ditto -c -k --keepParent src-tauri/target/release/bundle/macos/PersonalVision.app PersonalVision-macos.zip
 
       - uses: actions/upload-artifact@v4
         with:
