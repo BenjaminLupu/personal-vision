@@ -25,7 +25,7 @@ const summary = (input: ExportInput) =>
   buildExport(input).blocks.map((b) => `${b.style}${b.center ? "^c" : ""}${b.pageBreakBefore ? "^p" : ""}:${b.runs.map((r) => r.text).join("")}`);
 
 describe("the exported document", () => {
-  it("has a Heading 1 per chapter with a page break from the second, Heading 2 per scene, the text as Normal and the asterism centred", () => {
+  it("has a Heading 1 per chapter, without page breaks, Heading 2 per scene, the text as Normal and the asterism centred", () => {
     expect(summary(novel())).toEqual([
       "Heading1:Chapitre 1 – L’arrivée",
       "Heading2:-1- Le port",
@@ -34,7 +34,7 @@ describe("the exported document", () => {
       "Normal^c:*",
       "Heading2:-2- La lettre",
       "Normal:Trois.",
-      "Heading1^p:Chapitre 2 – …",
+      "Heading1:Chapitre 2 – …",
       "Heading2:-3- …",
       "Normal:Quatre.",
       "Heading3:Un titre libre"
@@ -46,32 +46,32 @@ describe("the exported document", () => {
     expect(runsOf("ligne\nsuite")).toEqual([{ text: "ligne" }, { text: "", br: true }, { text: "suite" }]);
   });
 
-  it("puts a title page first when the project has a title, and starts the next page after it", () => {
+  it("puts the title first when the project has one, and the first chapter follows it with no page break", () => {
     const out = summary(novel({ projectTitle: "Le Grand Jeu" }));
-    expect(out.slice(0, 2)).toEqual(["Title:Le Grand Jeu", "Heading1^p:Chapitre 1 – L’arrivée"]);
+    expect(out.slice(0, 2)).toEqual(["Title:Le Grand Jeu", "Heading1:Chapitre 1 – L’arrivée"]);
+    expect(out.some((l) => l.includes("^p"))).toBe(false);
     expect(buildExport(novel({ projectTitle: "  " })).blocks[0].style).toBe("Heading1"); // a blank title is none
     expect(buildExport(novel({ projectTitle: "Le Grand Jeu" })).title).toBe("Le Grand Jeu");
   });
 
-  it('hidden chapter titles leave only "Chapitre n" in the Heading 1, and the page breaks stay', () => {
+  it('hidden chapter titles leave only "Chapitre n" in the Heading 1', () => {
     const out = summary(novel({ chapterTitles: false }));
     expect(out).toContain("Heading1:Chapitre 1");
-    expect(out).toContain("Heading1^p:Chapitre 2");
+    expect(out).toContain("Heading1:Chapitre 2");
     expect(out.some((l) => l.includes("L’arrivée"))).toBe(false);
   });
 
-  it("without chapters there is no Heading 1 and no page break: the scenes follow one another", () => {
+  it("without chapters there is no Heading 1: the scenes follow one another", () => {
     const out = summary(novel({ noChapters: true }));
     expect(out.some((l) => l.startsWith("Heading1"))).toBe(false);
     expect(out.some((l) => l.includes("^p"))).toBe(false);
     expect(out.filter((l) => l.startsWith("Heading2"))).toEqual(["Heading2:-1- Le port", "Heading2:-2- La lettre", "Heading2:-3- …"]);
-    // a title page still ends with a page
-    expect(summary(novel({ noChapters: true, projectTitle: "T" })).slice(0, 2)).toEqual(["Title:T", "Heading2^p:-1- Le port"]);
+    expect(summary(novel({ noChapters: true, projectTitle: "T" })).slice(0, 2)).toEqual(["Title:T", "Heading2:-1- Le port"]);
   });
 
   it('a title "…" is exported as it is', () => {
     const out = summary(novel());
-    expect(out).toContain("Heading1^p:Chapitre 2 – …");
+    expect(out).toContain("Heading1:Chapitre 2 – …");
     expect(out).toContain("Heading2:-3- …");
   });
 

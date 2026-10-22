@@ -10,7 +10,7 @@ import { DEFAULT_TITLE } from "$lib/project/markdown";
 import type { ResolvedTemplate } from "./template";
 
 export type ExportScene = { kind?: string; title: string; paragraphs: string[]; notes?: Note[] };
-/** `raw`: a raw text between chapters (B27): no chapter heading, no page break. */
+/** `raw`: a raw text between chapters (B27): no chapter heading. */
 export type ExportChapter = { name: string; scenes: ExportScene[]; raw?: boolean };
 export type ExportInput = {
   projectTitle: string;
@@ -18,7 +18,7 @@ export type ExportInput = {
   numbering: Numbering;
   /** Titles of chapters are shown (the default); when hidden, a chapter is only "Chapitre n". */
   chapterTitles: boolean;
-  /** No chapters (a short story): no chapter headings and no page breaks, the scenes follow one another. */
+  /** No chapters (a short story): no chapter headings, the scenes follow one another. */
   noChapters: boolean;
   /** The styles of the Word template of the project (template.ts): the document is written with them and Word numbers by its styles. */
   template?: ResolvedTemplate;
@@ -128,13 +128,9 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
     return id;
   };
   const title = input.projectTitle.trim();
-  // after a title page, the first thing starts a new page
-  let breakNext = false;
+  // no page break anywhere (the author's choice, 0.2.x): the title and the chapters follow one another; a Word template may still ask for one
+  // in the style of its chapters
   const push = (block: Block) => {
-    if (breakNext) {
-      block.pageBreakBefore = true;
-      breakNext = false;
-    }
     blocks.push(block);
   };
 
@@ -150,7 +146,6 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
 
   if (title) {
     push({ style: tpl ? (tpl.title ?? tpl.text) : "Title", runs: plain(title), heading: { kind: "project", chapter: 0, prefix: "" } });
-    breakNext = true;
   }
 
   let sceneNumber = 0;
@@ -159,7 +154,6 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
     if (!input.noChapters && !chapter.raw) {
       chapterNumber++; // (a raw text between chapters is not a chapter: it has no number)
       const prefix = prefixFor(input.numbering.chapter, chapterNumber);
-      const pageBreak = index > 0 ? { pageBreakBefore: true } : {};
       if (tpl?.chapter && tpl.chapterNumbered) {
         // the style numbers the chapter by itself: its paragraph holds no number; the title, when there is one, follows in a paragraph
         // of its own (or, without a style for it, is the text of the chapter paragraph)
@@ -169,15 +163,13 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
         push({
           style: tpl.chapter,
           runs: inside ? plain(chapter.name) : [],
-          ...pageBreak,
           ...(inside ? { heading: { kind: "chapter" as const, chapter: index, prefix: "" } } : {})
         });
         if (own) push({ style: tpl.chapterTitle!, runs: plain(chapter.name), heading: { kind: "chapter", chapter: index, prefix: "" } });
       } else {
         // (without a template, or with a chapter style that does not number: the number is written, and the heading is Word's)
         const heading = input.chapterTitles ? prefix + chapter.name : bareLabel(prefix, chapterNumber, chapterWord(language));
-        // a page for each chapter; the first one needs no break unless a title page comes before it
-        push({ style: tpl ? (tpl.chapter ?? tpl.text) : "Heading1", runs: plain(heading), ...pageBreak, ...(input.chapterTitles ? { heading: { kind: "chapter" as const, chapter: index, prefix } } : {}) });
+        push({ style: tpl ? (tpl.chapter ?? tpl.text) : "Heading1", runs: plain(heading), ...(input.chapterTitles ? { heading: { kind: "chapter" as const, chapter: index, prefix } } : {}) });
       }
     }
     chapter.scenes.forEach((scene, sceneIndex) => {
