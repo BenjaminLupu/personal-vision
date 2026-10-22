@@ -1,5 +1,11 @@
 # PersonalVision — release notes
 
+## Next build (not delivered yet)
+
+- **Export to Word: no page break** after the title of the book and before the chapters: they follow one another. (A style of a Word template may still ask for a page break.)
+- **Names of new files in English**, whatever the language of the text: a new chapter is `NN-untitled.md` (it was `NN-sans-titre.md` in a French project), an imported raw text `NN-raw-text.md`, and the files of `resources/little-darlings/` say *scene*, *chapter*, *raw text*. Files that already exist keep their name, and a project that has both kinds works as before.
+- **A click on a proposed change shows it in the Changes tab**, which comes to the front (the panel opens if it was closed). The page does not move, and the tab keeps that change when the pointer goes away.
+
 ## 0.2.0 — test build (16 October 2026)
 
 Eleventh test build of the portable program, delivered as **`PersonalVision - 0.2.0.exe`** (Windows). It makes the **marker "where I am"** a target with its own button, lightens the **frame of the raw texts**, fixes the **Bold button** in English, and comes with a **user guide in English**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
