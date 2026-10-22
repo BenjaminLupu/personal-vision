@@ -3,7 +3,7 @@ import { needsFile, parseProjectMeta, proofingOf, serializeProjectMeta } from ".
 
 describe("the project's settings", () => {
   it("have the defaults when the file is missing, empty, unreadable or incomplete", () => {
-    const defaults = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false, countSigns: true, countWords: false, language: "fr", spellcheck: true };
+    const defaults = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false, sceneCounter: false, countSigns: true, countWords: false, language: "fr", spellcheck: true };
     expect(parseProjectMeta(null)).toEqual(defaults);
     expect(parseProjectMeta("")).toEqual(defaults);
     expect(parseProjectMeta("autre: 1\n")).toEqual(defaults);
@@ -21,7 +21,7 @@ describe("the project's settings", () => {
   it("write the chapter titles option only when it is off", () => {
     expect(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false })).not.toContain("chapterTitles");
     const off = serializeProjectMeta({ title: "T", chapterTitles: false, noChapters: false });
-    expect(parseProjectMeta(off)).toEqual({ title: "T", chapterTitles: false, noChapters: false, chapterCounter: false, countSigns: true, countWords: false, language: "fr", spellcheck: true });
+    expect(parseProjectMeta(off)).toEqual({ title: "T", chapterTitles: false, noChapters: false, chapterCounter: false, sceneCounter: false, countSigns: true, countWords: false, language: "fr", spellcheck: true });
     expect(parseProjectMeta(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false }, off)).chapterTitles).toBe(true);
     const none = serializeProjectMeta({ title: "", chapterTitles: true, noChapters: true });
     expect(parseProjectMeta(none).noChapters).toBe(true);
@@ -49,6 +49,15 @@ describe("the project's settings", () => {
     expect(needsFile({ ...base, title: "", countWords: true })).toBe(true);
     expect(needsFile({ ...base, title: "", countSigns: false })).toBe(true);
     expect(needsFile({ ...base, title: "" })).toBe(false);
+  });
+
+  it("write the scene counter option only when it is on, and it is off by default", () => {
+    expect(parseProjectMeta("title: T\n").sceneCounter).toBe(false);
+    const on = serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false, sceneCounter: true });
+    expect(on).toContain("sceneCounter: true");
+    expect(parseProjectMeta(on).sceneCounter).toBe(true);
+    expect(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false, sceneCounter: false }, on)).not.toContain("sceneCounter");
+    expect(needsFile({ title: "", chapterTitles: true, noChapters: false, sceneCounter: true })).toBe(true);
   });
 
   it("write the chapter counter option only when it is on, and it is off by default", () => {

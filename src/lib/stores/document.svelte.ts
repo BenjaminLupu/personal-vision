@@ -96,42 +96,50 @@ function initialChapters(): Chapter[] {
   ];
 }
 
-/** The signs (spaces included) of the text of a chapter: its paragraphs, without the marks of Markdown. The titles and the
- * numbers are not counted, so that renumbering changes nothing — the total of the novel is the sum of these. */
+/** The signs (spaces included) of the text of a scene: its paragraphs, without the marks of Markdown. The titles and the numbers are not
+ * counted, so that renumbering changes nothing. An asterism counts for one sign (the "*" is on the page). `callsBefore` is how many footnote
+ * calls come before the scene in the novel. */
+export const signsOfScene = (s: Scene, callsBefore = 0): number => {
+  if (isAsterism(s)) return 1;
+  // (the bullet of an item of a list counts for one sign: it is on the page)
+  let signs = s.paragraphs.reduce((m, p) => m + (isListItem(p) ? 1 + plainText(listItemText(p)).length : plainText(p).length), 0);
+  // footnotes (B11): the number of a call counts for its digits, and the text of the notes that have a call counts like the text of the scene
+  let calls = callsBefore;
+  const labels = new Set(callLabels(s.paragraphs));
+  for (let k = countCalls(s.paragraphs); k > 0; k--) signs += String(++calls).length;
+  for (const note of s.notes ?? []) {
+    if (labels.has(note.label)) signs += note.paragraphs.reduce((m, p) => m + plainText(p, { notes: false }).length, 0);
+  }
+  return signs;
+};
+
+/** The signs of a chapter: those of its scenes — the total of the novel is the sum of these. */
 export const signsOf = (chapter: Pick<Chapter, "scenes">, callsBefore = 0): number => {
   let calls = callsBefore;
   return chapter.scenes.reduce((n, s) => {
-    // (the bullet of an item of a list counts for one sign: it is on the page)
-    let signs = s.paragraphs.reduce((m, p) => m + (isListItem(p) ? 1 + plainText(listItemText(p)).length : plainText(p).length), 0);
-    if (!isAsterism(s)) {
-      // footnotes (B11): the number of a call counts for its digits (`callsBefore` is how many calls come before the
-      // chapter in the novel), and the text of the notes that have a call counts like the text of the scene
-      const labels = new Set(callLabels(s.paragraphs));
-      for (let k = countCalls(s.paragraphs); k > 0; k--) signs += String(++calls).length;
-      for (const note of s.notes ?? []) {
-        if (labels.has(note.label)) signs += note.paragraphs.reduce((m, p) => m + plainText(p, { notes: false }).length, 0);
-      }
-    }
+    const signs = signsOfScene(s, calls);
+    if (!isAsterism(s)) calls += countCalls(s.paragraphs);
     return n + signs;
   }, 0);
 };
 
-/** The words of the text of a chapter, counted on the same text as its signs (paragraphs and notes, no titles, no numbers): the pieces of text
+/** The words of the text of a scene, counted on the same text as its signs (paragraphs and notes, no titles, no numbers): the pieces of text
  * that the spaces (the non-breaking ones too) and the line breaks separate, that hold at least a letter or a digit — "peut-être" and "l'arbre"
- * are one word each, a lone dash or a lone quotation mark is none. */
-export const wordsOf = (chapter: Pick<Chapter, "scenes">): number => {
+ * are one word each, a lone dash or a lone quotation mark is none (so an asterism is none). */
+export const wordsOfScene = (s: Scene): number => {
   const words = (text: string) => text.split(/\s+/).filter((piece) => /[\p{L}\p{N}]/u.test(piece)).length;
-  return chapter.scenes.reduce((n, s) => {
-    let count = s.paragraphs.reduce((m, p) => m + words(isListItem(p) ? plainText(listItemText(p)) : plainText(p)), 0);
-    if (!isAsterism(s)) {
-      const labels = new Set(callLabels(s.paragraphs));
-      for (const note of s.notes ?? []) {
-        if (labels.has(note.label)) count += note.paragraphs.reduce((m, p) => m + words(plainText(p, { notes: false })), 0);
-      }
+  let count = s.paragraphs.reduce((m, p) => m + words(isListItem(p) ? plainText(listItemText(p)) : plainText(p)), 0);
+  if (!isAsterism(s)) {
+    const labels = new Set(callLabels(s.paragraphs));
+    for (const note of s.notes ?? []) {
+      if (labels.has(note.label)) count += note.paragraphs.reduce((m, p) => m + words(plainText(p, { notes: false })), 0);
     }
-    return n + count;
-  }, 0);
+  }
+  return count;
 };
+
+/** The words of a chapter: those of its scenes. */
+export const wordsOf = (chapter: Pick<Chapter, "scenes">): number => chapter.scenes.reduce((n, s) => n + wordsOfScene(s), 0);
 
 export type ProjectMeta = { path: string; name: string; provider: string };
 
@@ -183,6 +191,8 @@ class DocumentStore {
   noChapters = $state(false);
   /** Each chapter shows its counts beside its title (option of the project, off by default). */
   chapterCounter = $state(false);
+  /** Each scene shows its counts beside its title, a raw text on its frame (option of the project, off by default). */
+  sceneCounter = $state(false);
   /** The counts that are shown, in the status bar and beside the chapters (options of the project, chosen apart): the signs, on by default, and the words. */
   countSigns = $state(true);
   countWords = $state(false);
@@ -239,6 +249,13 @@ class DocumentStore {
     this.metaVersion++;
     this.onChange?.();
   }
+  setSceneCounter(on: boolean) {
+    if ((!this.project && !this.demo) || on === this.sceneCounter) return;
+    this.sceneCounter = on;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
   setCountSigns(on: boolean) {
     if ((!this.project && !this.demo) || on === this.countSigns) return;
     this.countSigns = on;
@@ -268,11 +285,12 @@ class DocumentStore {
     this.onChange?.();
   }
   /** The settings file was read (or changed outside the app): take what it says. */
-  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; countSigns?: boolean; countWords?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
+  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; sceneCounter?: boolean; countSigns?: boolean; countWords?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
     this.projectTitle = settings.title;
     this.chapterTitles = settings.chapterTitles;
     this.noChapters = settings.noChapters === true;
     this.chapterCounter = settings.chapterCounter === true;
+    this.sceneCounter = settings.sceneCounter === true;
     this.countSigns = settings.countSigns !== false;
     this.countWords = settings.countWords === true;
     this.language = settings.language === "en" ? "en" : "fr";
@@ -302,6 +320,11 @@ class DocumentStore {
 
   /** Words of every chapter that is loaded (counted only when it is asked for: the status bar and the chapters read it when the option is on). */
   wordCount = $derived.by(() => this.chapters.reduce((total, c) => total + wordsOf(c), 0));
+
+  /** The signs of a scene, the digits of its footnote numbers included (they depend on the calls before it in the novel). */
+  signsOfScene(s: Scene): number {
+    return signsOfScene(s, this.noteBases.get(s.id) ?? 0);
+  }
 
   /** The signs of a chapter, the digits of its footnote numbers included (they depend on the calls before it). */
   signsOfChapter(c: Pick<Chapter, "scenes">): number {
@@ -483,6 +506,7 @@ class DocumentStore {
     this.chapterTitles = true;
     this.noChapters = false;
     this.chapterCounter = false;
+    this.sceneCounter = false;
     this.countSigns = true;
     this.countWords = false;
     this.language = "fr";

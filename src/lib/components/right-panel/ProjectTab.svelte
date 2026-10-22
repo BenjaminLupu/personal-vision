@@ -280,6 +280,24 @@
     </button>
   </div>
 
+  <div class="option">
+    <div class="option-text">
+      <span id="opt-scene-counter" class="option-label">{t("Count per scene")}</span>
+      <span class="option-hint">{t("Shows, discreetly beside the title of each scene (and on the frame of a raw text), its counts (as chosen above).")}</span>
+    </div>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={doc.sceneCounter}
+      aria-labelledby="opt-scene-counter"
+      title={usable ? (doc.sceneCounter ? t("Hide the scenes' counts") : t("Show the scenes' counts")) : t("Open a project to set its options")}
+      disabled={!usable}
+      onclick={() => doc.setSceneCounter(!doc.sceneCounter)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+
 </div>
 
 <div class="panel-section">

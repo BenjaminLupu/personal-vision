@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doc, signsOf, wordsOf, type Chapter } from "./document.svelte";
+import { doc, signsOf, signsOfScene, wordsOf, wordsOfScene, type Chapter } from "./document.svelte";
 import { DEFAULT_NUMBERING } from "$lib/project/styles";
 
 const chapter = (n: number, scenes: number): Chapter => ({
@@ -103,6 +103,29 @@ describe("which chapters are mounted", () => {
   });
 });
 
+describe("the counts of a scene", () => {
+  it("are those of its text, and the chapter is the sum of its scenes", () => {
+    const a = { id: "a", title: "Un titre", paragraphs: ["Il dit *non*.", "Deux mots."] };
+    const star = { id: "b", kind: "asterism" as const, title: "*", paragraphs: [] };
+    const raw = { id: "r", kind: "raw" as const, title: "", paragraphs: ["Un texte brut."] };
+    expect(signsOfScene(a)).toBe("Il dit non.".length + "Deux mots.".length);
+    expect(wordsOfScene(a)).toBe(3 + 2);
+    expect(signsOfScene(star)).toBe(1);
+    expect(wordsOfScene(star)).toBe(0);
+    expect(signsOfScene(raw)).toBe("Un texte brut.".length);
+    expect(wordsOfScene(raw)).toBe(3);
+    const scenes = [a, star, raw];
+    expect(signsOf({ scenes })).toBe(signsOfScene(a) + 1 + signsOfScene(raw));
+    expect(wordsOf({ scenes })).toBe(wordsOfScene(a) + wordsOfScene(raw));
+  });
+
+  it("count the digits of the numbers of the footnotes that come before it in the novel", () => {
+    const s = { id: "a", title: "Un", paragraphs: ["Ab[^x]"] };
+    expect(signsOfScene(s, 0)).toBe(2 + 1);
+    expect(signsOfScene(s, 9)).toBe(2 + 2);
+  });
+});
+
 describe("the words of a chapter", () => {
   it("are the pieces of text between spaces that hold a letter or a digit, on the text of the signs", () => {
     const scenes = [
@@ -134,7 +157,8 @@ describe("the signs of a chapter", () => {
       { id: "b", kind: "asterism" as const, title: "*", paragraphs: [] },
       { id: "c", title: "Autre", paragraphs: ["**Gras** et fin."] }
     ];
-    expect(signsOf({ scenes })).toBe("Il dit non.".length + "Deux.".length + "Gras et fin.".length);
+    // (the asterism counts for one sign: the "*" is on the page)
+    expect(signsOf({ scenes })).toBe("Il dit non.".length + "Deux.".length + 1 + "Gras et fin.".length);
     expect(signsOf({ scenes: [] })).toBe(0);
   });
 

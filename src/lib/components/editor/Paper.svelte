@@ -3,7 +3,7 @@
   import { tick } from "svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import ActionIcon from "$lib/components/ActionIcon.svelte";
-  import { doc, wordsOf, type Chapter } from "$lib/stores/document.svelte";
+  import { doc, wordsOf, wordsOfScene, type Chapter } from "$lib/stores/document.svelte";
   import { settings } from "$lib/stores/settings.svelte";
   import { formatState } from "$lib/stores/formatState.svelte";
   import { textMenu } from "$lib/editor/textMenu";
@@ -28,16 +28,17 @@
 
   /** Enter in a title: the cursor goes to the start of the scene's text — or, for
    * a chapter, of its first scene. */
-  /** What is shown beside the title of a chapter: its signs and/or its words, as the project chooses. */
-  function chapterCounts(c: Chapter): string {
+  /** What is shown beside the title of a chapter or of a scene, or on the frame of a raw text: its signs and/or its words, as the project
+   * chooses (each is counted only when it is shown). */
+  function counts(signs: () => number, words: () => number): string {
     const format = (n: number) => n.toLocaleString(settings.language === "en" ? "en-US" : "fr-FR");
     const parts: string[] = [];
     if (doc.countSigns) {
-      const n = doc.signsOfChapter(c);
+      const n = signs();
       parts.push(tn(n, "{n} character (incl. spaces)", "{n} characters (incl. spaces)", { n: format(n) }));
     }
     if (doc.countWords) {
-      const n = wordsOf(c);
+      const n = words();
       parts.push(tn(n, "{n} word", "{n} words", { n: format(n) }));
     }
     return parts.join(" · ");
@@ -248,7 +249,7 @@
         {/if}
         {#if doc.chapterCounter && !c.unloaded && (doc.countSigns || doc.countWords)}
           <!-- the signs of the chapter (option of the project): small and grey, not part of the title -->
-          <span class="chapter-signs" contenteditable="false">{chapterCounts(c)}</span>
+          <span class="chapter-signs" contenteditable="false">{counts(() => doc.signsOfChapter(c), () => wordsOf(c))}</span>
         {/if}
       </h1>
       {/if}
@@ -265,6 +266,10 @@
           <!-- a raw text (B27): text that is not in a chapter or a scene yet; no title, no number, only a thin dashed line around it -->
           <div class="raw-box" id="sc-{s.id}">
             <svg class="raw-frame" aria-hidden="true"><rect /></svg>
+            {#if doc.sceneCounter && (doc.countSigns || doc.countWords)}
+              <!-- the counts of the raw text (option of the project): on its frame, at the top on the right -->
+              <span class="raw-signs" contenteditable="false">{counts(() => doc.signsOfScene(s), () => wordsOfScene(s))}</span>
+            {/if}
             {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}:${revise.stamp(s.id)}`}
               <div class="body"><SceneEditor sceneId={s.id} blocks={revise.blocksFor(s)} /></div>
             {/key}
@@ -281,6 +286,10 @@
             sceneId={s.id}
             onenter={() => enterText(s.id)}
           />{/key}{#if tc}<span class="chg-ins title-new">{tc.change.after}</span>{/if}
+          {#if doc.sceneCounter && (doc.countSigns || doc.countWords)}
+            <!-- the counts of the scene (option of the project): small and grey, not part of the title -->
+            <span class="chapter-signs" contenteditable="false">{counts(() => doc.signsOfScene(s), () => wordsOfScene(s))}</span>
+          {/if}
         </h2>
         <!-- the key rebuilds the editor when the chapter is replaced from disk -->
         {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}:${revise.stamp(s.id)}`}
@@ -456,6 +465,20 @@
     white-space: nowrap;
     user-select: none;
     vertical-align: middle;
+  }
+  .raw-signs {
+    position: absolute;
+    top: -0.65em;
+    right: 12px;
+    padding: 0 6px;
+    background: var(--paper);
+    font-family: var(--ui-font);
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--faint);
+    white-space: nowrap;
+    user-select: none;
+    line-height: 1.3;
   }
   .chapter-break {
     border: 0;

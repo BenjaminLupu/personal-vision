@@ -1913,3 +1913,15 @@ msgid "{n} word"
 msgid_plural "{n} words"
 msgstr[0] "{n} mot"
 msgstr[1] "{n} mots"
+
+msgid "Count per scene"
+msgstr "Compteur par scène"
+
+msgid "Shows, discreetly beside the title of each scene (and on the frame of a raw text), its counts (as chosen above)."
+msgstr "Affiche, discrètement à côté du titre de chaque scène (et sur le cadre d’un texte brut), ses compteurs (selon le choix ci-dessus)."
+
+msgid "Hide the scenes' counts"
+msgstr "Cacher les compteurs des scènes"
+
+msgid "Show the scenes' counts"
+msgstr "Afficher les compteurs des scènes"
