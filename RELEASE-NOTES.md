@@ -2,6 +2,7 @@
 
 ## Next build (not delivered yet)
 
+- **A count of words, chosen apart from the count of characters.** New section **Counts** in the Project tab, with two switches: **Characters (incl. spaces)** (on, as before) and **Words** (off). They decide what the status bar shows ("2,931 characters (incl. spaces) · 512 words") and what the count beside each chapter shows; the switch **Count per chapter** (it was "Character count per chapter") still decides whether that count is shown. A word is a piece of text between spaces that holds a letter or a digit (a lone dash or quotation mark is none), counted on the text of the characters (paragraphs and footnotes). The choice is kept in the project (`project.yaml`: `countSigns`, `countWords`), and an existing project shows the characters only, as before.
 - **Export to Word: no page break** after the title of the book and before the chapters: they follow one another. (A style of a Word template may still ask for a page break.)
 - **Names of new files in English**, whatever the language of the text: a new chapter is `NN-untitled.md` (it was `NN-sans-titre.md` in a French project), an imported raw text `NN-raw-text.md`, and the files of `resources/little-darlings/` say *scene*, *chapter*, *raw text*. Files that already exist keep their name, and a project that has both kinds works as before.
 - **A click on a proposed change shows it in the Changes tab**, which comes to the front (the panel opens if it was closed). The page does not move, and the tab keeps that change when the pointer goes away.

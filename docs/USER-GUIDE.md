@@ -55,7 +55,7 @@ You can also start the program with a project folder (for example by dragging th
 | **5**  | **The page** (centre)            | Your whole book as one continuous sheet of paper.                                                                                     |
 | **6**  | **Tab column**                   | Seven tabs: Project, Formatting, Find/replace, Changes, Comments, Notes, Claude.                                                      |
 | **7**  | **Tab content** (right panel)    | The tools of the selected tab.                                                                                                        |
-| **8**  | **Character count**              | Number of characters (including spaces) in the whole book.                                                                            |
+| **8**  | **Counts**                       | Number of characters (including spaces) and/or of words in the whole book, as the project chooses.                                                                            |
 | **9**  | **Reading zoom**                 | Make the page larger or smaller on your screen.                                                                                       |
 | **10** | **Fold/unfold both panels**      | One click hides both side panels, for a distraction-free page; click again to bring them back.                                        |
 | **11** | **Panel edge button**            | Hides (or shows) one panel.                                                                                                           |
@@ -171,7 +171,7 @@ The other tabs are described with their features: Find/replace in [section 3](#3
 
 ### 1.7 The status bar, zoom, panels and theme
 
-- **Bottom left — character count.** "2,931 characters (incl. spaces)": the whole book, updated as you type.
+- **Bottom left — counts.** "2,931 characters (incl. spaces) · 512 words": the whole book, updated as you type. Characters and words are chosen apart in the Project tab ([8.1](#81-character-counts)).
 - **Bottom right — reading zoom.** **−** and **+** change the size of the page from 80 % to 150 % in steps of 10 %. This is a personal reading preference: it never changes your files, and each computer remembers its own value.
 - **Bottom centre — the fold button.** Hides or shows both side panels at once. **The Tab key does the same thing, everywhere** — including inside the text — so Tab never inserts a tab character or moves between fields.
 - **The small buttons on the edge of each panel** hide that panel alone. When a panel is hidden, a narrow strip on the window's edge brings it back.
@@ -551,11 +551,12 @@ PersonalVision is made to live in a folder synchronised by OneDrive (or any simi
 
 ## 8. Details: character counts, the marker "where I am", and other small things
 
-### 8.1 Character counts
+### 8.1 Character counts and word counts
 
-- **The status bar** shows the total number of characters of the book, *including spaces*, updated while you type. There is no word count in the interface.
+- **The status bar** shows the total of the book, updated while you type: the number of **characters, spaces included**, the number of **words**, or both ("2,931 characters (incl. spaces) · 512 words"). They are chosen apart, with two switches of the **Counts** section of the Project tab: **Characters (incl. spaces)** (on by default) and **Words** (off by default). With both off, no count is shown.
 - What counts: the text of paragraphs and of footnotes. Automatic numbers (of chapters, scenes and notes) and interface marks are not counted, so renumbering never changes the total. An empty paragraph counts for zero; a bullet counts for one; a footnote call counts for the digits of its number.
-- **Per chapter:** turn on **Character count per chapter** in the Project tab to see a small grey count beside each chapter title in the page. (It is off by default.)
+- **A word** is a piece of text between spaces (non-breaking ones too) that holds at least a letter or a digit: "peut-être" and "l'arbre" are one word each, a lone dash, quotation mark or question mark is none. Words are counted on the same text as the characters; they are counted only while the switch is on.
+- **Per chapter:** turn on **Count per chapter** in the Project tab to see a small grey count beside each chapter title in the page. It shows what the two switches above choose: characters, words, or both. (It is off by default.)
 
 ### 8.2 The marker "where I am"
 
@@ -610,7 +611,7 @@ The **Project** tab holds the settings of the current project (greyed when no pr
 |                    | **Open at the marker**                               | The project opens where your "where I am" marker is ([8.2](#82-the-marker-where-i-am)). On by default.                                                                                                                                                                                                                                                                                |
 | **Chapters**       | **No chapters**                                      | For short stories: the text is a series of scenes in one file; no chapter titles or lines in the navigation, no chapter headings in the export. Only offered when the project has exactly one chapter.                                                                                                                                                                 |
 |                    | **Chapter title**                                    | On by default: a chapter may have a title after its number. Off hides the titles ("Chapter 1", "Chapter 2"…) in the page, the navigation and the export, but keeps them untouched in the files, so turning it on again brings them back.                                                                                                                                              |
-|                    | **Character count per chapter**                      | See [8.1](#81-character-counts).                                                                                                                                                                                                                                                                                                                                                      |
+|                    | **Count per chapter**                                | See [8.1](#81-character-counts).                                                                                                                                                                                                                                                                                                                                                      |
 | **Word export**    | **Word template**                                    | See [6.2](#62-exporting-with-your-own-word-template).                                                                                                                                                                                                                                                                                                                                 |
 
 ### 9.3 The look of the headings and numbering
@@ -757,7 +758,7 @@ PersonalVision is young. What it does not do yet, or does only partly, is listed
 - You cannot **merge** two scenes or chapters, nor split one (apart from the asterism, which splits a scene). Emptying a title gives "…", not a merge.
 - Only **bold and italic** exist as character formatting: no font, size, colour or paragraph style choices in the interface (the font is Times New Roman for the whole text). Quotations, images and numbered lists written by hand in a file are kept as text.
 - **No typography assistance**: no automatic dashes, quotation marks or non-breaking spaces.
-- **No word count** (characters only), and **no regular expressions** in search.
+- **No regular expressions** in search.
 - **Footnotes**: a replace-all that covers a note's call removes the call and leaves the note orphaned.
 
 **Word**
