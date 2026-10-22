@@ -44,6 +44,8 @@ describe("the exported document", () => {
   it("keeps italic and bold, and hard breaks", () => {
     expect(runsOf("Un *mot* et du **gras**.")).toEqual([{ text: "Un " }, { text: "mot", em: true }, { text: " et du " }, { text: "gras", strong: true }, { text: "." }]);
     expect(runsOf("ligne\nsuite")).toEqual([{ text: "ligne" }, { text: "", br: true }, { text: "suite" }]);
+    // a superscript is a flag of the run, the tags are not text
+    expect(runsOf("Le 1<sup>er</sup> **XIV<sup>e</sup>**")).toEqual([{ text: "Le 1" }, { text: "er", sup: true }, { text: " " }, { text: "XIV", strong: true }, { text: "e", strong: true, sup: true }]);
   });
 
   it("puts the title first when the project has one, and the first chapter follows it with no page break", () => {

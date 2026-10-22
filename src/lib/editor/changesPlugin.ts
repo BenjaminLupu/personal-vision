@@ -26,6 +26,7 @@ function insertion(markdown: string, key: string, classes: string): HTMLElement 
     let node: Node = document.createTextNode(s.text);
     if (s.em) node = wrap("em", node);
     if (s.strong) node = wrap("strong", node);
+    if (s.sup) node = wrap("sup", node);
     root.append(node);
   }
   return root;
@@ -57,6 +58,7 @@ function insertedParagraphs(markdown: string, key: string, classes: string): HTM
       let node: Node = document.createTextNode(s.text);
       if (s.em) node = wrap("em", node);
       if (s.strong) node = wrap("strong", node);
+      if (s.sup) node = wrap("sup", node);
       p.append(node);
     }
     if (!p.childNodes.length) p.append(document.createElement("br")); // (an empty paragraph keeps its line)
@@ -65,7 +67,7 @@ function insertedParagraphs(markdown: string, key: string, classes: string): HTM
   return root;
 }
 
-function wrap(tag: "em" | "strong", child: Node): HTMLElement {
+function wrap(tag: "em" | "strong" | "sup", child: Node): HTMLElement {
   const el = document.createElement(tag);
   el.append(child);
   return el;

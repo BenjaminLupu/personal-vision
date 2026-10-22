@@ -19,6 +19,9 @@ pub struct Run {
     pub em: bool,
     #[serde(default)]
     pub strong: bool,
+    /// Superscript (`<sup>` in the files).
+    #[serde(default)]
+    pub sup: bool,
     /// A hard line break (the text is then empty).
     #[serde(default)]
     pub br: bool,
@@ -192,13 +195,16 @@ fn runs_xml(runs: &[Run], revision: &mut u32, ids: &Ids) -> String {
         if let Some(id) = run.note {
             let _ = write!(xml, "<w:rPr><w:rStyle w:val=\"{}\"/></w:rPr><w:footnoteReference w:id=\"{id}\"/></w:r>", escape(ids.footnote_reference));
         } else {
-            if run.em || run.strong {
+            if run.em || run.strong || run.sup {
                 xml.push_str("<w:rPr>");
                 if run.strong {
                     xml.push_str("<w:b/>");
                 }
                 if run.em {
                     xml.push_str("<w:i/>");
+                }
+                if run.sup {
+                    xml.push_str("<w:vertAlign w:val=\"superscript\"/>");
                 }
                 xml.push_str("</w:rPr>");
             }
@@ -587,6 +593,15 @@ mod tests {
         assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/footer1.xml", "word/footnotes.xml", "word/numbering.xml", "word/settings.xml", "word/styles.xml"]);
         assert!(part(&bytes, "docProps/core.xml").contains("<dc:title>Le Grand Jeu</dc:title><dc:creator>Benjamin</dc:creator>"));
         assert!(part(&bytes, "word/styles.xml").contains("w:lang w:val=\"fr-FR\""));
+    }
+
+    #[test]
+    fn a_superscript_is_written_as_a_vertical_alignment_of_the_run() {
+        let blocks = vec![block("Normal", vec![run("Le 1"), Run { text: "er".into(), sup: true, ..Default::default() }, run(" et "), Run { text: "XIV".into(), strong: true, sup: true, ..Default::default() }])];
+        let xml = part(&build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], blocks, notes: vec![] }).unwrap(), "word/document.xml");
+        assert!(xml.contains("<w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:t xml:space=\"preserve\">er</w:t>"));
+        assert!(xml.contains("<w:rPr><w:b/><w:vertAlign w:val=\"superscript\"/></w:rPr><w:t xml:space=\"preserve\">XIV</w:t>"));
+        assert_eq!(xml.matches("vertAlign").count(), 2); // (the plain runs have none)
     }
 
     #[test]

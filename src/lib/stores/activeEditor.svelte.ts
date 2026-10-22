@@ -41,6 +41,8 @@ class ActiveEditor {
   // a ProseMirror view must not be wrapped in a reactive proxy
   view = $state.raw<EditorView | null>(null);
   strong = $state(false);
+  /** The selection is in superscript. */
+  sup = $state(false);
   em = $state(false);
   /** The cursor is in an item of a list (B34). */
   list = $state(false);
@@ -161,12 +163,13 @@ class ActiveEditor {
     if (this.view === view) {
       this.view = null;
       this.inNote = false;
-      this.strong = this.em = false;
+      this.strong = this.em = this.sup = false;
     }
   }
   refresh(state: EditorState) {
     this.strong = markActive(state, schema.marks.strong);
     this.em = markActive(state, schema.marks.em);
+    this.sup = markActive(state, schema.marks.sup);
     this.list = inList(state);
   }
   /** Liste à puces (B34): the paragraphs of the selection become the items of a list, or, when the cursor is in a list, leave it. */
@@ -240,7 +243,7 @@ class ActiveEditor {
     comments.drop(comments.idsInNote(sceneId, label)); // (the passages of the note go with it)
     document.deleteNote(sceneId, label);
   }
-  toggle(kind: "strong" | "em"): boolean {
+  toggle(kind: "strong" | "em" | "sup"): boolean {
     const view = this.view;
     if (!view) return false;
     toggleMark(schema.marks[kind])(view.state, view.dispatch);

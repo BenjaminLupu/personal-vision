@@ -1925,3 +1925,6 @@ msgstr "Cacher les compteurs des scènes"
 
 msgid "Show the scenes' counts"
 msgstr "Afficher les compteurs des scènes"
+
+msgid "Superscript"
+msgstr "Exposant"

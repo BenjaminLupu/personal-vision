@@ -320,11 +320,11 @@ export function locate(chapters: ChapterLike[], change: Change, context: { proje
 /** The nodes for the new text: the emphasis it is written with, or, when it has none, the emphasis around it. */
 function nodesFor(afterMarkdown: string, inherited: readonly Mark[]) {
   const spans = parseInline(afterMarkdown);
-  const marked = spans.some((s) => s.em || s.strong);
+  const marked = spans.some((s) => s.em || s.strong || s.sup);
   return spans.flatMap((s) => {
     if (s.br) return [schema.nodes.hard_break.create()];
     if (!s.text) return [];
-    const marks = marked ? [...(s.em ? [schema.marks.em.create()] : []), ...(s.strong ? [schema.marks.strong.create()] : [])] : [...inherited];
+    const marks = marked ? [...(s.em ? [schema.marks.em.create()] : []), ...(s.strong ? [schema.marks.strong.create()] : []), ...(s.sup ? [schema.marks.sup.create()] : [])] : [...inherited];
     return [schema.text(s.text, marks)];
   });
 }

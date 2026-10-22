@@ -311,6 +311,15 @@ textarea {
 /* the passages of the comments in the text editors (a scene's and a note's) */
 /* the passage of a comment: simply underlined with a dotted line (amber, grey when the thread is closed), full colour for the
    current one and the one under the pointer */
+/* The superscript of the text ("1er", "XIVe"): smaller and raised, without making the line taller. The small "+" of a footnote call that a
+   proposal puts in is a sup too, with its own look. */
+.ProseMirror sup:not(.call-new),
+.chg-ins sup,
+.chg-ins-block sup {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+}
 .ProseMirror .cmt-on {
   text-decoration: underline dotted;
   text-decoration-color: color-mix(in srgb, var(--warn) 65%, transparent);

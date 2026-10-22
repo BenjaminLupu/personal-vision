@@ -150,6 +150,8 @@
             "Shift-Mod-z": redo,
             "Mod-b": toggleMark(schema.marks.strong),
             "Mod-i": toggleMark(schema.marks.em),
+            "Mod-Shift-=": toggleMark(schema.marks.sup), // (as in Word; on a French keyboard the key of "=" gives "+" with Shift)
+            "Mod-Shift-+": toggleMark(schema.marks.sup),
             // no second empty paragraph in a row: the author asks for one empty paragraph, not for several (B26)
             // Enter in a list is a new item, and on an empty item it ends the list (B34)
             Enter: (state, dispatch) => enterIsRedundant(state) || splitListItem(schema.nodes.list_item)(state, dispatch),

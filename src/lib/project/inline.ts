@@ -1,12 +1,12 @@
 /** A run of text with the emphasis it carries, a hard line break, or the call of a footnote (`[^label]`; it has no text). */
-export type Span = { text: string; em?: boolean; strong?: boolean; br?: boolean; note?: string };
+export type Span = { text: string; em?: boolean; strong?: boolean; sup?: boolean; br?: boolean; note?: string };
 
 /** The call of a footnote at the start of a string: `[^label]`, the label made of letters, digits, `-` and `_`. */
 const NOTE_CALL = /^\[\^([A-Za-z0-9_-]+)\]/;
 
 /**
  * Minimal inline Markdown for displaying paragraphs read from disk: `*em*`,
- * `**strong**`, backslash escapes and hard line breaks. Deliberately small —
+ * `**strong**`, `<sup>superscript</sup>`, backslash escapes and hard line breaks. Deliberately small —
  * ProseMirror's own Markdown conversion replaces it in phase 3. A marker that
  * is never closed is shown literally, as Markdown does.
  */
@@ -14,12 +14,14 @@ export function parseInline(md: string, options: { notes?: boolean } = {}): Span
   const spans: Span[] = [];
   let em = false;
   let strong = false;
+  let sup = false;
   let emAt = -1;
   let strongAt = -1;
+  let supAt = -1;
   let buf = "";
 
   const flush = () => {
-    if (buf) spans.push({ text: buf, em: em || undefined, strong: strong || undefined });
+    if (buf) spans.push({ text: buf, em: em || undefined, strong: strong || undefined, sup: sup || undefined });
     buf = "";
   };
 
@@ -35,6 +37,16 @@ export function parseInline(md: string, options: { notes?: boolean } = {}): Span
     } else if (c === "\n") {
       flush();
       spans.push({ text: "", br: true });
+    } else if (c === "<" && md.startsWith("<sup>", i)) {
+      // (a `<` of the text is escaped when it is written, so this is a mark)
+      flush();
+      if (!sup) supAt = spans.length;
+      sup = true;
+      i += 4;
+    } else if (c === "<" && sup && md.startsWith("</sup>", i)) {
+      flush();
+      sup = false;
+      i += 5;
     } else if (c === "*") {
       let n = 1;
       while (md[i + n] === "*") n++;
@@ -60,11 +72,12 @@ export function parseInline(md: string, options: { notes?: boolean } = {}): Span
   flush();
 
   // unclosed markers were literal text after all
-  const revert = (from: number, flag: "em" | "strong", marker: string) => {
+  const revert = (from: number, flag: "em" | "strong" | "sup", marker: string) => {
     for (let k = from; k < spans.length; k++) spans[k][flag] = undefined;
     if (from < spans.length) spans[from].text = marker + spans[from].text;
     else spans.push({ text: marker });
   };
+  if (sup) revert(supAt, "sup", "<sup>");
   if (strong) revert(strongAt, "strong", "**");
   if (em) revert(emAt, "em", "*");
   return spans;

@@ -31,6 +31,8 @@ pub struct Run {
     pub text: String,
     pub em: bool,
     pub strong: bool,
+    /// Superscript (a `vertAlign` of the run, of its character style or of the style of its paragraph).
+    pub sup: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
     /// The run was inserted or deleted in review mode (only when the revisions are read).
@@ -130,6 +132,7 @@ struct Style {
     based_on: Option<String>,
     bold: Option<bool>,
     italic: Option<bool>,
+    superscript: Option<bool>,
     /// The list that the style puts its paragraphs in (a "List Bullet" style), and its level.
     num_id: Option<String>,
     ilvl: Option<String>,
@@ -202,6 +205,11 @@ fn read_styles(xml: &str) -> (Styles, Option<String>) {
                         s.italic = Some(on(e));
                     }
                 }
+                "vertAlign" if !in_ppr => {
+                    if let Some((_, s)) = current.as_mut() {
+                        s.superscript = Some(attr(e, "val").as_deref() == Some("superscript"));
+                    }
+                }
                 "lang" if in_defaults && language.is_none() => language = attr(e, "val"),
                 _ => {}
             },
@@ -257,6 +265,7 @@ struct RunState {
     note: Option<String>,
     bold: Option<bool>,
     italic: Option<bool>,
+    superscript: Option<bool>,
     style: Option<String>,
     hidden: bool,
     rev: Option<Rev>,
@@ -350,7 +359,7 @@ fn push_run(runs: &mut Vec<Run>, run: Run) {
         return;
     }
     match runs.last_mut() {
-        Some(last) if last.note.is_none() && run.note.is_none() && last.em == run.em && last.strong == run.strong && last.rev == run.rev => last.text.push_str(&run.text),
+        Some(last) if last.note.is_none() && run.note.is_none() && last.em == run.em && last.strong == run.strong && last.sup == run.sup && last.rev == run.rev => last.text.push_str(&run.text),
         _ => runs.push(run),
     }
 }
@@ -420,6 +429,7 @@ fn read_rpr(reader: &mut Reader<&[u8]>, run: &mut RunState) {
                     match name.as_str() {
                         "b" => run.bold = Some(on(e)),
                         "i" => run.italic = Some(on(e)),
+                        "vertAlign" => run.superscript = Some(attr(e, "val").as_deref() == Some("superscript")),
                         "rStyle" => run.style = attr(e, "val"),
                         "vanish" => run.hidden = on(e),
                         _ => {}
@@ -468,9 +478,10 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
         };
         let strong = resolve(run.bold, |s| s.bold);
         let em = resolve(run.italic, |s| s.italic);
-        push_run(&mut para.runs, Run { text: run.text, em, strong, note: None, rev: run.rev.clone() });
+        let sup = resolve(run.superscript, |s| s.superscript);
+        push_run(&mut para.runs, Run { text: run.text, em, strong, sup, note: None, rev: run.rev.clone() });
         if let Some(note) = run.note {
-            push_run(&mut para.runs, Run { text: String::new(), em: false, strong: false, note: Some(note), rev: run.rev });
+            push_run(&mut para.runs, Run { text: String::new(), em: false, strong: false, sup: false, note: Some(note), rev: run.rev });
         }
     };
     let finish_para = |para: ParaState, paragraphs: &mut Vec<Para>, ignored: &mut Ignored| {
@@ -835,7 +846,7 @@ mod tests {
 <w:style w:type="paragraph" w:styleId="Prologue"><w:name w:val="Prologue/Épilogue"/><w:basedOn w:val="Titre2"/></w:style>
 <w:style w:type="paragraph" w:styleId="Ecrits"><w:name w:val="Écrits tiers"/><w:basedOn w:val="Normal"/><w:rPr><w:i/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="TM1"><w:name w:val="toc 1"/><w:basedOn w:val="Normal"/></w:style>
-<w:style w:type="character" w:styleId="Fort"><w:name w:val="Strong"/><w:rPr><w:b/></w:rPr></w:style>
+<w:style w:type="character" w:styleId="Fort"><w:name w:val="Strong"/><w:rPr><w:b/></w:rPr></w:style><w:style w:type="character" w:styleId="Expo"><w:name w:val="Superscript"/><w:rPr><w:vertAlign w:val="superscript"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Puce"><w:name w:val="List Bullet"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>
 </w:styles>"#;
 
@@ -907,7 +918,7 @@ mod tests {
         assert_eq!(model.language.as_deref(), Some("fr-FR"));
         assert_eq!(model.paragraphs[0].styles, ["Prologue/Épilogue", "heading 2", "Normal"]);
         assert!(model.paragraphs[1].styles.is_empty());
-        assert_eq!(model.paragraphs[1].runs, [Run { text: "Un texte.".into(), em: false, strong: false, note: None, rev: None }]);
+        assert_eq!(model.paragraphs[1].runs, [Run { text: "Un texte.".into(), em: false, strong: false, sup: false, note: None, rev: None }]);
         assert_eq!(model.styles.iter().map(|s| (s.name.as_str(), s.count)).collect::<Vec<_>>(), [("Normal", 1), ("Prologue/Épilogue", 1)]);
         assert_eq!(model.ignored.headers_and_footers, 1);
     }
@@ -920,6 +931,16 @@ mod tests {
         let flags = |i: usize| model.paragraphs[i].runs.iter().map(|r| (r.text.as_str(), r.em, r.strong)).collect::<Vec<_>>();
         assert_eq!(flags(0), [("a ", false, false), ("b", true, true), (" c", false, true), (" d", false, false)]);
         assert_eq!(flags(1), [("lettre", true, false)]); // italic by the style of the paragraph
+    }
+
+    #[test]
+    fn it_keeps_a_superscript_from_the_run_and_from_its_character_style() {
+        let runs = r#"<w:r><w:t xml:space="preserve">Le 1</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>er</w:t></w:r><w:r><w:t xml:space="preserve"> et XIV</w:t></w:r><w:r><w:rPr><w:rStyle w:val="Expo"/></w:rPr><w:t>e</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="baseline"/></w:rPr><w:t>.</w:t></w:r>"#;
+        let (_dir, path) = docx(&p(None, runs));
+        let model = read_docx(&path).unwrap();
+        let flags = model.paragraphs[0].runs.iter().map(|r| (r.text.as_str(), r.sup)).collect::<Vec<_>>();
+        // (the style "Expo" of the test document says superscript)
+        assert_eq!(flags, [("Le 1", false), ("er", true), (" et XIV", false), ("e", true), (".", false)]);
     }
 
     #[test]

@@ -60,6 +60,8 @@ fn plain_text_marking(md: &str, mark: Option<char>) -> String {
     let mut spans: Vec<Span> = Vec::new();
     let (mut em, mut strong) = (false, false);
     let (mut em_at, mut strong_at) = (0usize, 0usize);
+    // the superscript, `<sup>…</sup>`: its tags are not text (an unclosed one was literal text after all)
+    let (mut sup, mut sup_at) = (false, 0usize);
     let mut buf = String::new();
     let mut i = 0;
     while i < chars.len() {
@@ -76,6 +78,17 @@ fn plain_text_marking(md: &str, mark: Option<char>) -> String {
         } else if c == '\n' {
             flush(&mut spans, &mut buf, em, strong);
             spans.push(Span { text: "\n".into(), em: false, strong: false });
+        } else if c == '<' && chars[i..].starts_with(&['<', 's', 'u', 'p', '>']) {
+            flush(&mut spans, &mut buf, em, strong);
+            if !sup {
+                sup_at = spans.len();
+            }
+            sup = true;
+            i += 4;
+        } else if c == '<' && sup && chars[i..].starts_with(&['<', '/', 's', 'u', 'p', '>']) {
+            flush(&mut spans, &mut buf, em, strong);
+            sup = false;
+            i += 5;
         } else if c == '*' {
             let mut n = 1;
             while chars.get(i + n) == Some(&'*') {
@@ -109,6 +122,13 @@ fn plain_text_marking(md: &str, mark: Option<char>) -> String {
         i += 1;
     }
     flush(&mut spans, &mut buf, em, strong);
+    if sup {
+        if sup_at < spans.len() {
+            spans[sup_at].text.insert_str(0, "<sup>");
+        } else {
+            spans.push(Span { text: "<sup>".into(), ..Default::default() });
+        }
+    }
     // a mark that was never closed was literal text after all
     for (open, from, marker, is_strong) in [(strong, strong_at, "**", true), (em, em_at, "*", false)] {
         if !open {
@@ -910,6 +930,12 @@ comments:
     fn plain_text_drops_marks_and_keeps_an_unclosed_one() {
         assert_eq!(plain_text("Il dit *non* sans **regarder**."), "Il dit non sans regarder.");
         assert_eq!(plain_text("a \\* b"), "a * b");
+        // the superscript: its tags are not text; an unclosed one, a lone closing tag and an escaped one are
+        assert_eq!(plain_text("Le 1<sup>er</sup> et le XIV<sup>e</sup>."), "Le 1er et le XIVe.");
+        assert_eq!(plain_text("Le 1<sup>er et suite"), "Le 1<sup>er et suite");
+        assert_eq!(plain_text("sans </sup> ouvrant"), "sans </sup> ouvrant");
+        assert_eq!(plain_text("un \\<sup\\> litteral"), "un <sup> litteral");
+        assert_eq!(plain_text("**gras<sup>1</sup>** *it*"), "gras1 it");
         assert_eq!(plain_text("2 * 3"), "2 * 3");
         assert_eq!(plain_text("**gras *et* tout**"), "gras et tout");
         assert_eq!(plain_text("ligne  \nsuite"), "ligne  \nsuite");

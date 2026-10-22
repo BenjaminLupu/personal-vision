@@ -26,6 +26,7 @@ function inlineNodes(md: string, notes: boolean): PMNode[] {
     const marks: Mark[] = [];
     if (span.strong) marks.push(schema.marks.strong.create());
     if (span.em) marks.push(schema.marks.em.create());
+    if (span.sup) marks.push(schema.marks.sup.create());
     nodes.push(schema.text(span.text, marks));
   }
   return nodes;
@@ -60,7 +61,7 @@ export function blocksToDoc(blocks: string[], options: { notes?: boolean; lists?
 // ---------- Document → Markdown blocks ----------
 
 /** `raw` text is already Markdown (the call of a footnote) and must not be escaped. */
-type Seg = { text: string; strong: boolean; em: boolean; raw?: boolean };
+type Seg = { text: string; strong: boolean; em: boolean; sup?: boolean; raw?: boolean };
 
 const SPECIALS = /([\\`*_[\]<>])/g;
 const escapeText = (s: string) => s.replace(SPECIALS, "\\$1");
@@ -68,35 +69,42 @@ const escapeText = (s: string) => s.replace(SPECIALS, "\\$1");
 /** A piece of plain text as the Markdown that reads as it: the characters that mean something are escaped. */
 export const escapeMarkdown = escapeText;
 
-/** Wraps text in an emphasis marker, keeping edge whitespace outside it (a
+/** Wraps text in an emphasis marker (or a tag), keeping edge whitespace outside it (a
  * marker next to a space would not be read as emphasis). */
-function wrap(inner: string, marker: string): string {
+function wrap(inner: string, marker: string, closing = marker): string {
   const core = inner.trim();
   if (!core) return inner;
   const lead = inner.slice(0, inner.length - inner.trimStart().length);
   const trail = inner.slice(inner.trimEnd().length);
-  return lead + marker + core + marker + trail;
+  return lead + marker + core + closing + trail;
 }
 
-function runs(segs: Seg[], flag: "strong" | "em", render: (run: Seg[], on: boolean) => string): string {
+function runs(segs: Seg[], flag: "strong" | "em" | "sup", render: (run: Seg[], on: boolean) => string): string {
   let out = "";
   for (let i = 0; i < segs.length; ) {
     let j = i;
-    while (j < segs.length && segs[j][flag] === segs[i][flag]) j++;
-    out += render(segs.slice(i, j), segs[i][flag]);
+    while (j < segs.length && !!segs[j][flag] === !!segs[i][flag]) j++;
+    out += render(segs.slice(i, j), !!segs[i][flag]);
     i = j;
   }
   return out;
 }
 
 function serializeSegs(segs: Seg[]): string {
-  // strong is the outer mark, em the inner one
+  // strong is the outer mark, em the middle one and the superscript the inner one
   return runs(segs, "strong", (outer, strong) => {
     const inner = runs(
       outer.map((s) => ({ ...s, strong: false })),
       "em",
-      (run, em) => {
-        const text = run.map((s) => (s.raw ? s.text : escapeText(s.text))).join("");
+      (middle, em) => {
+        const text = runs(
+          middle.map((s) => ({ ...s, em: false })),
+          "sup",
+          (run, sup) => {
+            const raw = run.map((s) => (s.raw ? s.text : escapeText(s.text))).join("");
+            return sup ? wrap(raw, "<sup>", "</sup>") : raw;
+          }
+        );
         return em ? wrap(text, "*") : text;
       }
     );
@@ -113,7 +121,8 @@ function serializeInline(node: PMNode): string {
       segs.push({
         text: child.text ?? "",
         strong: child.marks.some((m) => m.type === schema.marks.strong),
-        em: child.marks.some((m) => m.type === schema.marks.em)
+        em: child.marks.some((m) => m.type === schema.marks.em),
+        sup: child.marks.some((m) => m.type === schema.marks.sup)
       });
   });
   // a hard break that opens or closes the paragraph carries no meaning
@@ -129,15 +138,15 @@ function protectBlockStart(md: string): string {
 }
 
 /** Pieces of a paragraph as inline Markdown (bold and italic kept, nothing trimmed): the new text of a proposal. */
-export function inlineMarkdown(runs: { text: string; em: boolean; strong: boolean }[]): string {
-  return serializeSegs(runs.map((r) => ({ text: r.text, em: r.em, strong: r.strong })));
+export function inlineMarkdown(runs: { text: string; em: boolean; strong: boolean; sup?: boolean }[]): string {
+  return serializeSegs(runs.map((r) => ({ text: r.text, em: r.em, strong: r.strong, sup: r.sup })));
 }
 
 /** A paragraph from outside (an imported Word document) as Markdown: its bold and italic kept, the characters that mean
  * something in Markdown escaped, the start of the paragraph protected. An empty paragraph is the empty string. */
-export function runsToMarkdown(runs: { text: string; em: boolean; strong: boolean; note?: string }[]): string {
+export function runsToMarkdown(runs: { text: string; em: boolean; strong: boolean; sup?: boolean; note?: string }[]): string {
   // (a run with a `note` is the call of a footnote, `[^label]`, written as it is)
-  const segs: Seg[] = runs.map((r) => (r.note ? { text: `[^${r.note}]`, em: false, strong: false, raw: true } : { text: r.text, em: r.em, strong: r.strong }));
+  const segs: Seg[] = runs.map((r) => (r.note ? { text: `[^${r.note}]`, em: false, strong: false, raw: true } : { text: r.text, em: r.em, strong: r.strong, sup: r.sup }));
   const text = serializeSegs(segs).trim();
   return text ? protectBlockStart(text) : "";
 }

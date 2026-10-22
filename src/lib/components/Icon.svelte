@@ -28,6 +28,7 @@
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import Undo from "@lucide/svelte/icons/undo-2";
   import Target from "@lucide/svelte/icons/target";
+  import Superscript from "@lucide/svelte/icons/superscript";
   import NoteGlyph from "$lib/components/NoteGlyph.svelte";
 
   // Single entry point for icons (see GUIDE.md, Stack technique): every other
@@ -61,6 +62,7 @@
     comment: MessageSquare,
     undo: Undo,
     target: Target,
+    superscript: Superscript,
     note: NoteGlyph
   } satisfies Record<string, Component<LucideProps>>;
 

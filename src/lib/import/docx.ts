@@ -19,7 +19,7 @@ import { serializeChapter } from "$lib/project/serialize";
 import { newChapterSlug, numberingFor, stylesFor } from "$lib/project/styles";
 
 /** A piece of text, or (`note`) the call of a note whose paragraphs are in `DocxModel.notes` under that key. */
-export type DocxRun = { text: string; em: boolean; strong: boolean; note?: string; rev?: DocxRev };
+export type DocxRun = { text: string; em: boolean; strong: boolean; sup?: boolean; note?: string; rev?: DocxRev };
 /** A tracked change of review mode: the run was inserted (`ins`) or deleted (`del`) by `author`, on `date`. Only when the revisions are read. */
 export type DocxRev = { kind: "ins" | "del"; author: string; date: string };
 /** `bullet`: the paragraph is an item of a list of bullets. `mark_rev`: the mark that ends the paragraph was inserted or deleted (paragraphs split, merged or added). */

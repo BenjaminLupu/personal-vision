@@ -99,6 +99,8 @@
             "Shift-Mod-z": redo,
             "Mod-b": toggleMark(schema.marks.strong),
             "Mod-i": toggleMark(schema.marks.em),
+            "Mod-Shift-=": toggleMark(schema.marks.sup), // (as in Word; on a French keyboard the key of "=" gives "+" with Shift)
+            "Mod-Shift-+": toggleMark(schema.marks.sup),
             Escape: () => {
               onescape();
               return true;

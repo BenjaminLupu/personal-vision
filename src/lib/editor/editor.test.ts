@@ -44,6 +44,30 @@ describe("scene blocks ⇄ document", () => {
     expect(docToBlocks(schema.nodes.doc.create(null, [schema.nodes.paragraph.create(null, schema.text("- tiret"))]))).toEqual(["\\- tiret"]);
   });
 
+  it("keeps a superscript as <sup>…</sup>, alone or with bold and italic, and escapes a typed tag", () => {
+    const blocks = ["Le 1<sup>er</sup> et le XIV<sup>e</sup> siècle", "**gras<sup>1</sup>** et *it<sup>2</sup>*", "<sup>***tout***</sup> ok", "un \\<sup\\> tapé"];
+    expect(roundTrip(blocks)).toEqual(["Le 1<sup>er</sup> et le XIV<sup>e</sup> siècle", "**gras<sup>1</sup>** et *it<sup>2</sup>*", "***<sup>tout</sup>*** ok", "un \\<sup\\> tapé"]);
+    // the mark in the editor: the text "er" is in superscript, the tags are not text
+    const doc = blocksToDoc(["Le 1<sup>er</sup>"]);
+    expect(doc.textContent).toBe("Le 1er");
+    let sup = "";
+    doc.descendants((n) => {
+      if (n.isText && n.marks.some((m) => m.type === schema.marks.sup)) sup += n.text;
+    });
+    expect(sup).toBe("er");
+    // an unclosed tag is text
+    expect(roundTrip(["Le 1<sup>er"])).toEqual(["Le 1\\<sup\\>er"]);
+  });
+
+  it("toggles the superscript on a selection and writes it as a tag", () => {
+    let state = EditorState.create({ doc: blocksToDoc(["le 1er mai"]) });
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 5, 7))); // "er"
+    toggleMark(schema.marks.sup)(state, (tr) => (state = state.apply(tr)));
+    expect(docToBlocks(state.doc)).toEqual(["le 1<sup>er</sup> mai"]);
+    toggleMark(schema.marks.sup)(state, (tr) => (state = state.apply(tr)));
+    expect(docToBlocks(state.doc)).toEqual(["le 1er mai"]);
+  });
+
   it("gives an empty scene somewhere to type, and keeps one empty paragraph between two (B26)", () => {
     expect(blocksToDoc([]).childCount).toBe(1);
     expect(docToBlocks(blocksToDoc([]))).toEqual([]);

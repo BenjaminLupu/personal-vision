@@ -22,15 +22,15 @@ const MAX_TEXT = 2000;
 const MAX_PARAGRAPHS = 200_000;
 
 /** The text of a block with its emphasis, as runs (a hard break is a run that is "\n"; the call of a note has no text). */
-function runsOf(markdown: string): { text: string; em: boolean; strong: boolean }[] {
+function runsOf(markdown: string): { text: string; em: boolean; strong: boolean; sup: boolean }[] {
   return parseInline(blockBody(markdown))
     .filter((s) => !s.note)
-    .map((s) => ({ text: s.br ? "\n" : s.text, em: !!s.em, strong: !!s.strong }));
+    .map((s) => ({ text: s.br ? "\n" : s.text, em: !!s.em, strong: !!s.strong, sup: !!s.sup }));
 }
 
 /** The Markdown of the characters `start` to `end` of the text of a block, with their emphasis. */
 function slice(markdown: string, start: number, end: number): string {
-  const out: { text: string; em: boolean; strong: boolean }[] = [];
+  const out: { text: string; em: boolean; strong: boolean; sup: boolean }[] = [];
   let at = 0;
   for (const run of runsOf(markdown)) {
     const from = Math.max(start, at);

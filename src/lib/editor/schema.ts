@@ -58,6 +58,11 @@ export const schema = new Schema({
       parseDOM: [{ tag: "strong" }, { tag: "b" }, { style: "font-weight=bold" }, { style: "font-weight=700" }],
       toDOM: () => ["strong", 0]
     },
+    // The superscript (`<sup>…</sup>` in the files): "1er", "XIVe", "Mme".
+    sup: {
+      parseDOM: [{ tag: "sup" }, { style: "vertical-align=super" }],
+      toDOM: () => ["sup", 0]
+    },
     // The passage of a comment (BACKLOG.md, B32): a mark that lives in the editor only, never in the files. It makes the editor follow
     // the passage while it is typed in (retouched: the comment stays; erased: it goes; undone: it comes back with the text). Several
     // comments can lie on the same words, and typing at the end of a passage does not extend it.

@@ -32,6 +32,7 @@ export type Run = {
   text: string;
   em?: boolean;
   strong?: boolean;
+  sup?: boolean;
   br?: boolean;
   note?: number;
   /** A tracked change: the text is put in (`ins`) or taken out (`del`) by a proposal that is waiting. */
@@ -90,7 +91,7 @@ export function runsOf(markdown: string, numberOf?: (label: string) => number): 
     if (span.note) {
       if (numberOf) runs.push({ text: "", note: numberOf(span.note) });
     } else if (span.br) runs.push({ text: "", br: true });
-    else if (span.text) runs.push({ text: span.text, ...(span.em ? { em: true } : {}), ...(span.strong ? { strong: true } : {}) });
+    else if (span.text) runs.push({ text: span.text, ...(span.em ? { em: true } : {}), ...(span.strong ? { strong: true } : {}), ...(span.sup ? { sup: true } : {}) });
   }
   return runs;
 }
