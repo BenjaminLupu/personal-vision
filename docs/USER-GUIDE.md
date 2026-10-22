@@ -139,7 +139,7 @@ The whole novel is one continuous sheet of paper, from the title to the last cha
 
 A few more things to know about the page:
 
-- Your text is *not* typed in Markdown: it is a word-processor view. Bold and italic are applied with Ctrl+B and Ctrl+I.
+- Your text is *not* typed in Markdown: it is a word-processor view. Bold and italic are applied with Ctrl+B and Ctrl+I, and the superscript with Ctrl+Shift+=.
 - Paragraphs have a first-line indent on screen (a display rule only; the files are not changed).
 - A click in the white margin to the left of a line puts the cursor at the **beginning** of that line; a click in the margin to the right puts it at the **end** (like the Home and End keys). A **double-click in the left margin** puts the "where I am" marker ([8.2](#82-the-marker-where-i-am)).
 
@@ -165,7 +165,7 @@ Here are the first two, which you will use most:
 
 ![The Formatting tab](images/tab-formatting.png)
 
-*Figure 8 — The Formatting tab: the Bold and Italic buttons, then the Structure buttons: asterism (\*), footnote (¹), bulleted list, "Sc" (start a scene here), "Ch" (start a chapter here), and "Add a raw text" (dotted square).*
+*Figure 8 — The Formatting tab: the Bold, Italic and Superscript buttons, then the Structure buttons: asterism (\*), footnote (¹), bulleted list, "Sc" (start a scene here), "Ch" (start a chapter here), and "Add a raw text" (dotted square).*
 
 The other tabs are described with their features: Find/replace in [section 3](#3-main-feature-searching-and-replacing), Comments in [section 4](#4-main-feature-comments), Changes and Claude in [section 5](#5-main-feature-revising--claude-word-reviewers-and-yourself), Notes in [2.3](#23-asterisms-raw-texts-footnotes-and-lists).
 
@@ -215,7 +215,7 @@ Book title
 ### 2.2 Writing in the page
 
 - **One continuous page.** Arrow keys carry on from one scene into the next; the cursor does not stop at titles.
-- **Bold and italic**: Ctrl+B and Ctrl+I, or the buttons of the **Formatting** tab. A **line break** inside a paragraph is Shift+Enter.
+- **Bold and italic**: Ctrl+B and Ctrl+I, or the buttons of the **Formatting** tab. **Superscript** ("1<sup>er</sup>", "XIV<sup>e</sup>", "M<sup>me</sup>"): the **x²** button of the same tab, or **Ctrl+Shift+=**; it combines with bold and italic. A **line break** inside a paragraph is Shift+Enter.
 - **Paste is always plain text.** Whatever you paste from Word or a web page loses its formatting (bold and italic included) so that your text stays clean; several lines become several paragraphs.
 - **Undo (Ctrl+Z / Ctrl+Y) works scene by scene**: it undoes the typing of the scene where your cursor is, and only that. Structural operations (moving, deleting scenes and chapters…) cannot be undone with Ctrl+Z (see [2.4](#24-organising-the-book-from-the-navigation-panel) for how deleted text is kept).
 - **A selection stays inside one scene.** Ctrl+A selects the current scene only.
@@ -455,7 +455,7 @@ What the exported document looks like (default settings):
 
 - **A4 pages, 2.5 cm margins**, Word's classic styles — **Title**, **Heading 1** for chapters, **Heading 2** for scenes, **Normal** for the text — with the automatic numbers already written in the headings ("Chapter 3 – The Harbour", "-12- Arrival").
 - **No page break**: the title of the book (when it has one) comes first, the first chapter follows it, and every chapter follows the previous one on the same page. The **page number is centred** in the footer (a Word field that Word keeps up to date). A style of your own template may still ask for a page break before the chapters: that is then done in the template.
-- **Bold and italic** kept; asterisms as a centred "\*"; empty paragraphs kept; bullet lists as real Word lists; **footnotes as real footnotes** at the bottom of the page, numbered by Word.
+- **Bold, italic and superscript** kept (a real superscript in Word); asterisms as a centred "\*"; empty paragraphs kept; bullet lists as real Word lists; **footnotes as real footnotes** at the bottom of the page, numbered by Word.
 - Options of the Project tab apply: with **Chapter title** off, the heading carries only "Chapter *n*"; with **No chapters**, no chapter headings.
 - The export includes your typing that is **not yet saved**.
 - The suggested name is "*Book title (or folder name)* - *date*.docx". When it is done, the message at the bottom of the window has a link that opens the file in Word.
@@ -488,7 +488,7 @@ You choose:
 **What is read:**
 
 - By default, the style **Title** becomes the book title, **Heading 1** the chapters, **Heading 2** the scenes. If the document has only Heading 2 and no Heading 1, the project is created *without chapters* (a short story).
-- **Bold and italic**, **footnotes** (end-notes become footnotes), **bulleted lists**, and the **comments** with their replies.
+- **Bold, italic and superscript**, **footnotes** (end-notes become footnotes), **bulleted lists**, and the **comments** with their replies.
 - A paragraph made only of asterisks is an **asterism**; several empty paragraphs in a row become one.
 - The numbers written in your Word headings are removed; PersonalVision numbers them itself.
 - Everything the import cannot place in a chapter (text before the first chapter, for instance) becomes **raw text**. A Word with no usable headings becomes one big raw text that you can then split with **Sc** and **Ch**.
@@ -662,6 +662,7 @@ the-salt-road/
 | `## -2- The letter`                                         | A scene title (the `-2-` is the automatic number). |
 | `* * *` alone on a line                                     | An asterism.                                       |
 | `*italic*`, `**bold**`                                      | Italic, bold.                                      |
+| `<sup>er</sup>`                                             | Superscript.                                       |
 | `[^1]` in a paragraph, `[^1]: text` at the end of the scene | A footnote call and its text.                      |
 | `- item` lines, with no blank line between them             | A bulleted list.                                   |
 | `&nbsp;` alone on a line                                    | An empty paragraph.                                |
@@ -758,7 +759,7 @@ PersonalVision is young. What it does not do yet, or does only partly, is listed
 - A **selection cannot cross scenes**; Ctrl+A selects only the current scene.
 - **Paste is always plain text**: bold and italic are lost and must be reapplied.
 - You cannot **merge** two scenes or chapters, nor split one (apart from the asterism, which splits a scene). Emptying a title gives "…", not a merge.
-- Only **bold and italic** exist as character formatting: no font, size, colour or paragraph style choices in the interface (the font is Times New Roman for the whole text). Quotations, images and numbered lists written by hand in a file are kept as text.
+- Only **bold, italic and superscript** exist as character formatting (no subscript): no font, size, colour or paragraph style choices in the interface (the font is Times New Roman for the whole text). Quotations, images and numbered lists written by hand in a file are kept as text.
 - **No typography assistance**: no automatic dashes, quotation marks or non-breaking spaces.
 - **No regular expressions** in search.
 - **Footnotes**: a replace-all that covers a note's call removes the call and leaves the note orphaned.
