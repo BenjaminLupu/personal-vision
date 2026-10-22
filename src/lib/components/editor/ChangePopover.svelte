@@ -5,6 +5,7 @@
   // after the pointer leaves, so they can be reached. Not shown while Claude works on the text.
   import ActionIcon from "$lib/components/ActionIcon.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
+  import { rightTabs } from "$lib/stores/rightTabs.svelte";
 
   let key = $state<string | null>(null);
   let box = $state({ x: 0, y: 0 });
@@ -43,6 +44,15 @@
     if ((e.target as Element | null)?.closest?.("[data-chg]")) later();
   }
 
+  // a click on a proposed modification of the text shows it in the tab Changes, which comes to the front (the page does not move: the
+  // modification is under the pointer); the modification stays the one shown when the pointer goes away
+  function pick(e: MouseEvent) {
+    const el = (e.target as Element | null)?.closest?.<HTMLElement>("[data-chg]");
+    if (!el?.dataset.chg || (e.target as Element).closest(".chg-popover")) return;
+    exchange.select(el.dataset.chg);
+    rightTabs.openTab("changes");
+  }
+
   async function decide(decision: "accepted" | "rejected") {
     const k = key;
     hide();
@@ -55,7 +65,7 @@
   });
 </script>
 
-<svelte:document onpointerover={over} onpointerout={out} onscrollcapture={hide} />
+<svelte:document onpointerover={over} onpointerout={out} onscrollcapture={hide} onclick={pick} />
 
 {#if key}
   <div
