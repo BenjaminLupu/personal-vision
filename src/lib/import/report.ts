@@ -25,6 +25,8 @@ export type ImportReport = {
     insertions: number;
     deletions: number;
     headers_and_footers: number;
+    screams_outside_dialogue?: number;
+    lowered_outside_dialogue?: number;
   };
   /** Each style of the document with its paragraphs, and what the import took it for. */
   styles: { name: string; count: number; role: "title" | "chapter" | "scene" | "asterism" | "text" }[];
@@ -64,6 +66,9 @@ function leftAside(r: ImportReport): string[] {
   if (i.list_paragraphs) list.push(tn(i.list_paragraphs, "{n} paragraph of a numbered list (its text is kept, not its number)", "{n} paragraphs of numbered lists (their text is kept, not their numbers)"));
   if (i.toc_paragraphs) list.push(tn(i.toc_paragraphs, "{n} paragraph of a table of contents", "{n} paragraphs of tables of contents"));
   if (i.headers_and_footers) list.push(tn(i.headers_and_footers, "{n} header or footer", "{n} headers or footers"));
+  // (capitals and smaller sizes are a voice only in a line of dialogue: elsewhere they are plain text)
+  if (i.screams_outside_dialogue) list.push(tn(i.screams_outside_dialogue, "{n} passage in capitals outside a line of dialogue (it is plain text)", "{n} passages in capitals outside a line of dialogue (they are plain text)"));
+  if (i.lowered_outside_dialogue) list.push(tn(i.lowered_outside_dialogue, "{n} passage in a smaller size outside a line of dialogue (it is plain text)", "{n} passages in a smaller size outside a line of dialogue (they are plain text)"));
   return list;
 }
 

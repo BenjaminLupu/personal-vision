@@ -31,7 +31,7 @@ The project is the folder that holds `NN-title.md` files (the number is the rank
 
 **The author normally gives you this folder in their request** (PersonalVision has them copy it). Use exactly that path. If they did not give it, **ask for it**: you cannot know which project is open in PersonalVision, and you must not guess among several folders. Use the working folder only if it is itself a project (it holds chapters and `resources/`). If the folder given is not a project, say so and stop.
 
-In a chapter: `# Chapitre N – Title` then scenes `## -N- Title` (scene numbers run through the whole novel); a line `* * *` between two scenes is an asterism. The text is plain Markdown: `*italic*`, `**bold**`, and `<sup>superscript</sup>`. Details in [FORMATS.md](FORMATS.md).
+In a chapter: `# Chapitre N – Title` then scenes `## -N- Title` (scene numbers run through the whole novel); a line `* * *` between two scenes is an asterism. The text is plain Markdown: `*italic*`, `**bold**`, `<sup>superscript</sup>`, `<span class="scream">shouted</span>` (someone shouts) and `<small>lowered</small>` (the voice goes lower; nested for each step). Details in [FORMATS.md](FORMATS.md).
 
 ## The PersonalVision commands
 
@@ -76,7 +76,7 @@ A proposal replaces a short passage (`before`) with another (`after`), inside **
 - **Respect the author's voice**: their style, rhythm, punctuation, and the typographic conventions of the manuscript's language (see "Language"). Do not "smooth out" what is a stylistic choice. Do not add ideas, facts or characters.
 - **`before` is copied exactly** from the text (same apostrophes ’, same spaces), without the `*` marks. For a pure addition, `before` is empty; for a pure deletion, `after` is empty.
 - **`around_before` and `around_after`**: about 15 to 30 characters of text on each side, so that `around_before + before + around_after` appears **only once in the scene**. If it does not, widen them. A pure addition needs at least one of the two.
-- **`after`** is in Markdown (`*italic*`, `**bold**`, `<sup>superscript</sup>`); with no marks, it takes the formatting of the text around it.
+- **`after`** is in Markdown (`*italic*`, `**bold**`, `<sup>superscript</sup>`, `<span class="scream">…</span>`, `<small>…</small>`); with no marks, it takes the formatting of the text around it.
 - **`why`**: one sentence that explains the change, **in the author's language**. It is shown to the author.
 - **`scene`**: the heading of the scene as written in the file, for example `"-4- La tempête"`. **`file`**: the name of the chapter file.
 - A proposal touches **one scene only** and never changes the structure (no scene or chapter created, deleted, moved or renamed).

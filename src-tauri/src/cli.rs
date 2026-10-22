@@ -62,6 +62,10 @@ fn plain_text_marking(md: &str, mark: Option<char>) -> String {
     let (mut em_at, mut strong_at) = (0usize, 0usize);
     // the superscript, `<sup>…</sup>`: its tags are not text (an unclosed one was literal text after all)
     let (mut sup, mut sup_at) = (false, 0usize);
+    // the voice: `<span class="scream">…</span>` and `<small>…</small>` (nested), tags that are not text either
+    let (mut scream, mut scream_at) = (false, 0usize);
+    let mut smalls: Vec<usize> = Vec::new();
+    let scream_open: Vec<char> = "<span class=\"scream\">".chars().collect();
     let mut buf = String::new();
     let mut i = 0;
     while i < chars.len() {
@@ -89,6 +93,25 @@ fn plain_text_marking(md: &str, mark: Option<char>) -> String {
             flush(&mut spans, &mut buf, em, strong);
             sup = false;
             i += 5;
+        } else if c == '<' && chars[i..].starts_with(&scream_open) {
+            flush(&mut spans, &mut buf, em, strong);
+            if !scream {
+                scream_at = spans.len();
+            }
+            scream = true;
+            i += scream_open.len() - 1;
+        } else if c == '<' && scream && chars[i..].starts_with(&['<', '/', 's', 'p', 'a', 'n', '>']) {
+            flush(&mut spans, &mut buf, em, strong);
+            scream = false;
+            i += 6;
+        } else if c == '<' && chars[i..].starts_with(&['<', 's', 'm', 'a', 'l', 'l', '>']) {
+            flush(&mut spans, &mut buf, em, strong);
+            smalls.push(spans.len());
+            i += 6;
+        } else if c == '<' && !smalls.is_empty() && chars[i..].starts_with(&['<', '/', 's', 'm', 'a', 'l', 'l', '>']) {
+            flush(&mut spans, &mut buf, em, strong);
+            smalls.pop();
+            i += 7;
         } else if c == '*' {
             let mut n = 1;
             while chars.get(i + n) == Some(&'*') {
@@ -127,6 +150,19 @@ fn plain_text_marking(md: &str, mark: Option<char>) -> String {
             spans[sup_at].text.insert_str(0, "<sup>");
         } else {
             spans.push(Span { text: "<sup>".into(), ..Default::default() });
+        }
+    }
+    // tags that were never closed were literal text after all (the last one first, so that the places stay good)
+    let mut open: Vec<(usize, &str)> = smalls.iter().map(|&at| (at, "<small>")).collect();
+    if scream {
+        open.push((scream_at, "<span class=\"scream\">"));
+    }
+    open.sort_by(|a, b| b.0.cmp(&a.0));
+    for (at, tag) in open {
+        if at < spans.len() {
+            spans[at].text.insert_str(0, tag);
+        } else {
+            spans.push(Span { text: tag.into(), ..Default::default() });
         }
     }
     // a mark that was never closed was literal text after all
@@ -936,6 +972,11 @@ comments:
         assert_eq!(plain_text("sans </sup> ouvrant"), "sans </sup> ouvrant");
         assert_eq!(plain_text("un \\<sup\\> litteral"), "un <sup> litteral");
         assert_eq!(plain_text("**gras<sup>1</sup>** *it*"), "gras1 it");
+        // the voice: someone shouts, the voice is lowered (nested), unclosed tags stay as text
+        assert_eq!(plain_text("— <span class=\"scream\">Non</span> dit-il, <small>non</small> <small><small>non</small></small>."), "— Non dit-il, non non.");
+        assert_eq!(plain_text("un <small>reste ouvert"), "un <small>reste ouvert");
+        assert_eq!(plain_text("un <span class=\"scream\">reste ouvert"), "un <span class=\"scream\">reste ouvert");
+        assert_eq!(plain_text("fin </small> seule"), "fin </small> seule");
         assert_eq!(plain_text("2 * 3"), "2 * 3");
         assert_eq!(plain_text("**gras *et* tout**"), "gras et tout");
         assert_eq!(plain_text("ligne  \nsuite"), "ligne  \nsuite");

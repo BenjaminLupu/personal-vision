@@ -8,7 +8,7 @@ use crate::import::{attr, local, read_part};
 use quick_xml::events::Event;
 use quick_xml::Reader;
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -37,12 +37,78 @@ pub struct Template {
     pub theme: Option<Vec<u8>>,
     pub styles: Vec<TemplateStyle>,
     ids: HashSet<String>,
+    /// The size of the text (in half-points) that Word gives when nothing says, and the size and the parent of each style.
+    default_size: u32,
+    sizes: HashMap<String, (Option<u32>, Option<String>)>,
 }
 
 impl Template {
     pub fn has(&self, id: &str) -> bool {
         self.ids.contains(id)
     }
+
+    /// The size of the text of a style, in half-points: its own, or that of the style it is based on, or the default one.
+    pub fn base_size(&self, style: &str) -> u32 {
+        let mut next = Some(style.to_string());
+        for _ in 0..12 {
+            let Some(id) = next else { break };
+            let Some((size, based_on)) = self.sizes.get(&id) else { break };
+            if let Some(size) = size {
+                return *size;
+            }
+            next = based_on.clone();
+        }
+        self.default_size
+    }
+}
+
+/// The sizes that a `styles.xml` gives: the default one (`docDefaults`), and for each style its own and its parent.
+#[allow(clippy::type_complexity)]
+fn sizes_of(xml: &str) -> (u32, HashMap<String, (Option<u32>, Option<String>)>) {
+    let mut reader = Reader::from_str(xml);
+    let mut default = 22;
+    let mut styles: HashMap<String, (Option<u32>, Option<String>)> = HashMap::new();
+    let mut current: Option<String> = None;
+    let (mut in_defaults, mut in_ppr) = (false, false);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => match local(e.name()).as_str() {
+                "docDefaults" => in_defaults = true,
+                "style" => {
+                    current = attr(&e, "styleId");
+                    if let Some(id) = &current {
+                        styles.insert(id.clone(), (None, None));
+                    }
+                }
+                "pPr" => in_ppr = true,
+                "basedOn" => {
+                    if let Some(entry) = current.as_ref().and_then(|id| styles.get_mut(id)) {
+                        entry.1 = attr(&e, "val");
+                    }
+                }
+                "sz" if !in_ppr => {
+                    let size = attr(&e, "val").and_then(|v| v.parse::<u32>().ok());
+                    if in_defaults {
+                        if let Some(size) = size {
+                            default = size;
+                        }
+                    } else if let Some(entry) = current.as_ref().and_then(|id| styles.get_mut(id)) {
+                        entry.0 = size;
+                    }
+                }
+                _ => {}
+            },
+            Ok(Event::End(e)) => match local(e.name()).as_str() {
+                "docDefaults" => in_defaults = false,
+                "style" => current = None,
+                "pPr" => in_ppr = false,
+                _ => {}
+            },
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+    (default, styles)
 }
 
 pub fn path_in(root: &Path) -> PathBuf {
@@ -115,7 +181,8 @@ pub fn read(path: &Path) -> Result<Template, AppError> {
     });
     let styles = styles_of(&styles_xml);
     let ids = styles.iter().map(|s| s.id.clone()).collect();
-    Ok(Template { styles_xml, numbering_xml, theme, styles, ids })
+    let (default_size, sizes) = sizes_of(&styles_xml);
+    Ok(Template { styles_xml, numbering_xml, theme, styles, ids, default_size, sizes })
 }
 
 /// The template of the project, when it has one.

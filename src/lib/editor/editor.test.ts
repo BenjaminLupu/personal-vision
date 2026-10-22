@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { toggleMark } from "prosemirror-commands";
 import { blocksToDoc, docToBlocks, textToSlice } from "./convert";
+import { loweredAt, lowerVoice } from "./voice";
 import { schema } from "./schema";
 import { parseChapter } from "$lib/project/markdown";
 import { serializeChapter } from "$lib/project/serialize";
@@ -57,6 +58,56 @@ describe("scene blocks ⇄ document", () => {
     expect(sup).toBe("er");
     // an unclosed tag is text
     expect(roundTrip(["Le 1<sup>er"])).toEqual(["Le 1\\<sup\\>er"]);
+  });
+
+  it("keeps a shout as <span class=\"scream\"> and a lowered voice as nested <small>, with the other marks", () => {
+    const blocks = ["— <span class=\"scream\">Non</span>, dit-il, <small>non</small> <small><small>non</small></small> <small><small><small>non</small></small></small>."];
+    expect(roundTrip(blocks)).toEqual(blocks);
+    const doc = blocksToDoc(blocks);
+    expect(doc.textContent).toBe("— Non, dit-il, non non non.");
+    const levels: number[] = [];
+    let shouted = "";
+    doc.descendants((n) => {
+      if (!n.isText) return;
+      const small = n.marks.find((m) => m.type === schema.marks.small);
+      if (small) levels.push(small.attrs.level);
+      if (n.marks.some((m) => m.type === schema.marks.scream)) shouted += n.text;
+    });
+    expect(levels).toEqual([1, 2, 3]);
+    expect(shouted).toBe("Non");
+    // together with bold and italic, and a tag that is not closed is text
+    expect(roundTrip(["**<span class=\"scream\">non</span>** et *<small>bas</small>*"])).toEqual(["**<span class=\"scream\">non</span>** et *<small>bas</small>*"]);
+    expect(roundTrip(["un <small>reste"])).toEqual(["un \\<small\\>reste"]);
+  });
+
+  it("lowers the voice a step at a time, and back up, from where each piece of the selection is", () => {
+    let state = EditorState.create({ doc: blocksToDoc(["non non non"]) });
+    const run = (cmd: ReturnType<typeof lowerVoice>) => cmd(state, (tr) => (state = state.apply(tr)));
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 1, 12))); // the three words
+    run(lowerVoice(1));
+    expect(docToBlocks(state.doc)).toEqual(["<small>non non non</small>"]);
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 5, 12))); // the last two
+    run(lowerVoice(1));
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 9, 12))); // the last one
+    run(lowerVoice(1));
+    expect(docToBlocks(state.doc)).toEqual(["<small>non</small> <small><small>non</small></small> <small><small><small>non</small></small></small>"]);
+    expect(loweredAt(state)).toBe(3);
+    // one more click on the lowest step: back to the normal voice (the fourth click), and again from there
+    run(lowerVoice(1));
+    expect(loweredAt(state)).toBe(0);
+    expect(docToBlocks(state.doc)).toEqual(["<small>non</small> <small><small>non</small></small> non"]);
+    run(lowerVoice(1));
+    run(lowerVoice(1));
+    run(lowerVoice(1));
+    expect(loweredAt(state)).toBe(3);
+    // back up one step for all
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 1, 12)));
+    run(lowerVoice(-1));
+    expect(docToBlocks(state.doc)).toEqual(["non <small>non</small> <small><small>non</small></small>"]);
+    run(lowerVoice(-1));
+    run(lowerVoice(-1));
+    expect(docToBlocks(state.doc)).toEqual(["non non non"]);
+    expect(run(lowerVoice(-1))).toBe(false);
   });
 
   it("toggles the superscript on a selection and writes it as a tag", () => {

@@ -3,11 +3,12 @@
 // per paragraph or H3–H6 heading); `project/markdown.ts` splits a chapter file
 // into those blocks, and `project/serialize.ts` writes them back.
 import { Fragment, Slice, type Mark, type Node as PMNode } from "prosemirror-model";
-import { parseInline } from "$lib/project/inline";
+import { MAX_SMALL, parseInline } from "$lib/project/inline";
 import { EMPTY_LINE, LIST_MARK, isListItem, listItemText, tidyEmpties } from "$lib/project/paragraphs";
 import { schema } from "./schema";
 
 const HEADING_BLOCK = /^(#{3,6})[ \t]+(.*)$/;
+const SCREAM_OPEN = '<span class="scream">';
 
 // ---------- Markdown blocks → document ----------
 
@@ -27,6 +28,8 @@ function inlineNodes(md: string, notes: boolean): PMNode[] {
     if (span.strong) marks.push(schema.marks.strong.create());
     if (span.em) marks.push(schema.marks.em.create());
     if (span.sup) marks.push(schema.marks.sup.create());
+    if (span.scream) marks.push(schema.marks.scream.create());
+    if (span.small) marks.push(schema.marks.small.create({ level: Math.min(span.small, MAX_SMALL) }));
     nodes.push(schema.text(span.text, marks));
   }
   return nodes;
@@ -61,7 +64,7 @@ export function blocksToDoc(blocks: string[], options: { notes?: boolean; lists?
 // ---------- Document → Markdown blocks ----------
 
 /** `raw` text is already Markdown (the call of a footnote) and must not be escaped. */
-type Seg = { text: string; strong: boolean; em: boolean; sup?: boolean; raw?: boolean };
+type Seg = { text: string; strong: boolean; em: boolean; sup?: boolean; scream?: boolean; small?: number; raw?: boolean };
 
 const SPECIALS = /([\\`*_[\]<>])/g;
 const escapeText = (s: string) => s.replace(SPECIALS, "\\$1");
@@ -79,37 +82,46 @@ function wrap(inner: string, marker: string, closing = marker): string {
   return lead + marker + core + closing + trail;
 }
 
-function runs(segs: Seg[], flag: "strong" | "em" | "sup", render: (run: Seg[], on: boolean) => string): string {
-  let out = "";
-  for (let i = 0; i < segs.length; ) {
-    let j = i;
-    while (j < segs.length && !!segs[j][flag] === !!segs[i][flag]) j++;
-    out += render(segs.slice(i, j), !!segs[i][flag]);
-    i = j;
+/** The consecutive pieces that have the same value of a mark. */
+function groups<T>(segs: Seg[], key: (s: Seg) => T): { key: T; segs: Seg[] }[] {
+  const out: { key: T; segs: Seg[] }[] = [];
+  for (const seg of segs) {
+    const k = key(seg);
+    const last = out[out.length - 1];
+    if (last && last.key === k) last.segs.push(seg);
+    else out.push({ key: k, segs: [seg] });
   }
   return out;
 }
 
 function serializeSegs(segs: Seg[]): string {
-  // strong is the outer mark, em the middle one and the superscript the inner one
-  return runs(segs, "strong", (outer, strong) => {
-    const inner = runs(
-      outer.map((s) => ({ ...s, strong: false })),
-      "em",
-      (middle, em) => {
-        const text = runs(
-          middle.map((s) => ({ ...s, em: false })),
-          "sup",
-          (run, sup) => {
-            const raw = run.map((s) => (s.raw ? s.text : escapeText(s.text))).join("");
-            return sup ? wrap(raw, "<sup>", "</sup>") : raw;
-          }
-        );
-        return em ? wrap(text, "*") : text;
-      }
-    );
-    return strong ? wrap(inner, "**") : inner;
-  });
+  // from the outside to the inside: strong, em, scream, small (one tag for each step), superscript
+  return groups(segs, (s) => s.strong)
+    .map((a) => {
+      const inner = groups(a.segs, (s) => s.em)
+        .map((b) => {
+          const shouted = groups(b.segs, (s) => !!s.scream)
+            .map((c) => {
+              const lowered = groups(c.segs, (s) => s.small ?? 0)
+                .map((d) => {
+                  const text = groups(d.segs, (s) => !!s.sup)
+                    .map((e) => {
+                      const raw = e.segs.map((x) => (x.raw ? x.text : escapeText(x.text))).join("");
+                      return e.key ? wrap(raw, "<sup>", "</sup>") : raw;
+                    })
+                    .join("");
+                  return d.key ? wrap(text, "<small>".repeat(d.key), "</small>".repeat(d.key)) : text;
+                })
+                .join("");
+              return c.key ? wrap(lowered, SCREAM_OPEN, "</span>") : lowered;
+            })
+            .join("");
+          return b.key ? wrap(shouted, "*") : shouted;
+        })
+        .join("");
+      return a.key ? wrap(inner, "**") : inner;
+    })
+    .join("");
 }
 
 function serializeInline(node: PMNode): string {
@@ -122,7 +134,9 @@ function serializeInline(node: PMNode): string {
         text: child.text ?? "",
         strong: child.marks.some((m) => m.type === schema.marks.strong),
         em: child.marks.some((m) => m.type === schema.marks.em),
-        sup: child.marks.some((m) => m.type === schema.marks.sup)
+        sup: child.marks.some((m) => m.type === schema.marks.sup),
+        scream: child.marks.some((m) => m.type === schema.marks.scream),
+        small: child.marks.find((m) => m.type === schema.marks.small)?.attrs.level
       });
   });
   // a hard break that opens or closes the paragraph carries no meaning
@@ -138,15 +152,15 @@ function protectBlockStart(md: string): string {
 }
 
 /** Pieces of a paragraph as inline Markdown (bold and italic kept, nothing trimmed): the new text of a proposal. */
-export function inlineMarkdown(runs: { text: string; em: boolean; strong: boolean; sup?: boolean }[]): string {
-  return serializeSegs(runs.map((r) => ({ text: r.text, em: r.em, strong: r.strong, sup: r.sup })));
+export function inlineMarkdown(runs: { text: string; em: boolean; strong: boolean; sup?: boolean; scream?: boolean; small?: number }[]): string {
+  return serializeSegs(runs.map((r) => ({ text: r.text, em: r.em, strong: r.strong, sup: r.sup, scream: r.scream, small: r.small })));
 }
 
 /** A paragraph from outside (an imported Word document) as Markdown: its bold and italic kept, the characters that mean
  * something in Markdown escaped, the start of the paragraph protected. An empty paragraph is the empty string. */
-export function runsToMarkdown(runs: { text: string; em: boolean; strong: boolean; sup?: boolean; note?: string }[]): string {
+export function runsToMarkdown(runs: { text: string; em: boolean; strong: boolean; sup?: boolean; scream?: boolean; small?: number; note?: string }[]): string {
   // (a run with a `note` is the call of a footnote, `[^label]`, written as it is)
-  const segs: Seg[] = runs.map((r) => (r.note ? { text: `[^${r.note}]`, em: false, strong: false, raw: true } : { text: r.text, em: r.em, strong: r.strong, sup: r.sup }));
+  const segs: Seg[] = runs.map((r) => (r.note ? { text: `[^${r.note}]`, em: false, strong: false, raw: true } : { text: r.text, em: r.em, strong: r.strong, sup: r.sup, scream: r.scream, small: r.small }));
   const text = serializeSegs(segs).trim();
   return text ? protectBlockStart(text) : "";
 }

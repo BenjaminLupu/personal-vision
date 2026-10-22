@@ -313,6 +313,27 @@ textarea {
    current one and the one under the pointer */
 /* The superscript of the text ("1er", "XIVe"): smaller and raised, without making the line taller. The small "+" of a footnote call that a
    proposal puts in is a sup too, with its own look. */
+/* The voice (B55): someone shouts, shown in capitals (the text itself stays as it is written), and the voice goes lower, a smaller size for each step. */
+.ProseMirror .scream,
+.chg-ins .scream,
+.chg-ins-block .scream {
+  text-transform: uppercase;
+}
+.ProseMirror .small.s1,
+.chg-ins .small.s1,
+.chg-ins-block .small.s1 {
+  font-size: 0.85em;
+}
+.ProseMirror .small.s2,
+.chg-ins .small.s2,
+.chg-ins-block .small.s2 {
+  font-size: 0.72em;
+}
+.ProseMirror .small.s3,
+.chg-ins .small.s3,
+.chg-ins-block .small.s3 {
+  font-size: 0.61em;
+}
 .ProseMirror sup:not(.call-new),
 .chg-ins sup,
 .chg-ins-block sup {

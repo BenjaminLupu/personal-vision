@@ -10,6 +10,7 @@
   import { baseKeymap, toggleMark } from "prosemirror-commands";
   import "prosemirror-view/style/prosemirror.css";
   import { schema } from "$lib/editor/schema";
+  import { lowerVoice } from "$lib/editor/voice";
   import { blocksToDoc, docToBlocks, textToSlice } from "$lib/editor/convert";
   import { doc } from "$lib/stores/document.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
@@ -101,6 +102,8 @@
             "Mod-i": toggleMark(schema.marks.em),
             "Mod-Shift-=": toggleMark(schema.marks.sup), // (as in Word; on a French keyboard the key of "=" gives "+" with Shift)
             "Mod-Shift-+": toggleMark(schema.marks.sup),
+            "Mod-Shift-a": toggleMark(schema.marks.scream), // someone shouts (as "All caps" of Word)
+            "Mod-Shift-b": lowerVoice(1), // the voice goes one step lower
             Escape: () => {
               onescape();
               return true;

@@ -424,7 +424,6 @@ msgstr "Navigation"
 msgid "New"
 msgstr "Nouveau"
 
-
 msgid "New project: choose an empty folder"
 msgstr "Nouveau projet : choisissez un dossier vide"
 
@@ -1086,7 +1085,6 @@ msgstr "Import annulé : des modifications n’ont pas pu être enregistrées."
 msgid "There is no text to import in this document."
 msgstr "Ce document ne contient pas de texte à importer."
 
-
 msgid "{n} scene"
 msgid_plural "{n} scenes"
 msgstr[0] "{n} scène"
@@ -1097,13 +1095,8 @@ msgid_plural "{n} raw texts"
 msgstr[0] "{n} texte brut"
 msgstr[1] "{n} textes bruts"
 
-
-
 msgid "Choose a file…"
 msgstr "Choisir un fichier…"
-
-
-
 
 msgid "Choose the file of correspondence of the styles"
 msgstr "Choisissez le fichier de correspondance des styles"
@@ -1183,7 +1176,6 @@ msgstr "Laissé de côté"
 msgid "Nothing."
 msgstr "Rien."
 
-
 msgid "To look at"
 msgstr "À regarder"
 
@@ -1213,7 +1205,6 @@ msgid "{n} image or drawing"
 msgid_plural "{n} images or drawings"
 msgstr[0] "{n} image ou dessin"
 msgstr[1] "{n} images ou dessins"
-
 
 msgid "{n} paragraph of a table of contents"
 msgid_plural "{n} paragraphs of tables of contents"
@@ -1368,7 +1359,6 @@ msgid_plural "{n} modifications"
 msgstr[0] "{n} modification"
 msgstr[1] "{n} modifications"
 
-
 msgid "{n} paragraph in a title"
 msgid_plural "{n} paragraphs in titles"
 msgstr[0] "{n} paragraphe dans un titre"
@@ -1399,8 +1389,6 @@ msgid_plural "{n} changes that are too long"
 msgstr[0] "{n} changement trop long"
 msgstr[1] "{n} changements trop longs"
 
-
-
 msgid "{n} chapter is “online only” (OneDrive). Reading it will download it."
 msgid_plural "{n} chapters are “online only” (OneDrive). Reading them will download them."
 msgstr[0] "{n} chapitre est « en ligne uniquement » (OneDrive). Le lire le téléchargera."
@@ -1419,10 +1407,8 @@ msgid_plural "{n} paragraphs whose text was modified since the exported document
 msgstr[0] "{n} paragraphe dont le texte a été modifié depuis l’export qui a été révisé"
 msgstr[1] "{n} paragraphes dont le texte a été modifié depuis l’export qui a été révisé"
 
-
 msgid "the chapter has no scene"
 msgstr "le chapitre n’a pas de scène"
-
 
 msgid "the title has changed since the proposal"
 msgstr "le titre a changé depuis la proposition"
@@ -1441,14 +1427,11 @@ msgstr[1] "{n} changements de paragraphes qui ne sont pas repris"
 msgid "Title of the project"
 msgstr "Titre du projet"
 
-
 msgid "New footnote"
 msgstr "Nouvelle note"
 
-
 msgid "Footnote removed"
 msgstr "Note supprimée"
-
 
 msgid "(the call of a footnote)"
 msgstr "(l’appel d’une note)"
@@ -1928,3 +1911,19 @@ msgstr "Afficher les compteurs des scènes"
 
 msgid "Superscript"
 msgstr "Exposant"
+
+msgid "{n} passage in capitals outside a line of dialogue (it is plain text)"
+msgid_plural "{n} passages in capitals outside a line of dialogue (they are plain text)"
+msgstr[0] "{n} passage en majuscules hors d’une ligne de dialogue (c’est du texte ordinaire)"
+msgstr[1] "{n} passages en majuscules hors d’une ligne de dialogue (c’est du texte ordinaire)"
+
+msgid "{n} passage in a smaller size outside a line of dialogue (it is plain text)"
+msgid_plural "{n} passages in a smaller size outside a line of dialogue (they are plain text)"
+msgstr[0] "{n} passage en plus petits caractères hors d’une ligne de dialogue (c’est du texte ordinaire)"
+msgstr[1] "{n} passages en plus petits caractères hors d’une ligne de dialogue (c’est du texte ordinaire)"
+
+msgid "Scream"
+msgstr "Cri"
+
+msgid "Lower the voice"
+msgstr "Baisser la voix"

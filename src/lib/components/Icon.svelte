@@ -29,6 +29,8 @@
   import Undo from "@lucide/svelte/icons/undo-2";
   import Target from "@lucide/svelte/icons/target";
   import Superscript from "@lucide/svelte/icons/superscript";
+  import Megaphone from "@lucide/svelte/icons/megaphone";
+  import VoiceLow from "@lucide/svelte/icons/volume-1";
   import NoteGlyph from "$lib/components/NoteGlyph.svelte";
 
   // Single entry point for icons (see GUIDE.md, Stack technique): every other
@@ -63,6 +65,8 @@
     undo: Undo,
     target: Target,
     superscript: Superscript,
+    megaphone: Megaphone,
+    "voice-low": VoiceLow,
     note: NoteGlyph
   } satisfies Record<string, Component<LucideProps>>;
 

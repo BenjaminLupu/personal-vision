@@ -27,6 +27,7 @@ function insertion(markdown: string, key: string, classes: string): HTMLElement 
     if (s.em) node = wrap("em", node);
     if (s.strong) node = wrap("strong", node);
     if (s.sup) node = wrap("sup", node);
+    node = voiced(s, node);
     root.append(node);
   }
   return root;
@@ -59,12 +60,31 @@ function insertedParagraphs(markdown: string, key: string, classes: string): HTM
       if (s.em) node = wrap("em", node);
       if (s.strong) node = wrap("strong", node);
       if (s.sup) node = wrap("sup", node);
+      node = voiced(s, node);
       p.append(node);
     }
     if (!p.childNodes.length) p.append(document.createElement("br")); // (an empty paragraph keeps its line)
     root.append(p);
   }
   return root;
+}
+
+/** The new text as it is shouted (capitals) or lowered (a smaller size). */
+function voiced(s: { scream?: boolean; small?: number }, child: Node): Node {
+  let node = child;
+  if (s.small) {
+    const el = document.createElement("span");
+    el.className = `small s${s.small}`;
+    el.append(node);
+    node = el;
+  }
+  if (s.scream) {
+    const el = document.createElement("span");
+    el.className = "scream";
+    el.append(node);
+    node = el;
+  }
+  return node;
 }
 
 function wrap(tag: "em" | "strong" | "sup", child: Node): HTMLElement {

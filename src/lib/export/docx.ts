@@ -33,6 +33,10 @@ export type Run = {
   em?: boolean;
   strong?: boolean;
   sup?: boolean;
+  /** Someone shouts (capitals): "All caps" in Word. */
+  scream?: boolean;
+  /** How many steps the voice is lowered (1 to 3): a smaller size in Word. */
+  small?: number;
   br?: boolean;
   note?: number;
   /** A tracked change: the text is put in (`ins`) or taken out (`del`) by a proposal that is waiting. */
@@ -91,7 +95,7 @@ export function runsOf(markdown: string, numberOf?: (label: string) => number): 
     if (span.note) {
       if (numberOf) runs.push({ text: "", note: numberOf(span.note) });
     } else if (span.br) runs.push({ text: "", br: true });
-    else if (span.text) runs.push({ text: span.text, ...(span.em ? { em: true } : {}), ...(span.strong ? { strong: true } : {}), ...(span.sup ? { sup: true } : {}) });
+    else if (span.text) runs.push({ text: span.text, ...(span.em ? { em: true } : {}), ...(span.strong ? { strong: true } : {}), ...(span.sup ? { sup: true } : {}), ...(span.scream ? { scream: true } : {}), ...(span.small ? { small: span.small } : {}) });
   }
   return runs;
 }

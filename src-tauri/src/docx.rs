@@ -22,6 +22,12 @@ pub struct Run {
     /// Superscript (`<sup>` in the files).
     #[serde(default)]
     pub sup: bool,
+    /// Someone shouts (`<span class="scream">`): "All caps" in Word.
+    #[serde(default)]
+    pub scream: bool,
+    /// How many steps the voice is lowered (`<small>`, 1 to 3): a smaller size in Word.
+    #[serde(default)]
+    pub small: u8,
     /// A hard line break (the text is then empty).
     #[serde(default)]
     pub br: bool,
@@ -145,7 +151,22 @@ struct Ids<'a> {
     template: Option<&'a Template>,
 }
 
+/// The size of the text of a step of a lowered voice, from the size of the text (the same steps as the editor: 85 %, 72 %, 61 %).
+fn lowered_size(base: u32, steps: u8) -> u32 {
+    const FACTORS: [f64; 4] = [1.0, 0.85, 0.72, 0.61];
+    (f64::from(base) * FACTORS[usize::from(steps.min(3))]).round() as u32
+}
+
 impl Ids<'_> {
+    /// The size of the text of a style, in half-points (what a lowered voice is measured from).
+    fn base_size(&self, style: &str) -> u32 {
+        match self.template {
+            Some(t) => t.base_size(style),
+            None if style == "FootnoteText" => 20,
+            None => 22,
+        }
+    }
+
     fn known(&self, style: &str) -> bool {
         match self.template {
             // (a style of ours that the template has not got is added to its styles)
@@ -174,7 +195,7 @@ fn escape(text: &str) -> String {
 /// The runs of a paragraph: text with its emphasis, a hard break, or the call of a footnote. A run that is a tracked change
 /// is wrapped in `w:ins` (text put in) or `w:del` (text taken out, written as `w:delText`); `revision` gives the next id of a
 /// change. The ends of the range of a comment are marks between the runs, the end followed by the reference to the comment.
-fn runs_xml(runs: &[Run], revision: &mut u32, ids: &Ids) -> String {
+fn runs_xml(runs: &[Run], revision: &mut u32, ids: &Ids, base: u32) -> String {
     let mut xml = String::new();
     for run in runs {
         if let Some(mark) = &run.comment {
@@ -195,13 +216,20 @@ fn runs_xml(runs: &[Run], revision: &mut u32, ids: &Ids) -> String {
         if let Some(id) = run.note {
             let _ = write!(xml, "<w:rPr><w:rStyle w:val=\"{}\"/></w:rPr><w:footnoteReference w:id=\"{id}\"/></w:r>", escape(ids.footnote_reference));
         } else {
-            if run.em || run.strong || run.sup {
+            if run.em || run.strong || run.sup || run.scream || run.small > 0 {
                 xml.push_str("<w:rPr>");
                 if run.strong {
                     xml.push_str("<w:b/>");
                 }
                 if run.em {
                     xml.push_str("<w:i/>");
+                }
+                if run.scream {
+                    xml.push_str("<w:caps/>");
+                }
+                if run.small > 0 {
+                    let size = lowered_size(base, run.small);
+                    let _ = write!(xml, "<w:sz w:val=\"{size}\"/><w:szCs w:val=\"{size}\"/>");
                 }
                 if run.sup {
                     xml.push_str("<w:vertAlign w:val=\"superscript\"/>");
@@ -250,7 +278,7 @@ fn paragraph(block: &Block, revision: &mut u32, ids: &Ids) -> Result<String, App
         let _ = write!(xml, "<w:rPr><w:{} w:id=\"{}\" w:author=\"{}\" w:date=\"{}\"/></w:rPr>", rev.kind, *revision, escape(&rev.author), escape(&rev.date));
     }
     xml.push_str("</w:pPr>");
-    xml.push_str(&runs_xml(&block.runs, revision, ids));
+    xml.push_str(&runs_xml(&block.runs, revision, ids, ids.base_size(&block.style)));
     xml.push_str("</w:p>");
     Ok(xml)
 }
@@ -295,7 +323,7 @@ fn footnotes_xml(notes: &[Note], revision: &mut u32, ids: &Ids) -> String {
         }
         for (i, runs) in note.paragraphs.iter().enumerate() {
             let lead = if i == 0 { lead_text.clone() } else { String::new() };
-            let _ = write!(body, "<w:p><w:pPr><w:pStyle w:val=\"{text_style}\"/></w:pPr>{lead}{}</w:p>", runs_xml(runs, revision, ids));
+            let _ = write!(body, "<w:p><w:pPr><w:pStyle w:val=\"{text_style}\"/></w:pPr>{lead}{}</w:p>", runs_xml(runs, revision, ids, ids.base_size(ids.footnote_text)));
         }
         body.push_str("</w:footnote>");
     }
@@ -602,6 +630,27 @@ mod tests {
         assert!(xml.contains("<w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:t xml:space=\"preserve\">er</w:t>"));
         assert!(xml.contains("<w:rPr><w:b/><w:vertAlign w:val=\"superscript\"/></w:rPr><w:t xml:space=\"preserve\">XIV</w:t>"));
         assert_eq!(xml.matches("vertAlign").count(), 2); // (the plain runs have none)
+    }
+
+    #[test]
+    fn a_shout_is_written_as_capitals_and_a_lowered_voice_as_smaller_sizes() {
+        let blocks = vec![block(
+            "Normal",
+            vec![
+                run("— Pas "),
+                Run { text: "non".into(), scream: true, ..Default::default() },
+                run(", "),
+                Run { text: "non ".into(), small: 1, ..Default::default() },
+                Run { text: "non ".into(), small: 2, ..Default::default() },
+                Run { text: "non".into(), small: 3, strong: true, ..Default::default() },
+            ],
+        )];
+        let xml = part(&build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], blocks, notes: vec![] }).unwrap(), "word/document.xml");
+        assert!(xml.contains("<w:rPr><w:caps/></w:rPr><w:t xml:space=\"preserve\">non</w:t>"));
+        // (the text of Word's Normal is 11 pt, 22 half-points: 85 %, 72 % and 61 % of it)
+        assert!(xml.contains("<w:rPr><w:sz w:val=\"19\"/><w:szCs w:val=\"19\"/></w:rPr><w:t xml:space=\"preserve\">non </w:t>"));
+        assert!(xml.contains("<w:rPr><w:sz w:val=\"16\"/><w:szCs w:val=\"16\"/></w:rPr>"));
+        assert!(xml.contains("<w:rPr><w:b/><w:sz w:val=\"13\"/><w:szCs w:val=\"13\"/></w:rPr><w:t xml:space=\"preserve\">non</w:t>"));
     }
 
     #[test]

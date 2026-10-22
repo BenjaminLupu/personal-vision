@@ -58,6 +58,17 @@ export const schema = new Schema({
       parseDOM: [{ tag: "strong" }, { tag: "b" }, { style: "font-weight=bold" }, { style: "font-weight=700" }],
       toDOM: () => ["strong", 0]
     },
+    // Someone shouts (`<span class="scream">…</span>` in the files): the text is written as it is and shown in capitals.
+    scream: {
+      parseDOM: [{ tag: "span.scream" }],
+      toDOM: () => ["span", { class: "scream" }, 0]
+    },
+    // The voice is lowered (`<small>…</small>`, nested: one more step each): from 1 to 3 steps, each a smaller size.
+    small: {
+      attrs: { level: { default: 1 } },
+      parseDOM: [{ tag: "small", getAttrs: () => ({ level: 1 }) }],
+      toDOM: (mark) => ["span", { class: `small s${mark.attrs.level}` }, 0]
+    },
     // The superscript (`<sup>…</sup>` in the files): "1er", "XIVe", "Mme".
     sup: {
       parseDOM: [{ tag: "sup" }, { style: "vertical-align=super" }],

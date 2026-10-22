@@ -12,6 +12,7 @@
   import { splitListItem } from "prosemirror-schema-list";
   import "prosemirror-view/style/prosemirror.css";
   import { schema } from "$lib/editor/schema";
+  import { lowerVoice } from "$lib/editor/voice";
   import { blocksToDoc, docToBlocks, textToSlice } from "$lib/editor/convert";
   import { doc } from "$lib/stores/document.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
@@ -152,6 +153,8 @@
             "Mod-i": toggleMark(schema.marks.em),
             "Mod-Shift-=": toggleMark(schema.marks.sup), // (as in Word; on a French keyboard the key of "=" gives "+" with Shift)
             "Mod-Shift-+": toggleMark(schema.marks.sup),
+            "Mod-Shift-a": toggleMark(schema.marks.scream), // someone shouts (as "All caps" of Word)
+            "Mod-Shift-b": lowerVoice(1), // the voice goes one step lower
             // no second empty paragraph in a row: the author asks for one empty paragraph, not for several (B26)
             // Enter in a list is a new item, and on an empty item it ends the list (B34)
             Enter: (state, dispatch) => enterIsRedundant(state) || splitListItem(schema.nodes.list_item)(state, dispatch),

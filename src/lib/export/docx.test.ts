@@ -46,6 +46,15 @@ describe("the exported document", () => {
     expect(runsOf("ligne\nsuite")).toEqual([{ text: "ligne" }, { text: "", br: true }, { text: "suite" }]);
     // a superscript is a flag of the run, the tags are not text
     expect(runsOf("Le 1<sup>er</sup> **XIV<sup>e</sup>**")).toEqual([{ text: "Le 1" }, { text: "er", sup: true }, { text: " " }, { text: "XIV", strong: true }, { text: "e", strong: true, sup: true }]);
+    // a shout and a lowered voice are flags of the run
+    expect(runsOf('— <span class="scream">Non</span>, <small>non</small> <small><small>non</small></small>')).toEqual([
+      { text: "— " },
+      { text: "Non", scream: true },
+      { text: ", " },
+      { text: "non", small: 1 },
+      { text: " " },
+      { text: "non", small: 2 }
+    ]);
   });
 
   it("puts the title first when the project has one, and the first chapter follows it with no page break", () => {

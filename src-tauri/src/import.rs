@@ -33,6 +33,10 @@ pub struct Run {
     pub strong: bool,
     /// Superscript (a `vertAlign` of the run, of its character style or of the style of its paragraph).
     pub sup: bool,
+    /// Someone shouts: "All caps" on the run or on its character style (in a line of dialogue only).
+    pub scream: bool,
+    /// How many steps the voice is lowered, 0 to 3: a size smaller than that of the paragraph (in a line of dialogue only).
+    pub small: u8,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
     /// The run was inserted or deleted in review mode (only when the revisions are read).
@@ -103,6 +107,9 @@ pub struct Ignored {
     /// Changes of formatting tracked in review mode (bold, styles…): not read.
     pub format_changes: usize,
     pub headers_and_footers: usize,
+    /// Runs in capitals or in a smaller size outside a line of dialogue (a line that starts with a dash): they are plain text.
+    pub screams_outside_dialogue: usize,
+    pub lowered_outside_dialogue: usize,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -133,6 +140,9 @@ struct Style {
     bold: Option<bool>,
     italic: Option<bool>,
     superscript: Option<bool>,
+    caps: Option<bool>,
+    /// The size of the text of the style, in half-points.
+    size: Option<u32>,
     /// The list that the style puts its paragraphs in (a "List Bullet" style), and its level.
     num_id: Option<String>,
     ilvl: Option<String>,
@@ -169,6 +179,7 @@ fn read_styles(xml: &str) -> (Styles, Option<String>) {
     let mut current: Option<(String, Style)> = None;
     let mut in_ppr = false;
     let mut in_defaults = false;
+    let mut default_size: Option<u32> = None;
     while let Ok(event) = reader.read_event() {
         match event {
             Event::Start(ref e) | Event::Empty(ref e) => match local(e.name()).as_str() {
@@ -210,6 +221,19 @@ fn read_styles(xml: &str) -> (Styles, Option<String>) {
                         s.superscript = Some(attr(e, "val").as_deref() == Some("superscript"));
                     }
                 }
+                "caps" if !in_ppr => {
+                    if let Some((_, s)) = current.as_mut() {
+                        s.caps = Some(on(e));
+                    }
+                }
+                "sz" if !in_ppr => {
+                    let size = attr(e, "val").and_then(|v| v.parse::<u32>().ok());
+                    if in_defaults {
+                        default_size = size;
+                    } else if let Some((_, s)) = current.as_mut() {
+                        s.size = size;
+                    }
+                }
                 "lang" if in_defaults && language.is_none() => language = attr(e, "val"),
                 _ => {}
             },
@@ -227,7 +251,36 @@ fn read_styles(xml: &str) -> (Styles, Option<String>) {
             _ => {}
         }
     }
+    if let Some(size) = default_size {
+        styles.insert(DEFAULT_STYLE.into(), Style { size: Some(size), ..Default::default() });
+    }
     (styles, language)
+}
+
+/// The key under which the size of the text that Word gives when nothing says is kept among the styles (no style has this id).
+const DEFAULT_STYLE: &str = "\u{1}defaults";
+
+/// The size of the text of a style, looking in the styles it is based on, then at the default one (half-points; Word's own is 22).
+fn text_size(styles: &Styles, id: Option<&str>) -> u32 {
+    let mut next = id.map(str::to_string);
+    for _ in 0..12 {
+        let Some(id) = next else { break };
+        let Some(style) = styles.get(&id) else { break };
+        if let Some(size) = style.size {
+            return size;
+        }
+        next = style.based_on.clone();
+    }
+    styles.get(DEFAULT_STYLE).and_then(|s| s.size).unwrap_or(22)
+}
+
+/// How many steps of a lowered voice (the editor's: 85 %, 72 %, 61 %) a size is below the size of the text: 0 when it is not (or hardly) smaller.
+fn lowered_steps(size: u32, base: u32) -> u8 {
+    let ratio = f64::from(size) / f64::from(base.max(1));
+    if ratio >= 0.93 {
+        return 0;
+    }
+    ((ratio.ln() / 0.85f64.ln()).round() as i64).clamp(1, 3) as u8
 }
 
 /// The names of a style and of those it is based on.
@@ -266,6 +319,8 @@ struct RunState {
     bold: Option<bool>,
     italic: Option<bool>,
     superscript: Option<bool>,
+    caps: Option<bool>,
+    size: Option<u32>,
     style: Option<String>,
     hidden: bool,
     rev: Option<Rev>,
@@ -359,7 +414,7 @@ fn push_run(runs: &mut Vec<Run>, run: Run) {
         return;
     }
     match runs.last_mut() {
-        Some(last) if last.note.is_none() && run.note.is_none() && last.em == run.em && last.strong == run.strong && last.sup == run.sup && last.rev == run.rev => last.text.push_str(&run.text),
+        Some(last) if last.note.is_none() && run.note.is_none() && last.em == run.em && last.strong == run.strong && last.sup == run.sup && last.scream == run.scream && last.small == run.small && last.rev == run.rev => last.text.push_str(&run.text),
         _ => runs.push(run),
     }
 }
@@ -429,6 +484,8 @@ fn read_rpr(reader: &mut Reader<&[u8]>, run: &mut RunState) {
                     match name.as_str() {
                         "b" => run.bold = Some(on(e)),
                         "i" => run.italic = Some(on(e)),
+                        "caps" => run.caps = Some(on(e)),
+                        "sz" => run.size = attr(e, "val").and_then(|v| v.parse::<u32>().ok()),
                         "vertAlign" => run.superscript = Some(attr(e, "val").as_deref() == Some("superscript")),
                         "rStyle" => run.style = attr(e, "val"),
                         "vanish" => run.hidden = on(e),
@@ -479,9 +536,15 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
         let strong = resolve(run.bold, |s| s.bold);
         let em = resolve(run.italic, |s| s.italic);
         let sup = resolve(run.superscript, |s| s.superscript);
-        push_run(&mut para.runs, Run { text: run.text, em, strong, sup, note: None, rev: run.rev.clone() });
+        // capitals and a smaller size count from the run and from its character style, not from the style of the paragraph (a title in
+        // capitals is the style's doing, not someone shouting)
+        let own = |pick: fn(&Style) -> Option<bool>| run.style.as_deref().and_then(|s| inherited(styles, s, pick));
+        let scream = run.caps.or_else(|| own(|s| s.caps)).unwrap_or(false);
+        let size = run.size.or_else(|| run.style.as_deref().and_then(|s| styles.get(s).and_then(|st| st.size)));
+        let small = size.map_or(0, |size| lowered_steps(size, text_size(styles, para_style)));
+        push_run(&mut para.runs, Run { text: run.text, em, strong, sup, scream, small, note: None, rev: run.rev.clone() });
         if let Some(note) = run.note {
-            push_run(&mut para.runs, Run { text: String::new(), em: false, strong: false, sup: false, note: Some(note), rev: run.rev });
+            push_run(&mut para.runs, Run { text: String::new(), em: false, strong: false, sup: false, scream: false, small: 0, note: Some(note), rev: run.rev });
         }
     };
     let finish_para = |para: ParaState, paragraphs: &mut Vec<Para>, ignored: &mut Ignored| {
@@ -508,7 +571,22 @@ fn read_body(xml: &str, styles: &Styles, numbering: &Numbering, ignored: &mut Ig
         if para.format_changed {
             ignored.format_changes += 1;
         }
-        paragraphs.push(Para { styles: names, runs: para.runs, bullet, mark_rev: para.mark_rev, mark_by: para.mark_by, mark_at: para.mark_at, comments: para.comments });
+        // capitals and smaller sizes are a voice only in a line of dialogue (it starts with a dash): elsewhere they are plain text
+        let mut runs = para.runs;
+        let text: String = runs.iter().map(|r| r.text.as_str()).collect();
+        if !text.trim_start().starts_with(['—', '–', '―']) {
+            for r in runs.iter_mut() {
+                if r.scream {
+                    ignored.screams_outside_dialogue += 1;
+                    r.scream = false;
+                }
+                if r.small > 0 {
+                    ignored.lowered_outside_dialogue += 1;
+                    r.small = 0;
+                }
+            }
+        }
+        paragraphs.push(Para { styles: names, runs, bullet, mark_rev: para.mark_rev, mark_by: para.mark_by, mark_at: para.mark_at, comments: para.comments });
     };
 
     while let Ok(event) = reader.read_event() {
@@ -918,7 +996,7 @@ mod tests {
         assert_eq!(model.language.as_deref(), Some("fr-FR"));
         assert_eq!(model.paragraphs[0].styles, ["Prologue/Épilogue", "heading 2", "Normal"]);
         assert!(model.paragraphs[1].styles.is_empty());
-        assert_eq!(model.paragraphs[1].runs, [Run { text: "Un texte.".into(), em: false, strong: false, sup: false, note: None, rev: None }]);
+        assert_eq!(model.paragraphs[1].runs, [Run { text: "Un texte.".into(), em: false, strong: false, sup: false, scream: false, small: 0, note: None, rev: None }]);
         assert_eq!(model.styles.iter().map(|s| (s.name.as_str(), s.count)).collect::<Vec<_>>(), [("Normal", 1), ("Prologue/Épilogue", 1)]);
         assert_eq!(model.ignored.headers_and_footers, 1);
     }
@@ -941,6 +1019,31 @@ mod tests {
         let flags = model.paragraphs[0].runs.iter().map(|r| (r.text.as_str(), r.sup)).collect::<Vec<_>>();
         // (the style "Expo" of the test document says superscript)
         assert_eq!(flags, [("Le 1", false), ("er", true), (" et XIV", false), ("e", true), (".", false)]);
+    }
+
+    #[test]
+    fn capitals_and_smaller_sizes_are_a_voice_in_a_line_of_dialogue_only() {
+        let caps = r#"<w:r><w:rPr><w:caps/></w:rPr><w:t>NON</w:t></w:r>"#;
+        let sizes = |size: u32, text: &str| format!(r#"<w:r><w:rPr><w:sz w:val="{size}"/><w:szCs w:val="{size}"/></w:rPr><w:t>{text}</w:t></w:r>"#);
+        let dialogue = format!(
+            r#"<w:r><w:t xml:space="preserve">— Pas </w:t></w:r>{caps}<w:r><w:t xml:space="preserve">, dit-il, </w:t></w:r>{}{}{}{}{}"#,
+            sizes(19, "non "),
+            sizes(16, "non "),
+            sizes(13, "non "),
+            sizes(8, "non "),
+            sizes(22, "fin")
+        );
+        let narration = format!(r#"<w:r><w:t xml:space="preserve">Il cria </w:t></w:r>{caps}{}"#, sizes(16, " bas"));
+        let (_dir, path) = docx(&(p(None, &dialogue) + &p(None, &narration)));
+        let model = read_docx(&path).unwrap();
+        let flags = |i: usize| model.paragraphs[i].runs.iter().map(|r| (r.text.as_str(), r.scream, r.small)).collect::<Vec<_>>();
+        assert_eq!(
+            flags(0),
+            [("— Pas ", false, 0), ("NON", true, 0), (", dit-il, ", false, 0), ("non ", false, 1), ("non ", false, 2), ("non non ", false, 3), ("fin", false, 0)] // (the two runs at the lowest step are one)
+        );
+        // (outside a line of dialogue the same formatting is plain text, and the report counts it)
+        assert_eq!(flags(1), [("Il cria ", false, 0), ("NON", false, 0), (" bas", false, 0)]);
+        assert_eq!((model.ignored.screams_outside_dialogue, model.ignored.lowered_outside_dialogue), (1, 1));
     }
 
     #[test]

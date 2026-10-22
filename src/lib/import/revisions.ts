@@ -75,10 +75,10 @@ const MAX_PARAGRAPHS = 200_000;
 /** How many characters of context are tried around a change, from the least to the most (the whole room there is, at the end). */
 const CONTEXTS = [8, 16, 32, 64, 128, Infinity];
 
-type Seg = { kind: "keep" | "del" | "ins"; text: string; em: boolean; strong: boolean; sup?: boolean; note?: string; by: string; at: string };
+type Seg = { kind: "keep" | "del" | "ins"; text: string; em: boolean; strong: boolean; sup?: boolean; scream?: boolean; small?: number; note?: string; by: string; at: string };
 
 const segsOf = (runs: DocxRun[]): Seg[] =>
-  runs.map((r) => ({ kind: r.rev ? r.rev.kind : "keep", text: r.text, em: r.em, strong: r.strong, sup: r.sup, note: r.note, by: r.rev?.author ?? "", at: r.rev?.date ?? "" }));
+  runs.map((r) => ({ kind: r.rev ? r.rev.kind : "keep", text: r.text, em: r.em, strong: r.strong, sup: r.sup, scream: r.scream, small: r.small, note: r.note, by: r.rev?.author ?? "", at: r.rev?.date ?? "" }));
 
 /** The identity of a change of a Word document: it comes from what the change says (who, when, where, what), so that the same
  * document imported twice makes the same changes, which can then be told from the ones already there. */

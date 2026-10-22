@@ -6,6 +6,7 @@ import type { EditorView } from "prosemirror-view";
 import { toggleMark } from "prosemirror-commands";
 import { liftListItem, wrapInList } from "prosemirror-schema-list";
 import { schema } from "$lib/editor/schema";
+import { loweredAt, lowerVoice } from "$lib/editor/voice";
 import { docToBlocks } from "$lib/editor/convert";
 import { cutTransaction, pasteTransaction, selectedPlainText } from "$lib/editor/clipboard";
 import { doc as document } from "$lib/stores/document.svelte";
@@ -43,6 +44,10 @@ class ActiveEditor {
   strong = $state(false);
   /** The selection is in superscript. */
   sup = $state(false);
+  /** Someone shouts at the selection (capitals). */
+  scream = $state(false);
+  /** How many steps the voice is lowered at the selection (0: not). */
+  lowered = $state(0);
   em = $state(false);
   /** The cursor is in an item of a list (B34). */
   list = $state(false);
@@ -163,13 +168,16 @@ class ActiveEditor {
     if (this.view === view) {
       this.view = null;
       this.inNote = false;
-      this.strong = this.em = this.sup = false;
+      this.strong = this.em = this.sup = this.scream = false;
+      this.lowered = 0;
     }
   }
   refresh(state: EditorState) {
     this.strong = markActive(state, schema.marks.strong);
     this.em = markActive(state, schema.marks.em);
     this.sup = markActive(state, schema.marks.sup);
+    this.scream = markActive(state, schema.marks.scream);
+    this.lowered = loweredAt(state);
     this.list = inList(state);
   }
   /** Liste à puces (B34): the paragraphs of the selection become the items of a list, or, when the cursor is in a list, leave it. */
@@ -243,7 +251,16 @@ class ActiveEditor {
     comments.drop(comments.idsInNote(sceneId, label)); // (the passages of the note go with it)
     document.deleteNote(sceneId, label);
   }
-  toggle(kind: "strong" | "em" | "sup"): boolean {
+  /** The voice goes one step lower (1) or back up (-1) at the selection. */
+  lower(delta: 1 | -1): boolean {
+    const view = this.view;
+    if (!view) return false;
+    lowerVoice(delta)(view.state, view.dispatch);
+    view.focus();
+    this.refresh(view.state);
+    return true;
+  }
+  toggle(kind: "strong" | "em" | "sup" | "scream"): boolean {
     const view = this.view;
     if (!view) return false;
     toggleMark(schema.marks[kind])(view.state, view.dispatch);

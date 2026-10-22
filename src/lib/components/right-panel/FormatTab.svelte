@@ -61,7 +61,7 @@
 
   // Buttons must not take the focus away from the text they act on.
   const keepFocus = (e: MouseEvent) => e.preventDefault();
-  const format = (kind: "strong" | "em" | "sup") => {
+  const format = (kind: "strong" | "em" | "sup" | "scream") => {
     if (!activeEditor.toggle(kind)) toast.show(t("Put the cursor in the text first."));
   };
 </script>
@@ -98,6 +98,26 @@
       disabled={exchange.locked}
       onmousedown={keepFocus}
       onclick={() => format("sup")}><Icon name="superscript" size={17} /></button
+    >
+    <button
+      class="format-btn"
+      title={t("Scream")}
+      aria-pressed={activeEditor.scream}
+      aria-label={t("Scream")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => format("scream")}><Icon name="megaphone" size={17} /></button
+    >
+    <button
+      class="format-btn"
+      title={t("Lower the voice")}
+      aria-pressed={activeEditor.lowered > 0}
+      aria-label={t("Lower the voice")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={(e) => {
+        if (!activeEditor.lower(e.shiftKey ? -1 : 1)) toast.show(t("Put the cursor in the text first."));
+      }}><Icon name="voice-low" size={17} /></button
     >
   </div>
 </div>
