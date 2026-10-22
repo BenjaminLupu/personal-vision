@@ -1,6 +1,10 @@
 # PersonalVision — release notes
 
-## Next build (not delivered yet)
+## 0.3.0 — test build (22 October 2026)
+
+Twelfth test build of the portable program, delivered as **`PersonalVision - 0.3.0.exe`** (Windows). It brings the **counts of words and of each scene**, the **voice of the dialogues** (scream, lower the voice), the **superscript**, the **export to Word without page breaks**, and a few smaller changes. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.2.0
 
 - **Two marks of the voice, for the dialogues**, two buttons in the Formatting tab: **Scream** (megaphone, Ctrl+Shift+A) shows the selected words **in capitals** while they stay written as they are, and **Lower the voice** (low speaker, Ctrl+Shift+B) makes them smaller **one step at a time** (85 %, 72 %, 61 %): each click goes one step lower, the **fourth** brings the normal size back, Shift+click goes back up. They combine with bold, italic and superscript. In the file: `<span class="scream">non</span>` and `<small>non</small>` (nested, one per step). **Word**: the export writes "All caps" and decreasing sizes (from the size of the text of the style, the template's included); the import reads them back, **only in a line of dialogue** (it starts with a dash) and only from the run or its character style; elsewhere they are plain text and the import report counts them. The command line and **the skill know the tags (the skill has changed: save it again from the Claude tab and import it again in Claude Desktop — once for this build and the superscript).**
 - **A superscript button** in the Formatting tab (**x²**, next to Bold and Italic) and the shortcut **Ctrl+Shift+=**: "1<sup>er</sup>", "XIV<sup>e</sup>", "M<sup>me</sup>". It combines with bold and italic, and works in the footnotes. In the file of the chapter it is written `<sup>er</sup>`; the counts and the search do not see the tags. **Word**: the export writes a real superscript, and the import reads the superscripts of a Word (of the text, of a character style, or of the style of the paragraph), the revisions included. The command line and **the skill know the tag: the skill has changed, save it again from the Claude tab and import it again in Claude Desktop.**
@@ -9,6 +13,15 @@
 - **Export to Word: no page break** after the title of the book and before the chapters: they follow one another. (A style of a Word template may still ask for a page break.)
 - **Names of new files in English**, whatever the language of the text: a new chapter is `NN-untitled.md` (it was `NN-sans-titre.md` in a French project), an imported raw text `NN-raw-text.md`, and the files of `resources/little-darlings/` say *scene*, *chapter*, *raw text*. Files that already exist keep their name, and a project that has both kinds works as before.
 - **A click on a proposed change shows it in the Changes tab**, which comes to the front (the panel opens if it was closed). The page does not move, and the tab keeps that change when the pointer goes away.
+
+### Good to know
+
+- **To re-import: the skill has changed** (the tags of the superscript, of the scream and of the lowered voice): save it again from the Claude tab and import it again in Claude Desktop.
+- **Nothing changes in the files of a project** that you do not touch: a project made or used with 0.2.0 opens as it is. The new names of files (`NN-untitled.md`) are only for the files that are made from now on.
+- **The totals are one more for each asterism** than before (an asterism counts for one character).
+- **The Windows description of the program** says "PersonalVision - 0.3.0".
+- A macOS build is made by hand on GitHub (see `docs/INSTALL-MAC.md`): none has been made for 0.3.0 yet.
+- The limits listed under 0.1.1 to 0.2.0 still apply, except those that were lifted.
 
 ## 0.2.0 — test build (16 October 2026)
 
