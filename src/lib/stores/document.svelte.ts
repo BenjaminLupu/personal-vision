@@ -116,6 +116,23 @@ export const signsOf = (chapter: Pick<Chapter, "scenes">, callsBefore = 0): numb
   }, 0);
 };
 
+/** The words of the text of a chapter, counted on the same text as its signs (paragraphs and notes, no titles, no numbers): the pieces of text
+ * that the spaces (the non-breaking ones too) and the line breaks separate, that hold at least a letter or a digit — "peut-être" and "l'arbre"
+ * are one word each, a lone dash or a lone quotation mark is none. */
+export const wordsOf = (chapter: Pick<Chapter, "scenes">): number => {
+  const words = (text: string) => text.split(/\s+/).filter((piece) => /[\p{L}\p{N}]/u.test(piece)).length;
+  return chapter.scenes.reduce((n, s) => {
+    let count = s.paragraphs.reduce((m, p) => m + words(isListItem(p) ? plainText(listItemText(p)) : plainText(p)), 0);
+    if (!isAsterism(s)) {
+      const labels = new Set(callLabels(s.paragraphs));
+      for (const note of s.notes ?? []) {
+        if (labels.has(note.label)) count += note.paragraphs.reduce((m, p) => m + words(plainText(p, { notes: false })), 0);
+      }
+    }
+    return n + count;
+  }, 0);
+};
+
 export type ProjectMeta = { path: string; name: string; provider: string };
 
 /** Chapters kept mounted on each side of the one being read (GUIDE.md, B2:
@@ -164,8 +181,11 @@ class DocumentStore {
   chapterTitles = $state(true);
   /** The project has no chapters (option): one chapter file holds all the scenes, and the chapter level is not shown. */
   noChapters = $state(false);
-  /** Each chapter shows its number of signs beside its title (option of the project, off by default). */
+  /** Each chapter shows its counts beside its title (option of the project, off by default). */
   chapterCounter = $state(false);
+  /** The counts that are shown, in the status bar and beside the chapters (options of the project, chosen apart): the signs, on by default, and the words. */
+  countSigns = $state(true);
+  countWords = $state(false);
   /** The language of the text of the novel (option of the project; French when it says nothing). */
   language = $state<TextLanguage>("fr");
   /** The editor underlines misspelled words (option of the project, on by default). */
@@ -219,6 +239,20 @@ class DocumentStore {
     this.metaVersion++;
     this.onChange?.();
   }
+  setCountSigns(on: boolean) {
+    if ((!this.project && !this.demo) || on === this.countSigns) return;
+    this.countSigns = on;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
+  setCountWords(on: boolean) {
+    if ((!this.project && !this.demo) || on === this.countWords) return;
+    this.countWords = on;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
   setLanguage(language: TextLanguage) {
     if ((!this.project && !this.demo) || language === this.language) return;
     this.language = language;
@@ -234,11 +268,13 @@ class DocumentStore {
     this.onChange?.();
   }
   /** The settings file was read (or changed outside the app): take what it says. */
-  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
+  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; countSigns?: boolean; countWords?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
     this.projectTitle = settings.title;
     this.chapterTitles = settings.chapterTitles;
     this.noChapters = settings.noChapters === true;
     this.chapterCounter = settings.chapterCounter === true;
+    this.countSigns = settings.countSigns !== false;
+    this.countWords = settings.countWords === true;
     this.language = settings.language === "en" ? "en" : "fr";
     this.spellcheck = settings.spellcheck !== false;
     this.metaSavedText = text;
@@ -263,6 +299,9 @@ class DocumentStore {
 
   /** Signs (spaces included) of every chapter that is loaded. */
   signCount = $derived(this.chapters.reduce((total, c) => total + this.signsOfChapter(c), 0));
+
+  /** Words of every chapter that is loaded (counted only when it is asked for: the status bar and the chapters read it when the option is on). */
+  wordCount = $derived.by(() => this.chapters.reduce((total, c) => total + wordsOf(c), 0));
 
   /** The signs of a chapter, the digits of its footnote numbers included (they depend on the calls before it). */
   signsOfChapter(c: Pick<Chapter, "scenes">): number {
@@ -444,6 +483,8 @@ class DocumentStore {
     this.chapterTitles = true;
     this.noChapters = false;
     this.chapterCounter = false;
+    this.countSigns = true;
+    this.countWords = false;
     this.language = "fr";
     this.spellcheck = true;
     this.metaSavedText = null;

@@ -3,7 +3,7 @@ import { needsFile, parseProjectMeta, proofingOf, serializeProjectMeta } from ".
 
 describe("the project's settings", () => {
   it("have the defaults when the file is missing, empty, unreadable or incomplete", () => {
-    const defaults = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false, language: "fr", spellcheck: true };
+    const defaults = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false, countSigns: true, countWords: false, language: "fr", spellcheck: true };
     expect(parseProjectMeta(null)).toEqual(defaults);
     expect(parseProjectMeta("")).toEqual(defaults);
     expect(parseProjectMeta("autre: 1\n")).toEqual(defaults);
@@ -21,7 +21,7 @@ describe("the project's settings", () => {
   it("write the chapter titles option only when it is off", () => {
     expect(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false })).not.toContain("chapterTitles");
     const off = serializeProjectMeta({ title: "T", chapterTitles: false, noChapters: false });
-    expect(parseProjectMeta(off)).toEqual({ title: "T", chapterTitles: false, noChapters: false, chapterCounter: false, language: "fr", spellcheck: true });
+    expect(parseProjectMeta(off)).toEqual({ title: "T", chapterTitles: false, noChapters: false, chapterCounter: false, countSigns: true, countWords: false, language: "fr", spellcheck: true });
     expect(parseProjectMeta(serializeProjectMeta({ title: "T", chapterTitles: true, noChapters: false }, off)).chapterTitles).toBe(true);
     const none = serializeProjectMeta({ title: "", chapterTitles: true, noChapters: true });
     expect(parseProjectMeta(none).noChapters).toBe(true);
@@ -32,6 +32,23 @@ describe("the project's settings", () => {
     const text = serializeProjectMeta({ title: "Nouveau", chapterTitles: true, noChapters: false }, "auteur: Quelqu'un\ntitle: Ancien\n");
     expect(text).toContain("auteur: Quelqu'un");
     expect(parseProjectMeta(text).title).toBe("Nouveau");
+  });
+
+  it("choose the signs and the words apart: signs on and words off by default, a key written only when it differs", () => {
+    const base = { title: "T", chapterTitles: true, noChapters: false };
+    expect(parseProjectMeta("title: T\n")).toMatchObject({ countSigns: true, countWords: false });
+    expect(serializeProjectMeta(base)).not.toContain("count");
+    const words = serializeProjectMeta({ ...base, countWords: true });
+    expect(words).toContain("countWords: true");
+    expect(parseProjectMeta(words)).toMatchObject({ countSigns: true, countWords: true });
+    const wordsOnly = serializeProjectMeta({ ...base, countSigns: false, countWords: true });
+    expect(parseProjectMeta(wordsOnly)).toMatchObject({ countSigns: false, countWords: true });
+    const none = serializeProjectMeta({ ...base, countSigns: false });
+    expect(parseProjectMeta(none)).toMatchObject({ countSigns: false, countWords: false });
+    expect(serializeProjectMeta(base, wordsOnly)).not.toContain("count");
+    expect(needsFile({ ...base, title: "", countWords: true })).toBe(true);
+    expect(needsFile({ ...base, title: "", countSigns: false })).toBe(true);
+    expect(needsFile({ ...base, title: "" })).toBe(false);
   });
 
   it("write the chapter counter option only when it is on, and it is off by default", () => {

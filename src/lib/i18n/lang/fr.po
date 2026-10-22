@@ -146,8 +146,8 @@ msgstr "Titre de chapitre"
 msgid "Chapters"
 msgstr "Chapitres"
 
-msgid "Character count per chapter"
-msgstr "Compteur de signes par chapitre"
+msgid "Count per chapter"
+msgstr "Compteur par chapitre"
 
 msgid "characters (incl. spaces)"
 msgstr "signes (espaces comprises)"
@@ -326,8 +326,8 @@ msgstr "Cacher les titres de chapitre"
 msgid "Hide the chapter level"
 msgstr "Cacher le niveau chapitre"
 
-msgid "Hide the chapters' character counts"
-msgstr "Cacher le compteur de signes des chapitres"
+msgid "Hide the chapters' counts"
+msgstr "Cacher les compteurs des chapitres"
 
 msgid "Hide the navigation panel"
 msgstr "Masquer le panneau de navigation"
@@ -711,8 +711,8 @@ msgstr "Afficher les titres de chapitre"
 msgid "Show the chapters"
 msgstr "Afficher les chapitres"
 
-msgid "Show the chapters' character counts"
-msgstr "Afficher le compteur de signes des chapitres"
+msgid "Show the chapters' counts"
+msgstr "Afficher les compteurs des chapitres"
 
 msgid "Show the navigation panel"
 msgstr "Afficher le panneau de navigation"
@@ -723,8 +723,8 @@ msgstr "Afficher les panneaux latéraux"
 msgid "Show the tabs panel"
 msgstr "Afficher le panneau des onglets"
 
-msgid "Shows, discreetly beside the title of each chapter, its number of characters (incl. spaces)."
-msgstr "Affiche, discrètement à côté du titre de chaque chapitre, son nombre de signes (espaces comprises)."
+msgid "Shows, discreetly beside the title of each chapter, its counts (as chosen above)."
+msgstr "Affiche, discrètement à côté du titre de chaque chapitre, ses compteurs (selon le choix ci-dessus)."
 
 msgid "Skill saved: now import it into Claude Desktop."
 msgstr "Skill enregistré : importez-le maintenant dans Claude Desktop."
@@ -1876,3 +1876,40 @@ msgstr "Le projet s’ouvre là où est le repère « où j’en suis » : un do
 
 msgid "This text is a proposed change: accept or refuse it before putting the marker there."
 msgstr "Ce texte est une modification proposée : acceptez-la ou refusez-la avant d’y poser le repère."
+
+msgid "Counts"
+msgstr "Compteurs"
+
+msgid "Characters (incl. spaces)"
+msgstr "Signes (espaces comprises)"
+
+msgid "Words"
+msgstr "Mots"
+
+msgid "Shown in the status bar and, if the count per chapter is on, beside each chapter."
+msgstr "Affiché dans la barre d’état et, si le compteur par chapitre est activé, à côté de chaque chapitre."
+
+msgid "Pieces of text between spaces that hold a letter or a digit. Counted on the same text as the characters."
+msgstr "Morceaux de texte entre deux espaces qui contiennent une lettre ou un chiffre. Compté sur le même texte que les signes."
+
+msgid "Hide the count of characters"
+msgstr "Cacher le compteur de signes"
+
+msgid "Show the count of characters"
+msgstr "Afficher le compteur de signes"
+
+msgid "Hide the count of words"
+msgstr "Cacher le compteur de mots"
+
+msgid "Show the count of words"
+msgstr "Afficher le compteur de mots"
+
+msgid "word"
+msgid_plural "words"
+msgstr[0] "mot"
+msgstr[1] "mots"
+
+msgid "{n} word"
+msgid_plural "{n} words"
+msgstr[0] "{n} mot"
+msgstr[1] "{n} mots"

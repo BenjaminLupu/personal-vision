@@ -20,8 +20,12 @@ export type ProjectSettings = {
   chapterTitles: boolean;
   /** No chapters (a short story): the text is a run of scenes in one file, the chapter level is not shown. */
   noChapters: boolean;
-  /** Each chapter shows, beside its title, how many signs (spaces included) it holds. Off by default. */
+  /** Each chapter shows, beside its title, its counts (signs and/or words, as chosen below). Off by default. */
   chapterCounter?: boolean;
+  /** The counts shown in the status bar and beside the chapters: the signs (spaces included), on by default, and the words, off by default;
+   * the two are chosen apart. */
+  countSigns?: boolean;
+  countWords?: boolean;
   /** The navigation shows, beside each scene, how many footnotes it holds (B11). Off by default. */
   /** The language of the text; French when absent. */
   language?: TextLanguage;
@@ -29,7 +33,7 @@ export type ProjectSettings = {
   spellcheck?: boolean;
 };
 
-export const DEFAULT_SETTINGS: ProjectSettings = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false, language: "fr", spellcheck: true };
+export const DEFAULT_SETTINGS: ProjectSettings = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false, countSigns: true, countWords: false, language: "fr", spellcheck: true };
 
 function read(text: string | null | undefined): Record<string, unknown> {
   if (!text) return {};
@@ -44,7 +48,7 @@ function read(text: string | null | undefined): Record<string, unknown> {
 /** The settings in a `project.yaml`; defaults for a missing, unreadable or incomplete file. */
 export function parseProjectMeta(text: string | null | undefined): ProjectSettings {
   const o = read(text);
-  return { title: typeof o.title === "string" ? o.title : "", chapterTitles: o.chapterTitles !== false, noChapters: o.noChapters === true, chapterCounter: o.chapterCounter === true, language: o.language === "en" ? "en" : "fr", spellcheck: o.spellcheck !== false };
+  return { title: typeof o.title === "string" ? o.title : "", chapterTitles: o.chapterTitles !== false, noChapters: o.noChapters === true, chapterCounter: o.chapterCounter === true, countSigns: o.countSigns !== false, countWords: o.countWords === true, language: o.language === "en" ? "en" : "fr", spellcheck: o.spellcheck !== false };
 }
 
 /** The file for these settings, over what the previous file held (its other keys stay). */
@@ -57,6 +61,10 @@ export function serializeProjectMeta(settings: ProjectSettings, previous?: strin
   else delete o.noChapters;
   if (settings.chapterCounter) o.chapterCounter = true;
   else delete o.chapterCounter;
+  if (settings.countSigns === false) o.countSigns = false;
+  else delete o.countSigns;
+  if (settings.countWords) o.countWords = true;
+  else delete o.countWords;
   delete o.noteCounter; // (the option is gone: the counters of the navigation are a choice of the device)
   if (settings.language && settings.language !== "fr") o.language = settings.language;
   else delete o.language;
@@ -66,4 +74,4 @@ export function serializeProjectMeta(settings: ProjectSettings, previous?: strin
 }
 
 /** Whether these settings would need a file at all. */
-export const needsFile = (settings: ProjectSettings) => settings.title !== "" || !settings.chapterTitles || settings.noChapters || settings.chapterCounter === true || (settings.language ?? "fr") !== "fr" || settings.spellcheck === false;
+export const needsFile = (settings: ProjectSettings) => settings.title !== "" || !settings.chapterTitles || settings.noChapters || settings.chapterCounter === true || settings.countSigns === false || settings.countWords === true || (settings.language ?? "fr") !== "fr" || settings.spellcheck === false;

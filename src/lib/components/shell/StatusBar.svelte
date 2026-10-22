@@ -1,14 +1,21 @@
 <script lang="ts">
-  import { t } from "$lib/i18n";
+  import { t, tn } from "$lib/i18n";
   import { formatState } from "$lib/stores/formatState.svelte";
   import { doc } from "$lib/stores/document.svelte";
   import { settings } from "$lib/stores/settings.svelte";
 
-  const charCount = $derived(doc.signCount.toLocaleString(settings.language === "en" ? "en-US" : "fr-FR"));
+  const format = (n: number) => n.toLocaleString(settings.language === "en" ? "en-US" : "fr-FR");
+  const charCount = $derived(format(doc.signCount));
+  // (the words are counted only when they are shown)
+  const wordCount = $derived(doc.countWords ? doc.wordCount : 0);
 </script>
 
 <footer class="statusbar">
-  <span class="status-item"><b>{charCount}</b>&nbsp;{t("characters (incl. spaces)")}</span>
+  <span class="status-item">
+    {#if doc.countSigns}<span><b>{charCount}</b>&nbsp;{t("characters (incl. spaces)")}</span>{/if}
+    {#if doc.countSigns && doc.countWords}<span class="sep">·</span>{/if}
+    {#if doc.countWords}<span><b>{format(wordCount)}</b>&nbsp;{tn(wordCount, "word", "words")}</span>{/if}
+  </span>
   <div class="group">
     <span class="status-item zoom" title={t("Reading zoom")}>
       <button class="zoom-btn" title={t("Zoom out")} aria-label={t("Zoom out")} disabled={formatState.screenZoom <= 80} onclick={() => formatState.zoomDown()}>–</button>
@@ -37,6 +44,9 @@
   .status-item {
     display: inline-flex;
     align-items: center;
+  }
+  .sep {
+    margin: 0 8px;
   }
   .zoom {
     gap: 2px;

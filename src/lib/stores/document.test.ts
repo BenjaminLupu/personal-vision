@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doc, signsOf, type Chapter } from "./document.svelte";
+import { doc, signsOf, wordsOf, type Chapter } from "./document.svelte";
 import { DEFAULT_NUMBERING } from "$lib/project/styles";
 
 const chapter = (n: number, scenes: number): Chapter => ({
@@ -100,6 +100,30 @@ describe("which chapters are mounted", () => {
     expect(mounted()).toEqual([true, false, true, true, true]);
     expect(doc.hasUnmountedBefore).toBe(false);
     expect(doc.goTo("02.md")).toBeNull();
+  });
+});
+
+describe("the words of a chapter", () => {
+  it("are the pieces of text between spaces that hold a letter or a digit, on the text of the signs", () => {
+    const scenes = [
+      { id: "a", title: "Un titre en quatre mots", paragraphs: ["Il dit *non* sans regarder.", "Peut-être l’arbre — là ?", "« Oui »  et non ! 12 fois."] },
+      { id: "b", kind: "asterism" as const, title: "*", paragraphs: [] },
+      { id: "c", title: "Autre", paragraphs: ["- un item de liste", "**Gras** et fin.", "ligne\nsuite"] }
+    ];
+    // 5 + 4 (peut-être, l'arbre, là: "—" and "?" alone are none) + 5 (oui, et, non, 12, fois) + 4 (un item de liste) + 3 + 2
+    expect(wordsOf({ scenes })).toBe(5 + 3 + 5 + 4 + 3 + 2);
+    expect(wordsOf({ scenes: [] })).toBe(0);
+    expect(wordsOf({ scenes: [{ id: "e", title: "E", paragraphs: ["", "   ", "—", "…"] }] })).toBe(0);
+  });
+
+  it("count the text of the notes that have a call, and not the call itself", () => {
+    const scenes = [{ id: "a", title: "Un", paragraphs: ["Deux mots[^x]"], notes: [{ label: "x", paragraphs: ["la note a quatre"] }, { label: "z", paragraphs: ["sans appel"] }] }];
+    expect(wordsOf({ scenes })).toBe(2 + 4);
+  });
+
+  it("add up to the total of the novel", () => {
+    open();
+    expect(doc.wordCount).toBe(doc.chapters.reduce((n, c) => n + wordsOf(c), 0));
   });
 });
 

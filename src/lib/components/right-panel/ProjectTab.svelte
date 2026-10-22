@@ -162,6 +162,46 @@
 </div>
 
 <div class="panel-section">
+  <div class="panel-section-label">{t("Counts")}</div>
+
+  <div class="option">
+    <div class="option-text">
+      <span id="opt-count-signs" class="option-label">{t("Characters (incl. spaces)")}</span>
+      <span class="option-hint">{t("Shown in the status bar and, if the count per chapter is on, beside each chapter.")}</span>
+    </div>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={doc.countSigns}
+      aria-labelledby="opt-count-signs"
+      title={usable ? (doc.countSigns ? t("Hide the count of characters") : t("Show the count of characters")) : t("Open a project to set its options")}
+      disabled={!usable}
+      onclick={() => doc.setCountSigns(!doc.countSigns)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+
+  <div class="option">
+    <div class="option-text">
+      <span id="opt-count-words" class="option-label">{t("Words")}</span>
+      <span class="option-hint">{t("Pieces of text between spaces that hold a letter or a digit. Counted on the same text as the characters.")}</span>
+    </div>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={doc.countWords}
+      aria-labelledby="opt-count-words"
+      title={usable ? (doc.countWords ? t("Hide the count of words") : t("Show the count of words")) : t("Open a project to set its options")}
+      disabled={!usable}
+      onclick={() => doc.setCountWords(!doc.countWords)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+</div>
+
+<div class="panel-section">
   <div class="panel-section-label">{t("Chapters")}</div>
 
   <div class="option">
@@ -218,12 +258,12 @@
 
   <div class="option">
     <div class="option-text">
-      <span id="opt-chapter-counter" class="option-label">{t("Character count per chapter")}</span>
+      <span id="opt-chapter-counter" class="option-label">{t("Count per chapter")}</span>
       <span class="option-hint">
         {#if doc.noChapters}
           {t("Not applicable: the project has no chapters.")}
         {:else}
-          {t("Shows, discreetly beside the title of each chapter, its number of characters (incl. spaces).")}
+          {t("Shows, discreetly beside the title of each chapter, its counts (as chosen above).")}
         {/if}
       </span>
     </div>
@@ -232,7 +272,7 @@
       role="switch"
       aria-checked={doc.chapterCounter}
       aria-labelledby="opt-chapter-counter"
-      title={usable ? (doc.chapterCounter ? t("Hide the chapters' character counts") : t("Show the chapters' character counts")) : t("Open a project to set its options")}
+      title={usable ? (doc.chapterCounter ? t("Hide the chapters' counts") : t("Show the chapters' counts")) : t("Open a project to set its options")}
       disabled={!usable || doc.noChapters}
       onclick={() => doc.setChapterCounter(!doc.chapterCounter)}
     >
