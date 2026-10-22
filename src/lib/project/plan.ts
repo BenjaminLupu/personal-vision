@@ -65,7 +65,7 @@ export type PlanContext = { numbering: Numbering; real: boolean; now: Date; /** 
 export const COPY_SUFFIX = " (copie)";
 
 const FILE = /^(\d+)([-_ ]*)(.*?)(\.md)$/i;
-export const NEW_CHAPTER_SLUG = "sans-titre";
+export const NEW_CHAPTER_SLUG = "untitled";
 
 /** The file name of the chapter at `rank`: only the numeric prefix follows the
  * rank, the rest of the name is kept as it was (GUIDE.md, section 4). */

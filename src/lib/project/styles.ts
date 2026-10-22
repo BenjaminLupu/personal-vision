@@ -16,12 +16,12 @@ export const numberingFor = (language: string | undefined): Numbering => (langua
 /** The `resources/styles.yaml` a new project starts with: none for French (the defaults are French), the heading words for English. */
 export const stylesFor = (language: string | undefined): string | null => (language?.startsWith("en") ? 'heading1:\n  numbering:\n    format: "Chapter {n} – "\n' : null);
 
-/** The words in the names of the files kept in `resources/little-darlings/` ("… - scène - …"), in the language of the text. */
-export const archiveWords = (language: string | undefined): { chapter: string; scene: string; raw: string } =>
-  language?.startsWith("en") ? { chapter: "chapter", scene: "scene", raw: "raw text" } : { chapter: "chapitre", scene: "scène", raw: "texte brut" };
+/** The words in the names of the files kept in `resources/little-darlings/` ("… - scene - …"): in English whatever the language of the text
+ * (the names of the files are technical; the author's choice, 0.2.x). The parameter is kept for the callers. */
+export const archiveWords = (_language?: string): { chapter: string; scene: string; raw: string } => ({ chapter: "chapter", scene: "scene", raw: "raw text" });
 
-/** The name a new chapter file gets (after its number) when its title is not set yet. */
-export const newChapterSlug = (language: string | undefined): string => (language?.startsWith("en") ? "untitled" : "sans-titre");
+/** The name a new chapter file gets (after its number) when its title is not set yet: in English whatever the language of the text. */
+export const newChapterSlug = (_language?: string): string => "untitled";
 
 function levelFormat(level: unknown, fallback: string): string | null {
   const numbering = (level as { numbering?: { enabled?: unknown; format?: unknown } } | null | undefined)?.numbering;

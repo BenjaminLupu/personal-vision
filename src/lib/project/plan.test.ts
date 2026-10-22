@@ -29,7 +29,7 @@ describe("file names", () => {
     expect(filenameFor(3, 2, "05.md")).toBe("03.md");
     expect(filenameFor(3, 2, "intro.md")).toBe("03-intro.md");
     expect(filenameFor(12, 3, "11-x.md")).toBe("012-x.md");
-    expect(filenameFor(4, 2)).toBe("04-sans-titre.md");
+    expect(filenameFor(4, 2)).toBe("04-untitled.md");
   });
   it("names what is cut out with the date and time", () => {
     expect(stamp(new Date(2026, 9, 3, 9, 5))).toBe("03-10-2026 09-05");
@@ -41,8 +41,8 @@ describe("file names", () => {
 describe("inserting a chapter", () => {
   it("renumbers the chapters after it, their titles included", () => {
     const p = plan(project(), { kind: "insert-chapter", target: "id-01-alpha.md", where: "after" });
-    expect(p.chapters.map((c) => c.filename)).toEqual(["01-alpha.md", "02-sans-titre.md", "03-beta.md", "04-gamma.md"]);
-    expect(p.write.map((w) => w.filename)).toEqual(["02-sans-titre.md", "03-beta.md", "04-gamma.md"]); // the first one is untouched
+    expect(p.chapters.map((c) => c.filename)).toEqual(["01-alpha.md", "02-untitled.md", "03-beta.md", "04-gamma.md"]);
+    expect(p.write.map((w) => w.filename)).toEqual(["02-untitled.md", "03-beta.md", "04-gamma.md"]); // the first one is untouched
     expect(p.remove).toEqual(["02-beta.md", "03-gamma.md"]);
     expect(p.write[0].text).toBe("# Chapitre 2 – …\n\n## -3- …\n"); // a new chapter comes with a scene
     expect(p.write[1].text.startsWith("# Chapitre 3 – B\n")).toBe(true);
@@ -50,13 +50,13 @@ describe("inserting a chapter", () => {
   });
 
   it("goes first with 'before' and last without a target", () => {
-    expect(plan(project(), { kind: "insert-chapter", target: "id-01-alpha.md", where: "before" }).chapters[0].filename).toBe("01-sans-titre.md");
-    expect(plan(project(), { kind: "insert-chapter", target: null, where: "after" }).chapters[3].filename).toBe("04-sans-titre.md");
+    expect(plan(project(), { kind: "insert-chapter", target: "id-01-alpha.md", where: "before" }).chapters[0].filename).toBe("01-untitled.md");
+    expect(plan(project(), { kind: "insert-chapter", target: null, where: "after" }).chapters[3].filename).toBe("04-untitled.md");
   });
 
   it("writes nothing but the new chapter when it goes last", () => {
     const p = plan(project(), { kind: "insert-chapter", target: null, where: "after" });
-    expect(p.write.map((w) => w.filename)).toEqual(["04-sans-titre.md"]);
+    expect(p.write.map((w) => w.filename)).toEqual(["04-untitled.md"]);
     expect(p.remove).toEqual([]);
   });
 
@@ -64,7 +64,7 @@ describe("inserting a chapter", () => {
     const many = Array.from({ length: 99 }, (_, i) => chapter(`${String(i + 1).padStart(2, "0")}-c.md`, `C${i}`, 0));
     const p = plan(many, { kind: "insert-chapter", target: null, where: "after" });
     expect(p.chapters[0].filename).toBe("001-c.md");
-    expect(p.chapters[99].filename).toBe("100-sans-titre.md");
+    expect(p.chapters[99].filename).toBe("100-untitled.md");
   });
 });
 

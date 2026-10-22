@@ -79,7 +79,7 @@ describe("a document with scenes but no chapters", () => {
 describe("a document with no structure", () => {
   it("is one raw text, with its bold and italic", () => {
     const r = build(model([{ styles: [], runs: [run("Un "), run("mot", true), run(" fort", false, true)] }, para("Deux.")]));
-    expect(r.files.map((f) => f.filename)).toEqual(["01-texte-brut.md"]);
+    expect(r.files.map((f) => f.filename)).toEqual(["01-raw-text.md"]);
     const parsed = chapterOf(r, 0);
     expect(parsed.raw).toBe(true);
     expect(parsed.scenes[0].paragraphs).toEqual(["Un *mot* **fort**", "Deux."]);
@@ -95,7 +95,7 @@ describe("text outside any chapter", () => {
   const r = build(model([para("Page de titre."), para("Une scène avant", "heading 2"), para("Son texte."), para("Un chapitre", "heading 1"), para("Dedans.")]));
 
   it("is a raw text between the files, with the titles of its scenes as text", () => {
-    expect(r.files.map((f) => f.filename)).toEqual(["01-texte-brut.md", "02-un-chapitre.md"]);
+    expect(r.files.map((f) => f.filename)).toEqual(["01-raw-text.md", "02-un-chapitre.md"]);
     const lead = chapterOf(r, 0);
     expect(lead.raw).toBe(true);
     expect(lead.scenes[0].paragraphs).toEqual(["Page de titre.", "Une scène avant", "Son texte."]);

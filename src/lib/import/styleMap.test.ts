@@ -73,7 +73,7 @@ describe("a book whose chapters are Heading 2 and whose scenes are Heading 3", (
   const chapter = (i: number) => parseChapter(r.files[i].text, DEFAULT_NUMBERING);
 
   it("makes chapters of the Heading 2 and scenes of the Heading 3, with the text before the first chapter as a raw text", () => {
-    expect(r.files.map((f) => f.filename)).toEqual(["01-texte-brut.md", "02-prologue.md", "03-sans-titre.md"]);
+    expect(r.files.map((f) => f.filename)).toEqual(["01-raw-text.md", "02-prologue.md", "03-untitled.md"]);
     expect(chapter(0).raw).toBe(true);
     expect(chapter(0).scenes[0].paragraphs).toEqual(["Note de l’auteur.", "Avertissements", "Au lecteur."]);
     expect(chapter(1).name).toBe("Prologue");

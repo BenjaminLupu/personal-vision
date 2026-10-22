@@ -90,12 +90,12 @@ describe("making raw texts", () => {
     const p = plan(novel(), { kind: "insert-raw-chapter", target: "c1", where: "after" });
     expect(p.chapters.map((c) => [c.chapter.raw ? "raw" : "chapter", c.filename])).toEqual([
       ["chapter", "01-a.md"],
-      ["raw", "02-sans-titre.md"],
+      ["raw", "02-untitled.md"],
       ["chapter", "03-b.md"]
     ]);
     const second = p.write.find((w) => w.filename === "03-b.md")!;
     expect(second.text).toContain("# Chapitre 2 – C2"); // the chapter after it is still the second chapter
-    expect(p.write.find((w) => w.filename === "02-sans-titre.md")!.text).toBe("<!-- raw -->\n");
+    expect(p.write.find((w) => w.filename === "02-untitled.md")!.text).toBe("<!-- raw -->\n");
   });
 
   it("refuses a scene or an asterism outside a chapter", () => {

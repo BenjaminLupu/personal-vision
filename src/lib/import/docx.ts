@@ -301,7 +301,7 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
   // 3. the files, numbered by their place; the numbers inside them follow the places of chapters and scenes
   const numbering = numberingFor(language);
   const width = Math.max(2, String(kept.length).length);
-  const rawSlug = language === "en" ? "raw-text" : "texte-brut";
+  const rawSlug = "raw-text"; // (in English whatever the language of the text, like the other names)
   let chapterNumber = 0;
   let firstScene = 1;
   const out = kept.map((f, i) => {

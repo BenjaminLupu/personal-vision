@@ -24,13 +24,12 @@ describe("the words of the headings of a new project", () => {
     expect(bareLabel("", 2, "Chapter")).toBe("Chapter 2");
     expect(bareLabel("", 2)).toBe("Chapitre 2");
     expect(bareLabel("Chapter 2 – ", 2, "Chapter")).toBe("Chapter 2");
-    expect(newChapterSlug("en")).toBe("untitled");
-    expect(newChapterSlug("fr")).toBe("sans-titre");
   });
 
-  it("name the files kept in little-darlings in the language of the text", () => {
-    expect(archiveWords("fr")).toEqual({ chapter: "chapitre", scene: "scène", raw: "texte brut" });
-    expect(archiveWords(undefined)).toEqual({ chapter: "chapitre", scene: "scène", raw: "texte brut" });
-    expect(archiveWords("en")).toEqual({ chapter: "chapter", scene: "scene", raw: "raw text" });
+  it("name the files in English whatever the language of the text: a new chapter, and what is kept in little-darlings", () => {
+    for (const language of ["en", "fr", undefined]) {
+      expect(newChapterSlug(language)).toBe("untitled");
+      expect(archiveWords(language)).toEqual({ chapter: "chapter", scene: "scene", raw: "raw text" });
+    }
   });
 });
