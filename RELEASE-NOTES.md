@@ -1,12 +1,24 @@
 # PersonalVision — release notes
 
-## Next build (not delivered yet)
+## 0.3.5 — test build (23 October 2026)
+
+Thirteenth test build of the portable program, delivered as **`PersonalVision - 0.3.5.exe`** (Windows). It brings the **special characters**: capitals with accents, ligatures, dashes and guillemets typed with `*` or taken from a palette, and a search that knows the ligatures. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.3.0
 
 - **Capitals with accents, ligatures, dashes and guillemets, from a keyboard without a numeric pad.** In the text, the notes and the titles, type the character and then `*`: a lowercase accented letter becomes its **capital** (`é*` gives É; also à â ä è ê ë î ï ô ö ù û ü ÿ ç), `oe*` and `ae*` give **œ** and **æ** (**Œ** and **Æ** when the first letter is a capital: `Oe*`, `OE*`), `-*` gives an **en dash** (–), `--*` an **em dash** (—), `"*` an **opening guillemet** (« and its no-break space) and `*"` a **closing guillemet** (a no-break space and »; a space typed before the star is the one used). Ctrl+Z undoes the rule and gives back what was there. A star after any other letter is just a star.
 - **The ligature œ is written for you** in a short list of words — cœur, sœur, œil, œuf, œuvre, manœuvre, bœuf, nœud, vœu, chœur, mœurs, œsophage, œdème… — when the word is finished (space, punctuation or Enter): "coeur " becomes "cœur ". A word that is not in the list (coefficient, coexister, moelle, Joe…) is left alone, and `oe*` gives the ligature to a word that is missing. Ctrl+Z gives the two letters back.
 - **A "Special characters" palette in the Formatting tab**: À Â Ä É È Ê Ë Î Ï Ô Ö Ù Û Ü Ÿ Ç œ Œ — – « ». One click writes the character at the cursor, in the text or in a title; « and » come with their no-break space. A line under the palette recalls the keyboard rules.
 - **The search takes a ligature for its two letters**: "coeur" finds "cœur" and "cœur" finds "coeur" (same for æ), whatever the switches.
 - **Good to know**: œ, Œ, æ and Æ count for **one** character each. No automatic capital at the start of a sentence, no setting to turn the rules off (Ctrl+Z undoes one).
+
+### Good to know
+
+- **Nothing changes in the files of a project** that you do not touch: a project made or used with 0.3.0 opens as it is. The new characters are ordinary characters of the text (É, œ, —, «…).
+- **The skill has not changed** since 0.3.0: nothing to import again in Claude Desktop.
+- **The Windows description of the program** says "PersonalVision - 0.3.5".
+- A macOS build is made by hand on GitHub (see `docs/INSTALL-MAC.md`): none has been made for 0.3.5 yet.
+- The limits listed under 0.1.1 to 0.3.0 still apply, except those that were lifted.
 
 ## 0.3.0 — test build (22 October 2026)
 
