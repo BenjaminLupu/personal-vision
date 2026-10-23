@@ -10,6 +10,15 @@ const find = (query: string, text: string, o: Partial<SearchOptions> = {}) => {
 };
 
 describe("matching", () => {
+  it("takes the ligatures for the two letters they hold, in the query and in the text", () => {
+    expect(find("coeur", "Son cœur bat. Le coeur aussi.")).toEqual([[4, 8], [17, 22]]);
+    expect(find("cœur", "Son cœur bat. Le coeur aussi.")).toEqual([[4, 8], [17, 22]]);
+    expect(find("oeuvre", "Une ŒUVRE")).toEqual([[4, 9]]);
+    expect(find("Œuvre", "Une oeuvre", { caseSensitive: true })).toEqual([]);
+    expect(find("æ", "cæcum")).toEqual([[1, 2]]);
+    expect(find("coeur", "Son cœur", { ignoreAccents: true, wholeWord: true })).toEqual([[4, 8]]);
+  });
+
   it("finds every occurrence, ignoring the case unless asked", () => {
     expect(find("mer", "La mer, la Mer, la MER.")).toEqual([[3, 6], [11, 14], [19, 22]]);
     expect(find("mer", "La mer, la Mer, la MER.", { caseSensitive: true })).toEqual([[3, 6]]);

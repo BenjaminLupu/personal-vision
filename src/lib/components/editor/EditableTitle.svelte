@@ -6,6 +6,7 @@
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { setTitleRanges, rangeIn, offsetOf, type TitleRanges } from "$lib/editor/titleHighlights";
   import type { TitleKind } from "$lib/comments/anchor";
+  import { typedEdit, ligatureEdit, isDelimiter } from "$lib/editor/accents";
   // A chapter or scene title: one line of plain text, edited in place. Empty
   // means "…", the default title (GUIDE.md, decision 84). Enter ends the edit
   // and calls `onenter`, which takes the cursor on into the text below.
@@ -129,6 +130,41 @@
   }
 
   const oneLine = (s: string) => s.replace(/\s*\n\s*/g, " ");
+
+  /** Writes `text` in place of the characters `start` to `end` of the title, as typing would (the browser's own undo gives them back). */
+  function replaceRange(start: number, end: number, text: string): boolean {
+    const range = el && rangeIn(el, start, end);
+    const sel = window.getSelection();
+    if (!range || !sel) return false;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return document.execCommand("insertText", false, text);
+  }
+  /** The letters that a keyboard hardly gives (see `accents.ts`): "é*" gives "É", "oe*" gives "œ", "coeur " gives "cœur ". */
+  function accents(e: InputEvent) {
+    if (e.inputType !== "insertText" || !e.data || !el) return;
+    const at = selected();
+    if (!at || at.start !== at.end) return;
+    const before = (el.textContent ?? "").slice(0, at.start);
+    if (e.data === "*" || e.data === '"') {
+      const edit = typedEdit(before, e.data);
+      if (!edit) return;
+      e.preventDefault();
+      replaceRange(edit.from, at.start, edit.text);
+    } else if (isDelimiter(e.data)) {
+      const edit = ligatureEdit(before);
+      if (!edit) return;
+      e.preventDefault();
+      replaceRange(edit.from, at.start, edit.text + before.slice(edit.to) + e.data);
+    }
+  }
+  /** The word before the cursor when the title ends. */
+  function finishWord() {
+    const at = selected();
+    const before = (el?.textContent ?? "").slice(0, at?.start ?? 0);
+    const edit = at && at.start === at.end ? ligatureEdit(before) : null;
+    if (at && edit) replaceRange(edit.from, at.start, edit.text + before.slice(edit.to));
+  }
 </script>
 
 <svelte:document onselectionchange={() => document.activeElement === el && report()} />
@@ -164,10 +200,12 @@
   onmouseleave={() => {
     if (marks.length) commentsPanel.hot = commentsPanel.over = null;
   }}
+  onbeforeinput={accents}
   oninput={() => onchange(oneLine(el?.textContent ?? ""))}
   onkeydown={(e) => {
     if (e.key === "Enter") {
       e.preventDefault();
+      finishWord();
       el?.blur();
       onenter?.();
     }

@@ -32,12 +32,18 @@ export function blockBody(markdown: string): string {
   return heading ? heading[1] : markdown;
 }
 
-/** Text without accents, and for each character of the result the index it had in the original. */
-function fold(text: string): { folded: string; origin: number[] } {
+/** The ligatures, as the two letters that a search sees in them: "coeur" finds "cœur", and "cœur" finds "coeur". */
+const LIGATURES: Record<string, string> = { œ: "oe", Œ: "Oe", æ: "ae", Æ: "Ae" };
+const LIGATURE = /[œŒæÆ]/;
+const expandLigatures = (s: string) => s.replace(/[œŒæÆ]/g, (c) => LIGATURES[c]);
+
+/** Text with its ligatures as two letters (and, when asked, without accents), and for each character of the result the index it had in the original. */
+function fold(text: string, accents: boolean): { folded: string; origin: number[] } {
   let folded = "";
   const origin: number[] = [];
   for (let i = 0; i < text.length; i++) {
-    const base = text[i].normalize("NFD").replace(/\p{M}/gu, "");
+    let base = LIGATURES[text[i]] ?? text[i];
+    if (accents) base = base.normalize("NFD").replace(/\p{M}/gu, "");
     for (let k = 0; k < base.length; k++) origin.push(i);
     folded += base;
   }
@@ -56,13 +62,13 @@ export function makeMatcher(query: string, options: SearchOptions): Matcher | nu
   if (query === "") return null;
   // an apostrophe typed on the keyboard (') finds the typographic one of the text (’), and the other way round
   // (and a space typed on the keyboard finds the no-break spaces of the text, and the other way round)
-  let source = escapeRegex(query).replace(/['’]/g, "['’]").replace(SPACE_IN_QUERY, `[${SPACES}]`);
+  let source = escapeRegex(expandLigatures(query)).replace(/['’]/g, "['’]").replace(SPACE_IN_QUERY, `[${SPACES}]`);
   if (options.ignoreAccents) source = stripAccents(source);
   if (options.wholeWord) source = `(?<!${WORD})(?:${source})(?!${WORD})`;
   const re = new RegExp(source, "gu" + (options.caseSensitive ? "" : "i"));
 
   return (text) => {
-    const { folded, origin } = options.ignoreAccents ? fold(text) : { folded: text, origin: null };
+    const { folded, origin } = options.ignoreAccents || LIGATURE.test(text) ? fold(text, options.ignoreAccents) : { folded: text, origin: null };
     const found: Range[] = [];
     re.lastIndex = 0;
     for (let m = re.exec(folded); m; m = re.exec(folded)) {

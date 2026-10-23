@@ -165,7 +165,7 @@ Here are the first two, which you will use most:
 
 ![The Formatting tab](images/tab-formatting.png)
 
-*Figure 8 — The Formatting tab: the Bold, Italic, Superscript, Scream and Lower the voice buttons, then the Structure buttons: asterism (\*), footnote (¹), bulleted list, "Sc" (start a scene here), "Ch" (start a chapter here), and "Add a raw text" (dotted square).*
+*Figure 8 — The Formatting tab: the Bold, Italic, Superscript, Scream and Lower the voice buttons, then the Special characters palette (capitals with accents, Ç, œ and Œ, dashes and guillemets) with a reminder of the keyboard rules, then the Structure buttons: asterism (\*), footnote (¹), bulleted list, "Sc" (start a scene here), "Ch" (start a chapter here), and "Add a raw text" (dotted square).*
 
 The other tabs are described with their features: Find/replace in [section 3](#3-main-feature-searching-and-replacing), Comments in [section 4](#4-main-feature-comments), Changes and Claude in [section 5](#5-main-feature-revising--claude-word-reviewers-and-yourself), Notes in [2.3](#23-asterisms-raw-texts-footnotes-and-lists).
 
@@ -217,13 +217,20 @@ Book title
 - **One continuous page.** Arrow keys carry on from one scene into the next; the cursor does not stop at titles.
 - **Bold and italic**: Ctrl+B and Ctrl+I, or the buttons of the **Formatting** tab. **Superscript** ("1<sup>er</sup>", "XIV<sup>e</sup>", "M<sup>me</sup>"): the **x²** button of the same tab, or **Ctrl+Shift+=**; it combines with bold and italic.
 - **The voice of a line of dialogue** (two buttons of the **Formatting** tab, which show the meaning and not the effect): **Scream** (megaphone, **Ctrl+Shift+A**) is for someone who shouts: the words stay as you write them and are shown **in capitals**; click again to take it off, or switch it on and type. **Lower the voice** (low speaker, **Ctrl+Shift+B**) is for someone whose voice goes down: each click makes the selection **one step smaller** (85 %, 72 %, 61 % of the size), and the **fourth click** brings the normal size back; **Shift+click** goes back up one step. Select the whole sentence and click once, then the end of the sentence and click again, and so on, to lower the voice word after word. They combine with bold, italic and superscript. A **line break** inside a paragraph is Shift+Enter.
+- **Special characters, without a numeric pad.** Capitals with accents, ligatures, dashes and guillemets are written by typing the character and then `*` (the star does not stay in the text), or with the **Special characters** palette of the **Formatting** tab (one click writes the character at the cursor, in the text or in a title):
+  - a lowercase accented letter and `*` give its **capital**: `é*` gives É (also à â ä è ê ë î ï ô ö ù û ü ÿ ç);
+  - `oe*` and `ae*` give **œ** and **æ**; with a capital first letter (`Oe*`, `OE*`, `Ae*`) they give **Œ** and **Æ**;
+  - `-*` gives an **en dash** (–) and `--*` an **em dash** (—);
+  - `"*` gives an **opening guillemet** « followed by a no-break space, and `*"` a **closing guillemet** » preceded by a no-break space (a space typed before the star is the one used: `fin *"`). After an accented letter, type the space first (`café *"`), otherwise `é*` is read first and gives É.
+  - **Ctrl+Z** undoes the rule and gives back what was there. A star after any other character is just a star.
+  - **The ligature œ is written for you** in a short list of words (cœur, sœur, œil, œuf, œuvre, manœuvre, bœuf, nœud, vœu, chœur, mœurs, œsophage, œdème…): when the word is finished (space, punctuation or Enter), "coeur " becomes "cœur ". A word that is not in the list (coefficient, coexister, moelle…) is left alone; for one that is missing, type `oe*`. Ctrl+Z gives the two letters back.
 - **Paste is always plain text.** Whatever you paste from Word or a web page loses its formatting (bold and italic included) so that your text stays clean; several lines become several paragraphs.
 - **Undo (Ctrl+Z / Ctrl+Y) works scene by scene**: it undoes the typing of the scene where your cursor is, and only that. Structural operations (moving, deleting scenes and chapters…) cannot be undone with Ctrl+Z (see [2.4](#24-organising-the-book-from-the-navigation-panel) for how deleted text is kept).
 - **A selection stays inside one scene.** Ctrl+A selects the current scene only.
 - **Spell checking** uses the checker of Windows and its installed languages, underlining misspelled words in red. It can be turned off in the Project tab ([9.2](#92-project-options-the-project-tab)).
 - **The right-click menu** in the text offers Cut, Copy, Paste, Comment (Ctrl+Alt+M), Open the comment (on a commented passage) and Find.
 - **An empty paragraph** is allowed, as a way to mark a short ellipsis between two paragraphs. Only one empty paragraph at a time is kept (several in a row become one), and an empty paragraph at the very start or end of a scene is removed. It counts for no characters and is exported to Word as a real empty paragraph.
-- **PersonalVision does not change your typography.** Dashes, quotation marks and non-breaking spaces are what you type or paste.
+- **PersonalVision does not change your typography on its own.** Dashes, quotation marks and non-breaking spaces are what you type or paste, apart from the typing rules above, which act only when you type `*` or finish one of the words that take œ.
 
 ### 2.3 Asterisms, raw texts, footnotes and lists
 
@@ -291,7 +298,7 @@ Open the **Find/replace** tab (magnifier), or press **Ctrl+F**. If text is selec
 - **Aa** — match case. **ab** — whole word. **é** — ignore accents (on by default).
 - **Clear** empties both fields and puts the cursor back in "Find".
 - There are **no regular expressions**: whatever you type is searched literally.
-- A keyboard apostrophe (') finds a typographic one (’) and vice versa. A normal space finds non-breaking spaces (like the one before "?" or ":") and vice versa. In replacements, what you type is written exactly as typed.
+- **Ligatures**: "coeur" finds "cœur" and "cœur" finds "coeur" (same for æ and ae), whatever the switches. A keyboard apostrophe (') finds a typographic one (’) and vice versa. A normal space finds non-breaking spaces (like the one before "?" or ":") and vice versa. In replacements, what you type is written exactly as typed.
 
 **Results**
 
@@ -555,7 +562,7 @@ PersonalVision is made to live in a folder synchronised by OneDrive (or any simi
 ### 8.1 Character counts and word counts
 
 - **The status bar** shows the total of the book, updated while you type: the number of **characters, spaces included**, the number of **words**, or both ("2,931 characters (incl. spaces) · 512 words"). They are chosen apart, with two switches of the **Counts** section of the Project tab: **Characters (incl. spaces)** (on by default) and **Words** (off by default). With both off, no count is shown.
-- What counts: the text of paragraphs and of footnotes. Automatic numbers (of chapters, scenes and notes) and interface marks are not counted, so renumbering never changes the total. An empty paragraph counts for zero; a bullet counts for one; a footnote call counts for the digits of its number.
+- What counts: the text of paragraphs and of footnotes. A ligature (œ, Œ, æ, Æ) counts for **one** character, like é. Automatic numbers (of chapters, scenes and notes) and interface marks are not counted, so renumbering never changes the total. An empty paragraph counts for zero; a bullet counts for one; a footnote call counts for the digits of its number.
 - **A word** is a piece of text between spaces (non-breaking ones too) that holds at least a letter or a digit: "peut-être" and "l'arbre" are one word each, a lone dash, quotation mark or question mark is none. Words are counted on the same text as the characters; they are counted only while the switch is on.
 - **Per chapter:** turn on **Count per chapter** in the Project tab to see a small grey count beside each chapter title in the page. It shows what the two switches above choose: characters, words, or both. (It is off by default.)
 - **Per scene:** turn on **Count per scene** (same section of the Project tab) to see the same count in small grey beside each scene title — and, for a **raw text**, at the top right of its dotted frame. It also works with **No chapters**. An **asterism** counts for **one character** (the "*" is on the page), so the totals and the chapter counts include it; it shows no count of its own.
@@ -721,6 +728,7 @@ PersonalVision uses the standard shortcuts of Windows for text (Ctrl+C, Ctrl+X, 
 | **Ctrl+F**                                      | Open Find/replace (selected text becomes the search)               |
 | **Enter** / **Shift+Enter** (in the Find field) | Next / previous match                                              |
 | **Ctrl+B**, **Ctrl+I**                          | Bold, italic                                                       |
+| **é\***, **oe\***, **-\***, **--\***, **"\***, **\*"** | Capital, ligature, dashes, guillemets (see [2.2](#22-writing-in-the-page)) |
 | **Shift+Enter** (in the text)                   | Line break inside a paragraph                                      |
 | **Ctrl+Z**, **Ctrl+Y**                          | Undo, redo (within the current scene)                              |
 | **Ctrl+Alt+M**                                  | Comment on the selection (or on the word at the cursor)            |
@@ -763,7 +771,7 @@ PersonalVision is young. What it does not do yet, or does only partly, is listed
 - **Paste is always plain text**: bold and italic are lost and must be reapplied.
 - You cannot **merge** two scenes or chapters, nor split one (apart from the asterism, which splits a scene). Emptying a title gives "…", not a merge.
 - Only **bold, italic, superscript, scream and lowered voice** exist as character formatting (no subscript): no font, size, colour or paragraph style choices in the interface (the font is Times New Roman for the whole text). Quotations, images and numbered lists written by hand in a file are kept as text.
-- **No typography assistance**: no automatic dashes, quotation marks or non-breaking spaces.
+- **Little typography assistance**: capitals with accents, œ, dashes and guillemets can be typed with `*` (see [2.2](#22-writing-in-the-page)), but there is no automatic capital at the start of a sentence and no automatic non-breaking space before "?", ":", ";" and "!". The list of words that take œ is short: write a missing one with `oe*`.
 - **No regular expressions** in search.
 - **Footnotes**: a replace-all that covers a note's call removes the call and leaves the note orphaned.
 

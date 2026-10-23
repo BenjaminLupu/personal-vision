@@ -13,6 +13,7 @@
   import "prosemirror-view/style/prosemirror.css";
   import { schema } from "$lib/editor/schema";
   import { lowerVoice } from "$lib/editor/voice";
+  import { accentsPlugin } from "$lib/editor/accents";
   import { blocksToDoc, docToBlocks, textToSlice } from "$lib/editor/convert";
   import { doc } from "$lib/stores/document.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
@@ -139,6 +140,7 @@
         doc: blocksToDoc(blocks),
         plugins: [
           history(),
+          accentsPlugin(), // "é*" gives "É", "oe*" gives "œ", and the words with the ligature get it
           searchPlugin(sceneId),
           changesPlugin(sceneId),
           revisionPlugin(sceneId),

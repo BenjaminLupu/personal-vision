@@ -1,5 +1,13 @@
 # PersonalVision — release notes
 
+## Next build (not delivered yet)
+
+- **Capitals with accents, ligatures, dashes and guillemets, from a keyboard without a numeric pad.** In the text, the notes and the titles, type the character and then `*`: a lowercase accented letter becomes its **capital** (`é*` gives É; also à â ä è ê ë î ï ô ö ù û ü ÿ ç), `oe*` and `ae*` give **œ** and **æ** (**Œ** and **Æ** when the first letter is a capital: `Oe*`, `OE*`), `-*` gives an **en dash** (–), `--*` an **em dash** (—), `"*` an **opening guillemet** (« and its no-break space) and `*"` a **closing guillemet** (a no-break space and »; a space typed before the star is the one used). Ctrl+Z undoes the rule and gives back what was there. A star after any other letter is just a star.
+- **The ligature œ is written for you** in a short list of words — cœur, sœur, œil, œuf, œuvre, manœuvre, bœuf, nœud, vœu, chœur, mœurs, œsophage, œdème… — when the word is finished (space, punctuation or Enter): "coeur " becomes "cœur ". A word that is not in the list (coefficient, coexister, moelle, Joe…) is left alone, and `oe*` gives the ligature to a word that is missing. Ctrl+Z gives the two letters back.
+- **A "Special characters" palette in the Formatting tab**: À Â Ä É È Ê Ë Î Ï Ô Ö Ù Û Ü Ÿ Ç œ Œ — – « ». One click writes the character at the cursor, in the text or in a title; « and » come with their no-break space. A line under the palette recalls the keyboard rules.
+- **The search takes a ligature for its two letters**: "coeur" finds "cœur" and "cœur" finds "coeur" (same for æ), whatever the switches.
+- **Good to know**: œ, Œ, æ and Æ count for **one** character each. No automatic capital at the start of a sentence, no setting to turn the rules off (Ctrl+Z undoes one).
+
 ## 0.3.0 — test build (22 October 2026)
 
 Twelfth test build of the portable program, delivered as **`PersonalVision - 0.3.0.exe`** (Windows). It brings the **counts of words and of each scene**, the **voice of the dialogues** (scream, lower the voice), the **superscript**, the **export to Word without page breaks**, and a few smaller changes. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.

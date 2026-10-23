@@ -61,6 +61,17 @@
 
   // Buttons must not take the focus away from the text they act on.
   const keepFocus = (e: MouseEvent) => e.preventDefault();
+
+  // The palette of the accented letters (BACKLOG.md, B56): the capitals that a keyboard hardly gives, and the ligature in both cases. A click writes one.
+  const NBSP = "\u00a0";
+  const LETTERS = ["À", "Â", "Ä", "É", "È", "Ê", "Ë", "Î", "Ï", "Ô", "Ö", "Ù", "Û", "Ü", "Ÿ", "Ç", "œ", "Œ"].map((c) => ({ label: c, text: c, title: c }));
+  // the dashes and the guillemets (with their no-break space, as typed with "*")
+  const marks = $derived([
+    { label: "—", text: "—", title: t("Em dash") },
+    { label: "–", text: "–", title: t("En dash") },
+    { label: "«", text: "«" + NBSP, title: t("Opening guillemet (and a space)") },
+    { label: "»", text: NBSP + "»", title: t("Closing guillemet (and a space)") }
+  ]);
   const format = (kind: "strong" | "em" | "sup" | "scream") => {
     if (!activeEditor.toggle(kind)) toast.show(t("Put the cursor in the text first."));
   };
@@ -120,6 +131,24 @@
       }}><Icon name="voice-low" size={17} /></button
     >
   </div>
+</div>
+<div class="panel-section">
+  <div class="panel-section-label">{t("Special characters")}</div>
+  <div class="format-buttons letters">
+    {#each [...LETTERS, ...marks] as mark (mark.label)}
+      <button
+        class="format-btn"
+        title={mark.title}
+        aria-label={mark.title}
+        disabled={exchange.locked}
+        onmousedown={keepFocus}
+        onclick={() => {
+          if (!activeEditor.insertText(mark.text)) toast.show(t("Put the cursor in the text first."));
+        }}>{mark.label}</button
+      >
+    {/each}
+  </div>
+  <div class="lock-note">{t("From the keyboard: é* gives É, oe* gives Œ, -* gives –, --* gives —, \"* gives «, *\" gives ».")}</div>
 </div>
 <div class="panel-section">
   <div class="panel-section-label">{t("Structure")}</div>
@@ -184,6 +213,9 @@
   .format-buttons {
     display: flex;
     gap: 6px;
+  }
+  .letters {
+    flex-wrap: wrap;
   }
   .format-btn {
     width: 36px;

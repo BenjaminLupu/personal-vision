@@ -251,6 +251,19 @@ class ActiveEditor {
     comments.drop(comments.idsInNote(sceneId, label)); // (the passages of the note go with it)
     document.deleteNote(sceneId, label);
   }
+  /** Writes a character at the cursor, in the text used last or, when a title has the focus, in the title (the palette of accented letters). */
+  insertText(text: string): boolean {
+    const focused = window.document.activeElement;
+    if (focused instanceof HTMLElement && focused.classList.contains("title-text") && focused.isContentEditable) {
+      return window.document.execCommand("insertText", false, text); // (`document` is the store of the project here)
+    }
+    const view = this.view;
+    if (!view) return false;
+    view.dispatch(view.state.tr.insertText(text).scrollIntoView());
+    view.focus();
+    this.refresh(view.state);
+    return true;
+  }
   /** The voice goes one step lower (1) or back up (-1) at the selection. */
   lower(delta: 1 | -1): boolean {
     const view = this.view;
