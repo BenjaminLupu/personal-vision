@@ -2,7 +2,7 @@
 // with Word's default styles: Title for the title of the project, Heading 1 for a chapter, Heading 2 for a scene,
 // Normal for the text, an asterism as a centred "*". Pure: it takes the novel and says what the file holds.
 import { parseInline } from "$lib/project/inline";
-import { bareLabel, chapterWord, prefixFor, type Numbering } from "$lib/project/styles";
+import { bareLabel, chapterWord, partHeading, partWord, prefixFor, type Numbering } from "$lib/project/styles";
 import { isAsterism, isEpigraph, isUntitled } from "$lib/project/scenes";
 import { isListItem, listItemText } from "$lib/project/paragraphs";
 import type { Note } from "$lib/project/notes";
@@ -11,13 +11,16 @@ import type { ResolvedTemplate } from "./template";
 
 export type ExportScene = { kind?: string; title: string; paragraphs: string[]; notes?: Note[] };
 /** `raw`: a raw text between chapters (B27): no chapter heading. `unnumbered`: an unnumbered chapter (B58): a heading without a number. */
-export type ExportChapter = { name: string; scenes: ExportScene[]; raw?: boolean; unnumbered?: boolean };
+/** `part`: a part (B62): a heading with its number and its title, and no text. */
+export type ExportChapter = { name: string; scenes: ExportScene[]; raw?: boolean; unnumbered?: boolean; part?: boolean };
 export type ExportInput = {
   projectTitle: string;
   chapters: ExportChapter[];
   numbering: Numbering;
   /** Titles of chapters are shown (the default); when hidden, a chapter is only "Chapitre n". */
   chapterTitles: boolean;
+  /** The titles of the parts are shown (the default): "Partie 2 – Titre"; else "Partie 2". */
+  partTitles?: boolean;
   /** No chapters (a short story): no chapter headings, the scenes follow one another. */
   noChapters: boolean;
   /** The styles of the Word template of the project (template.ts): the document is written with them and Word numbers by its styles. */
@@ -157,7 +160,21 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
 
   let sceneNumber = 0;
   let chapterNumber = 0;
+  let partNumber = 0;
   input.chapters.forEach((chapter, index) => {
+    if (chapter.part) {
+      // a part (B62): its heading, "Partie 2 – Titre" (the title is optional), in the style of the parts: the template's, or the chapter style with
+      // its number taken off when that style numbers by itself. No text and no scene; no title of its own to follow for the reviewers of Word.
+      partNumber++;
+      if (input.noChapters) return;
+      const heading = partHeading(partWord(language), partNumber, input.partTitles === false ? "" : chapter.name);
+      push({
+        style: tpl ? (tpl.part ?? tpl.chapter ?? tpl.text) : "Part",
+        ...(tpl && !tpl.part && tpl.chapterNumbered ? { noNumber: true } : {}),
+        runs: plain(heading)
+      });
+      return;
+    }
     if (!input.noChapters && !chapter.raw) {
       const free = chapter.unnumbered === true;
       if (!free) chapterNumber++; // (a raw text between chapters is not a chapter: it has no number, and neither has an unnumbered chapter)

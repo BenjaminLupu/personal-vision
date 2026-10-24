@@ -7,7 +7,7 @@
 // other headings are text. A style based on one of these counts as it (a "Prologue" made from "Heading 2" is a scene).
 // What is not in a chapter or a scene is a raw text (B27), to be put in order afterwards.
 import { runsToMarkdown } from "$lib/editor/convert";
-import { DEFAULT_EPIGRAPH_STYLES, DEFAULT_SCENELESS_STYLES, DEFAULT_UNNUMBERED_STYLES, DEFAULT_STYLE_MAP, canonicalStyle, type StyleMap } from "./styleMap";
+import { DEFAULT_EPIGRAPH_STYLES, DEFAULT_PART_STYLES, DEFAULT_SCENELESS_STYLES, DEFAULT_UNNUMBERED_STYLES, DEFAULT_STYLE_MAP, canonicalStyle, type StyleMap } from "./styleMap";
 import type { ImportReport } from "./report";
 import { DEFAULT_TITLE } from "$lib/project/markdown";
 import { serializeProjectMeta, type TextLanguage } from "$lib/project/meta";
@@ -16,7 +16,7 @@ import type { Note } from "$lib/project/notes";
 import { filenameFor } from "$lib/project/plan";
 import { countScenes } from "$lib/project/scenes";
 import { serializeChapter } from "$lib/project/serialize";
-import { newChapterSlug, numberingFor, stylesFor } from "$lib/project/styles";
+import { newChapterSlug, numberingFor, partWord, stylesFor } from "$lib/project/styles";
 
 /** A piece of text, or (`note`) the call of a note whose paragraphs are in `DocxModel.notes` under that key. */
 export type DocxRun = { text: string; em: boolean; strong: boolean; sup?: boolean; scream?: boolean; small?: number; note?: string; rev?: DocxRev };
@@ -57,14 +57,14 @@ export type DocxModel = {
 
 export { DEFAULT_STYLE_MAP, type StyleMap };
 
-type Role = "title" | "chapter" | "chapterTitle" | "scene" | "asterism" | "epigraph" | "unnumbered" | "sceneless";
+type Role = "title" | "chapter" | "chapterTitle" | "scene" | "asterism" | "epigraph" | "unnumbered" | "sceneless" | "part";
 const norm = canonicalStyle;
 
 /** The role of a paragraph: the first of its styles — its own, then those it is based on — that a role names. */
 function roleOf(styles: string[], map: StyleMap): Role | null {
   for (const style of styles) {
-    for (const role of ["title", "chapter", "chapterTitle", "scene", "asterism", "epigraph", "unnumbered", "sceneless"] as Role[]) {
-      const known = role === "epigraph" ? DEFAULT_EPIGRAPH_STYLES : role === "unnumbered" ? DEFAULT_UNNUMBERED_STYLES : role === "sceneless" ? DEFAULT_SCENELESS_STYLES : [];
+    for (const role of ["title", "chapter", "chapterTitle", "scene", "asterism", "epigraph", "unnumbered", "sceneless", "part"] as Role[]) {
+      const known = role === "part" ? DEFAULT_PART_STYLES : role === "epigraph" ? DEFAULT_EPIGRAPH_STYLES : role === "unnumbered" ? DEFAULT_UNNUMBERED_STYLES : role === "sceneless" ? DEFAULT_SCENELESS_STYLES : [];
       if ((map[role] ?? known).some((n) => norm(n) === norm(style))) return role;
     }
   }
@@ -134,7 +134,7 @@ const slugify = (title: string) =>
 
 type Item = { role: Role | "text"; title: string; markdown: string; notes?: Note[] };
 type OutScene = { title: string; paragraphs: string[]; kind?: "asterism" | "raw" | "epigraph" | "body"; notes?: Note[] };
-type OutFile = { raw: boolean; unnumbered?: boolean; sceneless?: boolean; name: string; scenes: OutScene[] };
+type OutFile = { raw: boolean; unnumbered?: boolean; sceneless?: boolean; part?: boolean; name: string; scenes: OutScene[] };
 
 export type ImportOptions = {
   /** The language of the interface: the language of the text when the document does not say French or English. */
@@ -210,6 +210,11 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
       projectTitle = plain;
       continue;
     }
+    if (role === "part") {
+      // a part: "Partie 2 – Titre" gives its title (empty when there is none: the title of a part is optional)
+      items.push({ role: "part", title: stripImportedNumber(plain), markdown: plain });
+      continue;
+    }
     if (role === "chapter" || role === "unnumbered" || role === "sceneless" || role === "scene") {
       const stripped = stripImportedNumber(plain);
       if (stripped !== plain.trim()) numbersRemoved++;
@@ -232,10 +237,10 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
   }
 
   // 2. how they are laid out: chapters, scenes only (a project without chapters), or no structure at all
-  const hasChapters = items.some((i) => i.role === "chapter" || i.role === "unnumbered" || i.role === "sceneless");
+  const hasChapters = items.some((i) => i.role === "chapter" || i.role === "unnumbered" || i.role === "sceneless" || i.role === "part");
   const hasScenes = items.some((i) => i.role === "scene");
   const files: OutFile[] = [];
-  const plainParagraph = (item: Item): string => (item.role === "asterism" || item.role === "chapter" || item.role === "unnumbered" || item.role === "sceneless" || item.role === "scene" ? runsToMarkdown([{ text: item.role === "asterism" ? "*" : item.markdown, em: false, strong: false }]) : item.markdown);
+  const plainParagraph = (item: Item): string => (item.role === "asterism" || item.role === "chapter" || item.role === "unnumbered" || item.role === "sceneless" || item.role === "part" || item.role === "scene" ? runsToMarkdown([{ text: item.role === "asterism" ? "*" : item.markdown, em: false, strong: false }]) : item.markdown);
 
   if (!hasChapters && !hasScenes) {
     files.push({ raw: true, name: DEFAULT_TITLE, scenes: [{ kind: "raw", title: "", paragraphs: items.map(plainParagraph), notes: items.flatMap((i) => i.notes ?? []) }] });
@@ -274,6 +279,11 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
         if (scene) chapter.scenes.push(scene);
         afterAsterism = false;
         files.push(chapter);
+      } else if (item.role === "part") {
+        chapter = { raw: false, part: true, name: item.title, scenes: [] };
+        scene = null;
+        afterAsterism = false;
+        files.push(chapter);
       } else if (!chapter) {
         if (item.role === "epigraph") {
           const last = leadFiles[leadFiles.length - 1];
@@ -288,6 +298,17 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
           lead.push(plainParagraph(item)); // before the first chapter
           leadNotes.push(...(item.notes ?? []));
         }
+      } else if (chapter.part || chapter.raw) {
+        // a part has no text: what follows it, before the next title, is a raw text of its own, after it (a scene title or an asterism is text there)
+        if (chapter.part) {
+          const rawFile: OutFile = { raw: true, name: DEFAULT_TITLE, scenes: [{ kind: "raw", title: "", paragraphs: [] }] };
+          files.push(rawFile);
+          chapter = rawFile;
+          scene = null;
+        }
+        const target = chapter.scenes[0];
+        target.paragraphs.push(plainParagraph(item));
+        if (item.notes?.length) (target.notes ??= []).push(...item.notes);
       } else if (item.role === "epigraph" && !chapter.sceneless) {
         const last = chapter.scenes[chapter.scenes.length - 1];
         // an epigraph is one item, whatever its number of paragraphs; it is where it is read (at the head of the chapter, most of the time)
@@ -355,17 +376,20 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
   const width = Math.max(2, String(kept.length).length);
   const rawSlug = "raw-text"; // (in English whatever the language of the text, like the other names)
   let chapterNumber = 0;
+  let partNumber = 0;
   let firstScene = 1;
   const out = kept.map((f, i) => {
-    const slug = f.raw ? (f.scenes[0]?.kind === "epigraph" ? "epigraph" : rawSlug) : (f.name !== DEFAULT_TITLE && slugify(f.name)) || newChapterSlug(language);
-    if (!f.raw && !f.unnumbered) chapterNumber++;
-    const text = serializeChapter({ name: f.name, scenes: f.scenes, raw: f.raw, unnumbered: f.unnumbered, sceneless: f.sceneless }, numbering, chapterNumber, firstScene);
+    const slug = f.raw ? (f.scenes[0]?.kind === "epigraph" ? "epigraph" : rawSlug) : f.part ? "part" : (f.name !== DEFAULT_TITLE && slugify(f.name)) || newChapterSlug(language);
+    if (f.part) partNumber++;
+    else if (!f.raw && !f.unnumbered) chapterNumber++;
+    const text = serializeChapter({ name: f.name, scenes: f.scenes, raw: f.raw, unnumbered: f.unnumbered, sceneless: f.sceneless, part: f.part }, numbering, chapterNumber, firstScene, { number: partNumber, word: partWord(language) });
     firstScene += countScenes(f.scenes);
     return { filename: filenameFor(i + 1, width, undefined, slug), text };
   });
 
   const noChapters = !hasChapters && hasScenes;
   const rawScenes = kept.flatMap((f) => f.scenes.filter((s) => s.kind === "raw"));
+  const parts = kept.filter((f) => f.part).length;
   const unnumberedChapters = kept.filter((f) => !f.raw && f.unnumbered && !f.sceneless).length;
   const scenelessTexts = kept.filter((f) => !f.raw && f.sceneless).length;
   const epigraphs = kept.reduce((n, f) => n + f.scenes.filter((s) => s.kind === "epigraph").length, 0);
@@ -377,7 +401,8 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
       languageFromDocument: language !== options.interfaceLanguage || /^(fr|en)/i.test(model.language ?? ""),
       projectTitle,
       counts: {
-        chapters: kept.filter((f) => !f.raw && !f.unnumbered).length,
+        chapters: kept.filter((f) => !f.raw && !f.unnumbered && !f.part).length,
+        ...(parts ? { parts } : {}),
         ...(unnumberedChapters ? { unnumberedChapters } : {}),
         ...(scenelessTexts ? { scenelessTexts } : {}),
         scenes: kept.reduce((n, f) => n + countScenes(f.scenes), 0),
@@ -404,7 +429,7 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
     language,
     projectTitle,
     counts: {
-      chapters: kept.filter((f) => !f.raw && !f.unnumbered).length,
+      chapters: kept.filter((f) => !f.raw && !f.unnumbered && !f.part).length,
       scenes: kept.reduce((n, f) => n + countScenes(f.scenes), 0),
       rawTexts: kept.reduce((n, f) => n + f.scenes.filter((s) => s.kind === "raw").length, 0),
       notes: kept.reduce((n, f) => n + f.scenes.reduce((m, s) => m + (s.notes?.length ?? 0), 0), 0)

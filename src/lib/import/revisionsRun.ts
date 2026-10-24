@@ -87,13 +87,13 @@ export async function importRevisions(given?: string) {
     const chapters: ProjectChapter[] = [];
     const exported: ExportChapter[] = [];
     for (const [i, c] of doc.chapters.entries()) {
-      const source = c.unloaded ? parseChapter(await api.readChapter(c.filename!, true), doc.numbering) : { name: c.name, scenes: c.scenes, raw: c.raw, unnumbered: c.unnumbered };
+      const source = c.unloaded ? parseChapter(await api.readChapter(c.filename!, true), doc.numbering) : { name: c.name, scenes: c.scenes, raw: c.raw, unnumbered: c.unnumbered, part: c.part };
       const scenes = source.scenes.map((s, j) => ({ id: `c${i}s${j}`, title: s.title, kind: s.kind, paragraphs: [...s.paragraphs], notes: s.notes ? JSON.parse(JSON.stringify(s.notes)) : undefined }));
       chapters.push({ id: `c${i}`, name: source.name, filename: c.filename ?? "", unloaded: false, scenes });
-      exported.push({ name: source.name, scenes: scenes.map((s) => ({ kind: s.kind, title: s.title, paragraphs: s.paragraphs, notes: s.notes })), raw: source.raw, unnumbered: source.unnumbered });
+      exported.push({ name: source.name, scenes: scenes.map((s) => ({ kind: s.kind, title: s.title, paragraphs: s.paragraphs, notes: s.notes })), raw: source.raw, unnumbered: source.unnumbered, part: source.part });
     }
     const model = await api.importDocxRevisions(path);
-    const built = buildExport({ projectTitle: doc.projectTitle, chapters: exported, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters });
+    const built = buildExport({ projectTitle: doc.projectTitle, chapters: exported, numbering: doc.numbering, chapterTitles: doc.chapterTitles, partTitles: doc.partTitles, noChapters: doc.noChapters });
     const built2 = buildRevisions(model, built, chapters, doc.projectTitle);
     // what is already waiting in a batch, or was accepted or refused before, is not brought back (the same document can be imported again)
     const here = new Set([...exchange.batches.flatMap((b) => b.changes.map((c) => c.id)), ...exchange.wordHandled]);

@@ -142,10 +142,14 @@ fn default_language() -> String {
     "fr-FR".into()
 }
 
-const STYLES: [&str; 11] = ["Normal", "Title", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6", "ListParagraph", "Epigraph", "UnnumberedChapter"];
+const STYLES: [&str; 12] = ["Normal", "Title", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6", "ListParagraph", "Epigraph", "UnnumberedChapter", "Part"];
 
 /// The style of an unnumbered chapter (B58): a chapter heading without a number. It is based on Heading 1, so it looks the same and Word's navigation
 /// pane and tables of contents list it; it has a name of its own so that the import finds it again.
+/// The style of a part (B62): the heading of a separator between chapters ("Partie 2 – Titre"). Based on Heading 1: it looks the same, and Word's navigation
+/// pane and tables of contents list it; it has a name of its own so that the import finds it again.
+const PART_STYLE: &str = "<w:style w:type=\"paragraph\" w:styleId=\"Part\"><w:name w:val=\"Part\"/><w:basedOn w:val=\"Heading1\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"9\"/><w:qFormat/></w:style>";
+
 const UNNUMBERED_STYLE: &str = "<w:style w:type=\"paragraph\" w:styleId=\"UnnumberedChapter\"><w:name w:val=\"Unnumbered chapter\"/><w:basedOn w:val=\"Heading1\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"9\"/><w:qFormat/></w:style>";
 
 /// The style of an epigraph (B57): a narrow block at the right, half of the width of the text (the page of the export is A4 with margins of
@@ -455,13 +459,14 @@ fn styles_xml(language: &str) -> String {
 <w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"34\"/><w:qFormat/><w:pPr><w:ind w:left=\"720\"/><w:contextualSpacing/></w:pPr></w:style>\
 <w:style w:type=\"paragraph\" w:styleId=\"FootnoteText\"><w:name w:val=\"footnote text\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"99\"/><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:rPr><w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/></w:rPr></w:style>\
 <w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:uiPriority w:val=\"99\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>\
-{}{}\
+{}{}{}\
 <w:style w:type=\"paragraph\" w:styleId=\"Title\"><w:name w:val=\"Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"10\"/><w:qFormat/>\
 <w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:contextualSpacing/></w:pPr>\
 <w:rPr><w:rFonts w:ascii=\"Calibri Light\" w:hAnsi=\"Calibri Light\" w:cs=\"Calibri Light\"/><w:spacing w:val=\"-10\"/><w:kern w:val=\"28\"/><w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/></w:rPr></w:style>\
 {}{}{}{}{}{}</w:styles>",
         EPIGRAPH_STYLE,
         UNNUMBERED_STYLE,
+        PART_STYLE,
         heading(1, "Heading1", "heading 1", 32, "2F5496", 240),
         heading(2, "Heading2", "heading 2", 26, "2F5496", 40),
         heading(3, "Heading3", "heading 3", 24, "1F3763", 40),
@@ -638,6 +643,16 @@ mod tests {
         assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/footer1.xml", "word/footnotes.xml", "word/numbering.xml", "word/settings.xml", "word/styles.xml"]);
         assert!(part(&bytes, "docProps/core.xml").contains("<dc:title>Le Grand Jeu</dc:title><dc:creator>Benjamin</dc:creator>"));
         assert!(part(&bytes, "word/styles.xml").contains("w:lang w:val=\"fr-FR\""));
+    }
+
+    #[test]
+    fn a_part_is_written_in_a_style_of_its_own_based_on_heading_1() {
+        let blocks = vec![block("Part", vec![run("Partie 1 – Les Hauts-Plateaux")]), block("Heading1", vec![run("Chapitre 1 – Le port")])];
+        let bytes = build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], blocks, notes: vec![] }).unwrap();
+        let xml = part(&bytes, "word/document.xml");
+        assert!(xml.contains("<w:pStyle w:val=\"Part\"/>"), "{xml}");
+        let styles = part(&bytes, "word/styles.xml");
+        assert!(styles.contains("w:styleId=\"Part\"><w:name w:val=\"Part\"/><w:basedOn w:val=\"Heading1\"/>"), "{styles}");
     }
 
     #[test]

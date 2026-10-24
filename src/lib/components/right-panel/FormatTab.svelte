@@ -50,6 +50,19 @@
     await showNew(res?.focusId);
   }
 
+  // A part (B62): it comes before the chapter at the cursor, which it opens (a part precedes its chapters); its title is where the cursor goes.
+  async function addPart() {
+    activeEditor.flushAll();
+    const here = activeEditor.splitAtCursor();
+    const chapter = here && doc.chapterOf(here.sceneId);
+    if (!chapter) {
+      toast.show(t("Put the cursor in the text first."));
+      return;
+    }
+    const res = await runStructure({ kind: "insert-part", target: chapter.id, where: "before" });
+    await showNew(res?.focusId);
+  }
+
   // A text without scenes (B61): a new one after the chapter at the cursor, with the default title, ready to be written in.
   async function addSceneless() {
     activeEditor.flushAll();
@@ -244,6 +257,14 @@
       disabled={exchange.locked || activeEditor.inNote || doc.hideChapters}
       onmousedown={keepFocus}
       onclick={() => void addUnnumbered()}>{t("Ch")}</button
+    >
+    <button
+      class="format-btn"
+      title={t("Part")}
+      aria-label={t("Part")}
+      disabled={exchange.locked || activeEditor.inNote || doc.hideChapters}
+      onmousedown={keepFocus}
+      onclick={() => void addPart()}>{t("Pt")}</button
     >
     <button
       class="format-btn"

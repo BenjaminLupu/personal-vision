@@ -321,6 +321,11 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
     }
 
     for line in text.replace("\r\n", "\n").replace('\r', "\n").split('\n') {
+        if line.trim() == "<!-- part -->" {
+            // (B62) the line under the title of a part: a separator between chapters, with no text
+            flush(&mut block, &mut scenes, &mut current, &mut in_note);
+            continue;
+        }
         if line.trim() == "<!-- unnumbered -->" {
             // (B58) the line under the title of an unnumbered chapter: a chapter that has no number, not text
             flush(&mut block, &mut scenes, &mut current, &mut in_note);
@@ -941,6 +946,12 @@ comments:
         assert_eq!(scenes[0].paragraphs, ["Avant.", "- un", "- deux\nsur deux lignes", "Après."]);
         assert_eq!(block_text("- un *mot*"), "un mot");
         assert_eq!(block_text("\\- pas une puce"), "- pas une puce");
+    }
+
+    #[test]
+    fn a_part_has_no_scene_and_its_line_is_not_text() {
+        let scenes = parse_scenes("# Partie 1 – Les Hauts-Plateaux\n\n<!-- part -->\n");
+        assert!(scenes.is_empty());
     }
 
     #[test]

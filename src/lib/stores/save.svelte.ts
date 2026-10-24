@@ -95,7 +95,7 @@ class SaveStore {
     try {
       for (const chapter of doc.dirtyChapters) {
         const version = chapter.version ?? 0;
-        const text = serializeChapter(chapter, doc.numbering, doc.chapterNumber(chapter.id), doc.firstSceneNumber(chapter.id));
+        const text = serializeChapter(chapter, doc.numbering, doc.chapterNumber(chapter.id), doc.firstSceneNumber(chapter.id), { number: doc.partNumber(chapter.id), word: doc.partWord });
         try {
           await api.writeChapter(chapter.filename!, text);
           chapter.savedText = text;
@@ -110,7 +110,7 @@ class SaveStore {
       if (doc.metaDirty) {
         // the title of the project: no file is made for a title that was never set
         const version = doc.metaVersion;
-        const settings = { title: doc.projectTitle, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters, chapterCounter: doc.chapterCounter, sceneCounter: doc.sceneCounter, countSigns: doc.countSigns, countWords: doc.countWords, language: doc.language, spellcheck: doc.spellcheck };
+        const settings = { title: doc.projectTitle, chapterTitles: doc.chapterTitles, partTitles: doc.partTitles, noChapters: doc.noChapters, chapterCounter: doc.chapterCounter, partCounter: doc.partCounter, sceneCounter: doc.sceneCounter, countSigns: doc.countSigns, countWords: doc.countWords, language: doc.language, spellcheck: doc.spellcheck };
         const text = serializeProjectMeta(settings, doc.metaSavedText);
         try {
           if (needsFile(settings) || doc.metaSavedText !== null) {

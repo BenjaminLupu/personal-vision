@@ -109,8 +109,10 @@
     if (renaming !== id) return; // already ended: Enter, then the field losing focus
     renaming = null;
     if (value === null) return;
-    const title = value.replace(/\s+/g, " ").trim() || "…";
-    if (doc.chapters.some((c) => c.id === id)) revise.setTitle("chapter", id, title);
+    const part = doc.chapters.find((c) => c.id === id)?.part;
+    const title = value.replace(/\s+/g, " ").trim() || (part ? "" : "…"); // (the title of a part may be empty)
+    if (part) doc.setChapterName(id, title);
+    else if (doc.chapters.some((c) => c.id === id)) revise.setTitle("chapter", id, title);
     else revise.setTitle("scene", id, title);
   }
   /** Puts the field into edit mode with the whole title selected. */
@@ -207,6 +209,8 @@
     const items: MenuEntry[] = [
       { label: t("Insert a chapter before"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "before" }) },
       { label: t("Insert a chapter after"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "after" }) },
+      { label: t("Insert a part before"), action: () => structure({ kind: "insert-part", target: c.id, where: "before" }) },
+      { label: t("Insert a part after"), action: () => structure({ kind: "insert-part", target: c.id, where: "after" }) },
       { label: t("Insert a text without scenes before"), action: () => structure({ kind: "insert-sceneless", target: c.id, where: "before" }) },
       { label: t("Insert a text without scenes after"), action: () => structure({ kind: "insert-sceneless", target: c.id, where: "after" }) },
       { label: t("Insert an unnumbered chapter before"), action: () => structure({ kind: "insert-unnumbered", target: c.id, where: "before" }) },
@@ -215,8 +219,8 @@
         ? isEpigraph(c.scenes[0] ?? {})
           ? [] // (the epigraph of the book is not turned into anything)
           : [{ label: t("Turn into a chapter"), action: () => turnRaw(c.scenes[0]?.id, "chapter") }]
-        : c.sceneless
-          ? [] // (a text without scenes has none, and is not turned into a chapter)
+        : c.sceneless || c.part
+          ? [] // (a text without scenes has none, and is not turned into a chapter; a part has no text at all)
           : [
             { label: t("Add a scene"), action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) },
             // a chapter becomes an unnumbered chapter (no number), and an unnumbered chapter a chapter
@@ -227,16 +231,16 @@
       { sep: true },
       { label: t("Insert a raw text before"), action: () => structure({ kind: "insert-raw-chapter", target: c.id, where: "before" }) },
       { label: t("Insert a raw text after"), action: () => structure({ kind: "insert-raw-chapter", target: c.id, where: "after" }) },
-      ...(c.raw || c.sceneless ? [] : [{ label: t("Add a raw text"), action: () => structure({ kind: "insert-raw", target: c.id, where: "end" }) }]),
+      ...(c.raw || c.sceneless || c.part ? [] : [{ label: t("Add a raw text"), action: () => structure({ kind: "insert-raw", target: c.id, where: "end" }) }]),
       { sep: true },
-      ...(c.raw || c.sceneless ? [] : [{ label: t("Add an epigraph"), action: () => structure({ kind: "insert-epigraph", target: c.id }) }]),
+      ...(c.raw || c.sceneless || c.part ? [] : [{ label: t("Add an epigraph"), action: () => structure({ kind: "insert-epigraph", target: c.id }) }]),
       { label: t("Insert an epigraph before"), action: () => structure({ kind: "insert-epigraph-chapter", target: c.id, where: "before" }) },
       { sep: true },
       { label: t("Cut"), action: () => onCopy(true, "chapter", c.id) },
       { label: t("Copy"), action: () => onCopy(false, "chapter", c.id) },
       { label: t("Paste"), disabled: !doc.clipboard, action: () => onPaste(c.id) },
       { sep: true },
-      { label: t("Rename"), disabled: (!doc.chapterTitles && !c.unnumbered) || c.raw === true, action: () => rename(c.id) },
+      { label: t("Rename"), disabled: c.part ? !doc.partTitles : (!doc.chapterTitles && !c.unnumbered) || c.raw === true, action: () => rename(c.id) },
       { sep: true },
       { label: t("Delete"), danger: true, action: () => structure({ kind: "delete", id: c.id }) }
     ];
@@ -305,7 +309,7 @@
     if (id === doc.dragId) return null;
     if (kind === "chapter") {
       const chapter = doc.chapters.find((c) => c.id === id)!;
-      return chapter.unloaded || chapter.raw || chapter.sceneless ? null : { id, pos: "into" };
+      return chapter.unloaded || chapter.raw || chapter.sceneless || chapter.part ? null : { id, pos: "into" };
     }
     const b = el.getBoundingClientRect();
     return { id, pos: e.clientY < b.top + b.height / 2 ? "before" : "after" };
@@ -395,6 +399,10 @@
             action: () => structure({ kind: "insert-chapter", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
           },
           {
+            label: t("Part"),
+            action: () => structure({ kind: "insert-part", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
+          },
+          {
             label: t("Unnumbered chapter"),
             action: () => structure({ kind: "insert-unnumbered", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
           },
@@ -428,7 +436,7 @@
         class="row chapter"
         class:current={doc.currentChapterId === c.id}
         class:reading={doc.readingId === c.id && !doc.readingPinned}
-        class:muted={c.unloaded || c.scenes.length === 0}
+        class:muted={c.unloaded || (c.scenes.length === 0 && !c.part)}
         class:rawtext={c.raw}
         class:selected={doc.selectedId === c.id}
         class:dragging={doc.dragKind === "chapter" && doc.dragId === c.id}
@@ -471,7 +479,7 @@
           {/if}
         {:else if c.unloaded}
           <Icon name="cloud-off" size={16} />
-        {:else if c.scenes.length === 0}
+        {:else if c.scenes.length === 0 && !c.part}
           <span class="note">{c.note ?? "vide"}</span>
         {/if}
       </div>

@@ -10,7 +10,7 @@
 // cutting are still in-memory only, so they are locked while a real project is
 // open (step 4c, see PLAN-DEV.md).
 import { t } from "$lib/i18n";
-import { DEFAULT_NUMBERING, bareLabel, chapterWord, prefixFor, type Numbering } from "$lib/project/styles";
+import { DEFAULT_NUMBERING, bareLabel, chapterWord, partHeading, partWord, prefixFor, type Numbering } from "$lib/project/styles";
 import type { TextLanguage } from "$lib/project/meta";
 import { plainText } from "$lib/project/inline";
 import { countScenes, excerpt, isAsterism, isEpigraph, isScene } from "$lib/project/scenes";
@@ -38,6 +38,7 @@ export type Chapter = {
   raw?: boolean; // a raw text outside any chapter (B27): no title, no number, one raw scene
   unnumbered?: boolean; // an unnumbered chapter (B58): a chapter with a title that has no number (a prologue, an interlude, an epilogue)
   sceneless?: boolean; // a text without scenes (B61): an unnumbered chapter with one block of text (a scene of the kind "body")
+  part?: boolean; // a part (B62): a separator between chapters: a number, a title that may be empty (`name`), no scene, no text
   unloaded: boolean; // OneDrive "fichier en ligne uniquement" (see GUIDE.md, D1)
   mounted: boolean; // currently loaded into the paper (see GUIDE.md, B2)
   scenes: Scene[];
@@ -128,8 +129,11 @@ export const signsOf = (chapter: Pick<Chapter, "scenes">, callsBefore = 0): numb
 /** The words of the text of a scene, counted on the same text as its signs (paragraphs and notes, no titles, no numbers): the pieces of text
  * that the spaces (the non-breaking ones too) and the line breaks separate, that hold at least a letter or a digit — "peut-être" and "l'arbre"
  * are one word each, a lone dash or a lone quotation mark is none (so an asterism is none). */
+/** The words of a plain text: the same rule as for the text of a scene. */
+export const wordsIn = (text: string): number => text.split(/\s+/).filter((piece) => /[\p{L}\p{N}]/u.test(piece)).length;
+
 export const wordsOfScene = (s: Scene): number => {
-  const words = (text: string) => text.split(/\s+/).filter((piece) => /[\p{L}\p{N}]/u.test(piece)).length;
+  const words = wordsIn;
   let count = s.paragraphs.reduce((m, p) => m + words(isListItem(p) ? plainText(listItemText(p)) : plainText(p)), 0);
   if (!isAsterism(s)) {
     const labels = new Set(callLabels(s.paragraphs));
@@ -155,7 +159,7 @@ const MOUNT_RADIUS = 1;
 const KEEP_RADIUS = MOUNT_RADIUS + 2;
 
 /** What `commitStructure` needs of a plan entry (see project/plan.ts). */
-export type PlannedEntry = { chapter: Chapter; scenes: Scene[]; raw?: boolean; unnumbered?: boolean; sceneless?: boolean; name?: string; filename?: string; written?: { text: string; version: number } };
+export type PlannedEntry = { chapter: Chapter; scenes: Scene[]; raw?: boolean; unnumbered?: boolean; sceneless?: boolean; part?: boolean; name?: string; filename?: string; written?: { text: string; version: number } };
 
 export type ClipboardEntry = { cut: boolean; kind: "chapter" | "scene"; id: string };
 
@@ -189,10 +193,14 @@ class DocumentStore {
   projectTitle = $state("");
   /** Chapters have titles (option of the project). Off: they are hidden, never removed. */
   chapterTitles = $state(true);
+  /** Parts have titles (option of the project). Off: they are hidden, never removed. */
+  partTitles = $state(true);
   /** The project has no chapters (option): one chapter file holds all the scenes, and the chapter level is not shown. */
   noChapters = $state(false);
   /** Each chapter shows its counts beside its title (option of the project, off by default). */
   chapterCounter = $state(false);
+  /** Each part shows the counts of the part beside its title (option of the project, off by default). */
+  partCounter = $state(false);
   /** Each scene shows its counts beside its title, a raw text on its frame (option of the project, off by default). */
   sceneCounter = $state(false);
   /** The counts that are shown, in the status bar and beside the chapters (options of the project, chosen apart): the signs, on by default, and the words. */
@@ -237,6 +245,13 @@ class DocumentStore {
     this.metaVersion++;
     this.onChange?.();
   }
+  setPartTitles(on: boolean) {
+    if ((!this.project && !this.demo) || on === this.partTitles) return;
+    this.partTitles = on;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
   setNoChapters(on: boolean) {
     if ((!this.project && !this.demo) || on === this.noChapters || (on && !this.canHaveNoChapters)) return;
     this.noChapters = on;
@@ -247,6 +262,13 @@ class DocumentStore {
   setChapterCounter(on: boolean) {
     if ((!this.project && !this.demo) || on === this.chapterCounter) return;
     this.chapterCounter = on;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
+  setPartCounter(on: boolean) {
+    if ((!this.project && !this.demo) || on === this.partCounter) return;
+    this.partCounter = on;
     this.metaDirty = true;
     this.metaVersion++;
     this.onChange?.();
@@ -287,11 +309,13 @@ class DocumentStore {
     this.onChange?.();
   }
   /** The settings file was read (or changed outside the app): take what it says. */
-  applyMeta(settings: { title: string; chapterTitles: boolean; noChapters?: boolean; chapterCounter?: boolean; sceneCounter?: boolean; countSigns?: boolean; countWords?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
+  applyMeta(settings: { title: string; chapterTitles: boolean; partTitles?: boolean; noChapters?: boolean; chapterCounter?: boolean; partCounter?: boolean; sceneCounter?: boolean; countSigns?: boolean; countWords?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
     this.projectTitle = settings.title;
     this.chapterTitles = settings.chapterTitles;
+    this.partTitles = settings.partTitles !== false;
     this.noChapters = settings.noChapters === true;
     this.chapterCounter = settings.chapterCounter === true;
+    this.partCounter = settings.partCounter === true;
     this.sceneCounter = settings.sceneCounter === true;
     this.countSigns = settings.countSigns !== false;
     this.countWords = settings.countWords === true;
@@ -319,9 +343,29 @@ class DocumentStore {
 
   /** Signs (spaces included) of every chapter that is loaded. */
   signCount = $derived(this.chapters.reduce((total, c) => total + this.signsOfChapter(c), 0));
+  /** The chapters that a part groups: the files after it, up to the next part (a raw text, an unnumbered chapter and a text without scenes are in it too). */
+  private chaptersOfPart(part: Chapter): Chapter[] {
+    const at = this.chapters.indexOf(part);
+    if (at < 0) return [];
+    const rest = this.chapters.slice(at + 1);
+    const next = rest.findIndex((c) => c.part);
+    return next < 0 ? rest : rest.slice(0, next);
+  }
+  /** The signs of a part: its title and everything it groups, up to the next part (B62). */
+  signsOfPart(part: Chapter): number {
+    return this.signsOfChapter(part) + this.chaptersOfPart(part).reduce((n, c) => n + this.signsOfChapter(c), 0);
+  }
+  /** The words of a part: the same text as its signs. */
+  wordsOfPart(part: Chapter): number {
+    return wordsIn(this.titleOf(part)) + this.chaptersOfPart(part).reduce((n, c) => n + wordsOf(c), 0);
+  }
+  /** The title of a part counts, like the text (B62), while the titles of the parts are shown: it is on the page. */
+  titleOf(c: Pick<Chapter, "part" | "name">): string {
+    return c.part && this.partTitles ? c.name.trim() : "";
+  }
 
   /** Words of every chapter that is loaded (counted only when it is asked for: the status bar and the chapters read it when the option is on). */
-  wordCount = $derived.by(() => this.chapters.reduce((total, c) => total + wordsOf(c), 0));
+  wordCount = $derived.by(() => this.chapters.reduce((total, c) => total + wordsOf(c) + wordsIn(this.titleOf(c)), 0));
 
   /** The signs of a scene, the digits of its footnote numbers included (they depend on the calls before it in the novel). */
   signsOfScene(s: Scene): number {
@@ -329,8 +373,8 @@ class DocumentStore {
   }
 
   /** The signs of a chapter, the digits of its footnote numbers included (they depend on the calls before it). */
-  signsOfChapter(c: Pick<Chapter, "scenes">): number {
-    return signsOf(c, this.noteBases.get(c.scenes[0]?.id) ?? 0);
+  signsOfChapter(c: Pick<Chapter, "scenes" | "part" | "name">): number {
+    return signsOf(c, this.noteBases.get(c.scenes[0]?.id) ?? 0) + this.titleOf(c).length;
   }
 
   /** For each scene, how many footnote calls come before it in the novel: the number of its first call is this plus one. */
@@ -362,7 +406,16 @@ class DocumentStore {
   /** The number of a chapter: its place among the chapters (a raw text between chapters is not one, and neither is an unnumbered chapter). */
   chapterNumber(chapterId: string): number {
     const at = this.chapterIndex(chapterId);
-    return this.chapters.slice(0, at + 1).filter((c) => !c.raw && !c.unnumbered).length;
+    return this.chapters.slice(0, at + 1).filter((c) => !c.raw && !c.unnumbered && !c.part).length;
+  }
+  /** The number of a part: its place among the parts. */
+  partNumber(chapterId: string): number {
+    const at = this.chapterIndex(chapterId);
+    return this.chapters.slice(0, at + 1).filter((c) => c.part).length;
+  }
+  /** "Partie" or "Part": the word of a part follows the language of the text. */
+  get partWord(): string {
+    return partWord(this.language);
   }
   /** What names a scene in a message: its title, or the first words of a raw text (it has no title). */
   sceneLabel(sceneId: string): string {
@@ -386,16 +439,19 @@ class DocumentStore {
   /** What names a chapter: its number and its title — or the number alone when titles are hidden. */
   chapterTitle(c: Chapter): string {
     if (c.raw) return excerpt(c.scenes[0]?.paragraphs ?? []) || (c.scenes[0] && isEpigraph(c.scenes[0]) ? t("Epigraph") : t("Raw text")); // it has no title: its first words
+    if (c.part) return partHeading(this.partWord, this.partNumber(c.id), this.partTitles ? c.name : ""); // "Partie 2 – Titre", or "Partie 2"
     if (c.unnumbered) return c.name; // an unnumbered chapter: its title, always, and no number
     return this.chapterTitles ? this.chapterPrefix(c.id) + c.name : this.chapterLabel(c.id);
   }
   chapterPrefix(chapterId: string): string {
+    if (this.chapters.find((c) => c.id === chapterId)?.part) return `${this.partWord} ${this.partNumber(chapterId)} – `;
     if (this.chapters.find((c) => c.id === chapterId)?.unnumbered) return "";
     return prefixFor(this.numbering.chapter, this.chapterNumber(chapterId));
   }
   /** The number alone ("Chapitre 3"): the prefix without its separator, or a plain label if numbering is off. */
   chapterLabel(chapterId: string): string {
     const free = this.chapters.find((c) => c.id === chapterId);
+    if (free?.part) return `${this.partWord} ${this.partNumber(chapterId)}`;
     if (free?.unnumbered) return free.name;
     return bareLabel(this.chapterPrefix(chapterId), this.chapterNumber(chapterId), chapterWord(this.language));
   }
@@ -485,13 +541,14 @@ class DocumentStore {
     return this.chapters.filter((c) => c.dirty);
   }
   /** Replaces a chapter's content with what the file now holds (external change). */
-  replaceChapterContent(chapterId: string, name: string, scenes: Scene[], text: string, raw = false, unnumbered = false, sceneless = false) {
+  replaceChapterContent(chapterId: string, name: string, scenes: Scene[], text: string, raw = false, unnumbered = false, sceneless = false, part = false) {
     const c = this.chapters.find((c) => c.id === chapterId);
     if (!c) return;
     c.name = name;
     c.raw = raw || undefined;
     c.unnumbered = unnumbered || undefined;
     c.sceneless = sceneless || undefined;
+    c.part = part || undefined;
     c.scenes = scenes;
     c.savedText = text;
     c.dirty = false;
@@ -514,8 +571,10 @@ class DocumentStore {
     this.demo = false;
     this.projectTitle = "";
     this.chapterTitles = true;
+    this.partTitles = true;
     this.noChapters = false;
     this.chapterCounter = false;
+    this.partCounter = false;
     this.sceneCounter = false;
     this.countSigns = true;
     this.countWords = false;
@@ -690,11 +749,12 @@ class DocumentStore {
   /** Puts the document into the shape a structure plan describes (after the
    * disk has taken it): chapter order, scenes, file names, what was written. */
   commitStructure(entries: PlannedEntry[], removedIds: string[]) {
-    for (const { chapter, scenes, raw, unnumbered, sceneless, name, filename, written } of entries) {
+    for (const { chapter, scenes, raw, unnumbered, sceneless, part, name, filename, written } of entries) {
       if (chapter.scenes !== scenes) chapter.scenes = scenes;
       if (raw !== undefined && !!chapter.raw !== raw) chapter.raw = raw || undefined;
       if (unnumbered !== undefined && !!chapter.unnumbered !== unnumbered) chapter.unnumbered = unnumbered || undefined;
       if (sceneless !== undefined && !!chapter.sceneless !== sceneless) chapter.sceneless = sceneless || undefined;
+      if (part !== undefined && !!chapter.part !== part) chapter.part = part || undefined;
       if (name !== undefined && chapter.name !== name) chapter.name = name;
       if (filename && chapter.filename !== filename) chapter.filename = filename;
       if (written) {

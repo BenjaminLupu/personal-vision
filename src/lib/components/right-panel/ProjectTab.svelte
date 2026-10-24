@@ -241,6 +241,32 @@
 
   <div class="option">
     <div class="option-text">
+      <span id="opt-part-titles" class="option-label">{t("Part title")}</span>
+      <span class="option-hint">
+        {#if doc.noChapters}
+          {t("Not applicable: the project has no chapters.")}
+        {:else if doc.partTitles}
+          {t("Each part can have a title, after its number.")}
+        {:else}
+          {t("Titles of the parts are hidden: they stay in the files, but are not exported.")}
+        {/if}
+      </span>
+    </div>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={doc.partTitles}
+      aria-labelledby="opt-part-titles"
+      title={usable ? (doc.partTitles ? t("Hide part titles") : t("Show part titles")) : t("Open a project to set its options")}
+      disabled={!usable || doc.noChapters}
+      onclick={() => doc.setPartTitles(!doc.partTitles)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+
+  <div class="option">
+    <div class="option-text">
       <span id="opt-chapter-counter" class="option-label">{t("Count per chapter")}</span>
       <span class="option-hint">
         {#if doc.noChapters}
@@ -258,6 +284,30 @@
       title={usable ? (doc.chapterCounter ? t("Hide the chapters' counts") : t("Show the chapters' counts")) : t("Open a project to set its options")}
       disabled={!usable || doc.noChapters}
       onclick={() => doc.setChapterCounter(!doc.chapterCounter)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+
+  <div class="option">
+    <div class="option-text">
+      <span id="opt-part-counter" class="option-label">{t("Count per part")}</span>
+      <span class="option-hint">
+        {#if doc.noChapters}
+          {t("Not applicable: the project has no chapters.")}
+        {:else}
+          {t("Shows, discreetly beside the title of each part, its counts: its title and its chapters, up to the next part (as chosen above).")}
+        {/if}
+      </span>
+    </div>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={doc.partCounter}
+      aria-labelledby="opt-part-counter"
+      title={usable ? (doc.partCounter ? t("Hide the parts' counts") : t("Show the parts' counts")) : t("Open a project to set its options")}
+      disabled={!usable || doc.noChapters}
+      onclick={() => doc.setPartCounter(!doc.partCounter)}
     >
       <span class="knob"></span>
     </button>

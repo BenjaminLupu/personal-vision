@@ -111,7 +111,7 @@ function projectOf(result: ImportResult): { chapters: ProjectChapter[]; built: R
   }));
   const built = buildExport({
     projectTitle: result.projectTitle,
-    chapters: parsed.map((c) => ({ name: c.name, scenes: c.scenes, raw: c.raw, unnumbered: c.unnumbered })),
+    chapters: parsed.map((c) => ({ name: c.name, scenes: c.scenes, raw: c.raw, unnumbered: c.unnumbered, part: c.part })),
     numbering,
     chapterTitles: true, // (the headings are in the document: they are put beside theirs, whatever the project shows)
     noChapters: result.noChapters

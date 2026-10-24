@@ -14,6 +14,9 @@ export const RAW_LINE = "<!-- raw -->";
 /** The line under the title of a chapter file that makes it an unnumbered chapter (B58): a chapter that has no number (a prologue, an interlude, an epilogue). */
 export const UNNUMBERED_LINE = "<!-- unnumbered -->";
 
+/** The line under the title of a file that makes it a part (B62): a separator between chapters, with a number and a title that is optional, and no text. */
+export const PART_LINE = "<!-- part -->";
+
 /** The line under the title of a chapter file that makes it a text without scenes (B61): an unnumbered chapter whose text is written directly under its title
  * (a foreword, a preface, acknowledgements). */
 export const SCENELESS_LINE = "<!-- sceneless -->";

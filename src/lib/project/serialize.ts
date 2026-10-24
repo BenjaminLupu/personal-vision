@@ -1,12 +1,12 @@
 import { DEFAULT_TITLE } from "./markdown";
-import { prefixFor, type Numbering } from "./styles";
-import { ASTERISM_LINE, EPIGRAPH_LINE, RAW_LINE, SCENELESS_LINE, UNNUMBERED_LINE, isAsterism, isBody, isEpigraph, isRaw } from "./scenes";
+import { partHeading, prefixFor, type Numbering } from "./styles";
+import { ASTERISM_LINE, EPIGRAPH_LINE, PART_LINE, RAW_LINE, SCENELESS_LINE, UNNUMBERED_LINE, isAsterism, isBody, isEpigraph, isRaw } from "./scenes";
 
 import { noteLines, type Note } from "./notes";
 import { blocksToLines } from "./paragraphs";
 
 type SceneData = { title: string; paragraphs: string[]; kind?: string; notes?: Note[] };
-type ChapterData = { name: string; scenes: SceneData[]; raw?: boolean; unnumbered?: boolean; sceneless?: boolean };
+type ChapterData = { name: string; scenes: SceneData[]; raw?: boolean; unnumbered?: boolean; sceneless?: boolean; part?: boolean };
 
 /** A title is one line, and never empty: no text means the default title (decision 84). */
 const cleanTitle = (t: string) => t.replace(/\s*\n\s*/g, " ").trim() || DEFAULT_TITLE;
@@ -17,7 +17,9 @@ const cleanTitle = (t: string) => t.replace(/\s*\n\s*/g, " ").trim() || DEFAULT_
  * in the whole project — chapters count from 1, scenes have their own counter
  * over the entire novel — so a file never carries a stale number.
  */
-export function serializeChapter(chapter: ChapterData, numbering: Numbering, chapterNumber: number, firstSceneNumber: number): string {
+export function serializeChapter(chapter: ChapterData, numbering: Numbering, chapterNumber: number, firstSceneNumber: number, part?: { number: number; word: string }): string {
+  // a part (B62) is its heading, with its number and its title when it has one, and the line that says it is a part
+  if (chapter.part) return `# ${partHeading(part?.word ?? "Partie", part?.number ?? 1, chapter.name.replace(/\s*\n\s*/g, " "))}\n\n${PART_LINE}\n`;
   // a raw text outside any chapter (B27) has no chapter title: the file is its marker and its text
   // (an unnumbered chapter (B58) has its title as it is, and the line that says it has no number)
   const free = chapter.unnumbered === true && !chapter.raw;

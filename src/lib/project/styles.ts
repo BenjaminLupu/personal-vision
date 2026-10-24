@@ -6,6 +6,16 @@ export type Numbering = { chapter: string | null; scene: string | null };
 
 export const DEFAULT_NUMBERING: Numbering = { chapter: "Chapitre {n} – ", scene: "-{n}- " };
 
+/** The word of a part (B62): the author cannot change it, it follows the language of the text. */
+export const partWord = (language: string | undefined): string => (language?.startsWith("en") ? "Part" : "Partie");
+
+/** The heading of a part: "Partie 2 – Les Hauts-Plateaux", or "Partie 2" when it has no title. */
+export const partHeading = (word: string, n: number, title: string): string => (title.trim() ? `${word} ${n} – ${title.trim()}` : `${word} ${n}`);
+
+const PART_PREFIX = /^(?:partie|part)\s+\d+\s*(?:[–—-]\s*|$)/i;
+/** The title of a part as its file writes it, without the "Partie 2 – " before it (empty when it has none). */
+export const stripPartPrefix = (heading: string): string => heading.trim().replace(PART_PREFIX, "").trim();
+
 /** The word of a chapter heading for a language of the text ("fr", "en", or a code such as "en-US"). */
 export const chapterWord = (language: string | undefined): string => (language?.startsWith("en") ? "Chapter" : "Chapitre");
 

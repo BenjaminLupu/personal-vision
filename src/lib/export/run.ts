@@ -89,10 +89,10 @@ export async function exportDocx() {
     for (const c of doc.chapters) {
       if (c.unloaded) {
         const parsed = parseChapter(await api.readChapter(c.filename!, true), doc.numbering);
-        chapters.push({ name: parsed.name, scenes: parsed.scenes, raw: parsed.raw, unnumbered: parsed.unnumbered });
-      } else chapters.push({ name: c.name, scenes: c.scenes, raw: c.raw, unnumbered: c.unnumbered });
+        chapters.push({ name: parsed.name, scenes: parsed.scenes, raw: parsed.raw, unnumbered: parsed.unnumbered, part: parsed.part });
+      } else chapters.push({ name: c.name, scenes: c.scenes, raw: c.raw, unnumbered: c.unnumbered, part: c.part });
     }
-    let model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters, template: styles?.template }, settings.author, proofingOf(doc.language));
+    let model = buildExport({ projectTitle: doc.projectTitle, chapters, numbering: doc.numbering, chapterTitles: doc.chapterTitles, partTitles: doc.partTitles, noChapters: doc.noChapters, template: styles?.template }, settings.author, proofingOf(doc.language));
     let included: ProposalReport | null = null;
     if (choice.claude || choice.word || choice.mine) {
       const items: ProposalInput[] = [];

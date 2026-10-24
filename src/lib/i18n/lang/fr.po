@@ -1289,11 +1289,11 @@ msgstr "Le projet a été créé, mais il n’a pas pu être ouvert."
 msgid "the file is not valid YAML ({detail})"
 msgstr "le fichier n’est pas du YAML valide ({detail})"
 
-msgid "the file must list roles: project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless"
-msgstr "le fichier doit lister des rôles : project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless"
+msgid "the file must list roles: project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless, part"
+msgstr "le fichier doit lister des rôles : project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless, part"
 
-msgid "“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless)"
-msgstr "« {key} » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless)"
+msgid "“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless, part)"
+msgstr "« {key} » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless, part)"
 
 msgid "the style “{name}” is both {first} and {second}"
 msgstr "le style « {name} » est à la fois {first} et {second}"
@@ -2044,3 +2044,65 @@ msgid "{n} text without scenes"
 msgid_plural "{n} texts without scenes"
 msgstr[0] "{n} texte sans scène"
 msgstr[1] "{n} textes sans scène"
+
+msgid "Part"
+msgstr "Partie"
+
+msgid "Pt"
+msgstr "Pt"
+
+msgid "part"
+msgstr "partie"
+
+msgid "Insert a part before"
+msgstr "Insérer une partie avant"
+
+msgid "Insert a part after"
+msgstr "Insérer une partie après"
+
+msgid "A part has no text."
+msgstr "Une partie n’a pas de texte."
+
+msgid "A part is not a chapter."
+msgstr "Une partie n’est pas un chapitre."
+
+msgid "Part title"
+msgstr "Titre de partie"
+
+msgid "Each part can have a title, after its number."
+msgstr "Chaque partie peut avoir un titre, après son numéro."
+
+msgid "Titles of the parts are hidden: they stay in the files, but are not exported."
+msgstr "Les titres des parties sont cachés : ils restent dans les fichiers, mais ne sont pas exportés."
+
+msgid "Hide part titles"
+msgstr "Cacher les titres de partie"
+
+msgid "Show part titles"
+msgstr "Montrer les titres de partie"
+
+msgid "Delete the part “{title}”?\n\nThe chapters stay."
+msgstr "Supprimer la partie « {title} » ?\n\nLes chapitres restent."
+
+msgid "Delete the part"
+msgstr "Supprimer la partie"
+
+msgid "a part (leave empty: the chapter style, without its number)"
+msgstr "une partie (laisser vide : le style des chapitres, sans son numéro)"
+
+msgid "{n} part"
+msgid_plural "{n} parts"
+msgstr[0] "{n} partie"
+msgstr[1] "{n} parties"
+
+msgid "Count per part"
+msgstr "Compteur par partie"
+
+msgid "Shows, discreetly beside the title of each part, its counts: its title and its chapters, up to the next part (as chosen above)."
+msgstr "Montre, discrètement à côté du titre de chaque partie, ses compteurs : son titre et ses chapitres, jusqu'à la partie suivante (selon le choix ci-dessus)."
+
+msgid "Hide the parts' counts"
+msgstr "Cacher les compteurs des parties"
+
+msgid "Show the parts' counts"
+msgstr "Montrer les compteurs des parties"

@@ -12,7 +12,7 @@ import { toast } from "$lib/stores/toast.svelte";
 import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
 import { comments } from "$lib/stores/comments.svelte";
 import { planStructure, sceneHasText, type Op } from "./plan";
-import { archiveWords, newChapterSlug } from "./styles";
+import { archiveWords, newChapterSlug, partWord } from "./styles";
 import { excerpt, isAsterism, isBody, isEpigraph, isRaw } from "./scenes";
 import * as api from "./api";
 
@@ -37,6 +37,10 @@ function confirmationFor(id: string): { message: string; label: string } {
         : t("Delete the empty epigraph?"),
       label: t("Delete the epigraph")
     };
+  }
+  // a part (B62) has no text: only its line goes, the chapters stay
+  if (chapter?.part) {
+    return { message: t("Delete the part “{title}”?\n\nThe chapters stay.", { title: doc.chapterTitle(chapter) }), label: t("Delete the part") };
   }
   // a text without scenes (B61): by its chapter, or by its one block of text
   const bare = chapter?.sceneless ? chapter : rawScene && isBody(rawScene) ? doc.chapterOf(rawScene.id) : undefined;
@@ -88,7 +92,12 @@ export async function showNew(id: string | null | undefined): Promise<void> {
     doc.readingId = id;
     doc.readingPinned = true;
     await tick(); // its editor is built
-    activeEditor.focusStart(id);
+    if (doc.chapters.find((c) => c.id === id)?.part) {
+      // a part has no text: the cursor goes to its title (when the titles of the parts are shown)
+      const span = document.querySelector<HTMLElement>(`#ch-${id} .title-text`);
+      span?.focus();
+      if (span) getSelection()?.selectAllChildren(span); // (the "…" of an empty title is selected: what is typed replaces it)
+    } else activeEditor.focusStart(id);
     const title = owner && !owner.raw && owner.scenes[0]?.id === id ? document.getElementById("ch-" + owner.id) : null;
     (title ?? document.getElementById(target))?.scrollIntoView({ block: "start", behavior: "instant" });
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -126,7 +135,7 @@ export async function runStructure(op: Op): Promise<StructureResult | null> {
     activeEditor.flushAll(); // the last typing must be in the document before it is rewritten
     const real = doc.project !== null;
     const run = async () => {
-      const plan = planStructure(doc.chapters, op, { numbering: doc.numbering, real, now: new Date(), slug: newChapterSlug(doc.language), words: archiveWords(doc.language) });
+      const plan = planStructure(doc.chapters, op, { numbering: doc.numbering, real, now: new Date(), partWord: partWord(doc.language), slug: newChapterSlug(doc.language), words: archiveWords(doc.language) });
       if ("noop" in plan) return { focusId: null, noop: true };
       if ("error" in plan) {
         toast.show(plan.error);

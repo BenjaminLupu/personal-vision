@@ -18,10 +18,14 @@ export type ProjectSettings = {
   title: string;
   /** Chapters have titles (the default). When off, they are hidden — kept in the files, not exported. */
   chapterTitles: boolean;
+  /** Parts have titles (the default). When off, a part is only "Partie 2": the titles are hidden — kept in the files, not exported. */
+  partTitles?: boolean;
   /** No chapters (a short story): the text is a run of scenes in one file, the chapter level is not shown. */
   noChapters: boolean;
   /** Each chapter shows, beside its title, its counts (signs and/or words, as chosen below). Off by default. */
   chapterCounter?: boolean;
+  /** Each part shows, beside its title, the counts of the part: its title and its chapters, up to the next part. Off by default. */
+  partCounter?: boolean;
   /** Each scene shows its counts beside its title (a raw text, on its frame). Off by default. */
   sceneCounter?: boolean;
   /** The counts shown in the status bar and beside the chapters: the signs (spaces included), on by default, and the words, off by default;
@@ -35,7 +39,7 @@ export type ProjectSettings = {
   spellcheck?: boolean;
 };
 
-export const DEFAULT_SETTINGS: ProjectSettings = { title: "", chapterTitles: true, noChapters: false, chapterCounter: false, sceneCounter: false, countSigns: true, countWords: false, language: "fr", spellcheck: true };
+export const DEFAULT_SETTINGS: ProjectSettings = { title: "", chapterTitles: true, partTitles: true, noChapters: false, chapterCounter: false, partCounter: false, sceneCounter: false, countSigns: true, countWords: false, language: "fr", spellcheck: true };
 
 function read(text: string | null | undefined): Record<string, unknown> {
   if (!text) return {};
@@ -50,7 +54,7 @@ function read(text: string | null | undefined): Record<string, unknown> {
 /** The settings in a `project.yaml`; defaults for a missing, unreadable or incomplete file. */
 export function parseProjectMeta(text: string | null | undefined): ProjectSettings {
   const o = read(text);
-  return { title: typeof o.title === "string" ? o.title : "", chapterTitles: o.chapterTitles !== false, noChapters: o.noChapters === true, chapterCounter: o.chapterCounter === true, sceneCounter: o.sceneCounter === true, countSigns: o.countSigns !== false, countWords: o.countWords === true, language: o.language === "en" ? "en" : "fr", spellcheck: o.spellcheck !== false };
+  return { title: typeof o.title === "string" ? o.title : "", chapterTitles: o.chapterTitles !== false, partTitles: o.partTitles !== false, noChapters: o.noChapters === true, chapterCounter: o.chapterCounter === true, partCounter: o.partCounter === true, sceneCounter: o.sceneCounter === true, countSigns: o.countSigns !== false, countWords: o.countWords === true, language: o.language === "en" ? "en" : "fr", spellcheck: o.spellcheck !== false };
 }
 
 /** The file for these settings, over what the previous file held (its other keys stay). */
@@ -59,10 +63,14 @@ export function serializeProjectMeta(settings: ProjectSettings, previous?: strin
   o.title = settings.title;
   if (settings.chapterTitles) delete o.chapterTitles;
   else o.chapterTitles = false;
+  if (settings.partTitles === false) o.partTitles = false;
+  else delete o.partTitles;
   if (settings.noChapters) o.noChapters = true;
   else delete o.noChapters;
   if (settings.chapterCounter) o.chapterCounter = true;
   else delete o.chapterCounter;
+  if (settings.partCounter) o.partCounter = true;
+  else delete o.partCounter;
   if (settings.sceneCounter) o.sceneCounter = true;
   else delete o.sceneCounter;
   if (settings.countSigns === false) o.countSigns = false;
@@ -78,4 +86,4 @@ export function serializeProjectMeta(settings: ProjectSettings, previous?: strin
 }
 
 /** Whether these settings would need a file at all. */
-export const needsFile = (settings: ProjectSettings) => settings.title !== "" || !settings.chapterTitles || settings.noChapters || settings.chapterCounter === true || settings.sceneCounter === true || settings.countSigns === false || settings.countWords === true || (settings.language ?? "fr") !== "fr" || settings.spellcheck === false;
+export const needsFile = (settings: ProjectSettings) => settings.title !== "" || !settings.chapterTitles || settings.partTitles === false || settings.noChapters || settings.chapterCounter === true || settings.partCounter === true || settings.sceneCounter === true || settings.countSigns === false || settings.countWords === true || (settings.language ?? "fr") !== "fr" || settings.spellcheck === false;

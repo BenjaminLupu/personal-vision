@@ -231,8 +231,23 @@
     {/if}
     {#each mountedChapters as c, ci (c.id)}
       <!-- (no rule between the epigraph of the book and the first chapter) -->
-      {#if ci > 0 && !(mountedChapters[ci - 1].raw && isEpigraph(mountedChapters[ci - 1].scenes[0] ?? {}))}<hr class="chapter-break" />{/if}
-      {#if !doc.hideChapters && !c.raw}
+      {#if ci > 0 && !(mountedChapters[ci - 1].raw && isEpigraph(mountedChapters[ci - 1].scenes[0] ?? {})) && !mountedChapters[ci - 1].part}<hr class="chapter-break" />{/if}
+      {#if c.part}
+        <!-- a part (B62): a separator between chapters, "Partie 2 – Titre", and no text. As for a chapter, an empty title shows "…" (the default); here it is kept empty in
+             the file, since the title of a part is optional. It has no scene, so its title is edited directly. -->
+        <h1 id="ch-{c.id}" class="part-title">
+          <span class="prefix">{doc.chapterLabel(c.id)}</span>{#if doc.partTitles}<span class="part-sep">&nbsp;–&nbsp;</span><EditableTitle
+            value={c.name || "…"}
+            readonly={exchange.locked}
+            onchange={(v) => doc.setChapterName(c.id, v.trim() === "…" ? "" : v)}
+            onfocus={() => doc.setCurrentChapter(c.id)}
+          />{/if}
+          {#if doc.partCounter && (doc.countSigns || doc.countWords)}
+            <!-- the counts of the part (option of the project): its title and the chapters it groups, small and grey, not part of the title -->
+            <span class="chapter-signs" contenteditable="false">{counts(() => doc.signsOfPart(c), () => doc.wordsOfPart(c))}</span>
+          {/if}
+        </h1>
+      {:else if !doc.hideChapters && !c.raw}
       {@const tc = exchange.titleChange("chapter", c.id)}
       <h1 id="ch-{c.id}" class:chg-title={!!tc} data-chg={tc?.key}>
         {#if doc.chapterTitles || c.unnumbered}
@@ -515,6 +530,19 @@
     white-space: nowrap;
     user-select: none;
     line-height: 1.3;
+  }
+  /* a part (B62): centred and larger than a chapter, with a rule under it */
+  .paper h1.part-title {
+    text-align: center;
+    font-size: calc(32px * var(--zoom, 1));
+    margin: 12px 0 34px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  /* (its counts are always on a line of their own, under the centred title) */
+  .paper h1.part-title .chapter-signs {
+    display: block;
+    margin: 6px 0 0;
   }
   .chapter-break {
     border: 0;
