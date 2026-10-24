@@ -1,6 +1,10 @@
 # PersonalVision — release notes
 
-## Next build (not delivered yet)
+## 0.4.0 — test build (24 October 2026)
+
+Fourteenth test build of the portable program, delivered as **`PersonalVision - 0.4.0.exe`** (Windows). It brings, in one step, **parts**, **epigraphs**, **unnumbered chapters**, **texts without scenes**, a new picto for the marker "where I am", and Claude's proposals in epigraphs. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.3.5
 
 - **Parts.** A novel can be divided into parts. A part is a **separator between chapters**: a number ("Partie 1", "Partie 2"…; "Part 1" in a project in English: the word is not set by the author), a **title that is optional**, and **no text**. The chapters that follow it, up to the next part, are in it. The numbers of the parts, of the chapters and of the scenes are independent: the chapters go on counting from one part to the next. Make one with the new button **Pt** of Formatting > Structure (**before** the chapter at the cursor, which it opens; the cursor goes to its title), with the right-click menu of a chapter (**Insert a part before / after**) or with the menu of the blank part of the navigation panel (**Part**). In the navigation panel it is a bold line "Partie 1 – Title", at the level of the chapters; dragging it moves only that line (it changes which chapters it groups), and deleting it removes only that line (the chapters stay). On the page: the title, centred and larger than a chapter's, with a rule under it; like the title of a chapter, an empty title shows "…" (it stays empty in the file). In the file: `# Partie 1 – Title` then a line `<!-- part -->`.
 - **Settings of the parts** (Project tab, Chapters section): **Part title** (on by default: off, a part is only "Partie 1"; the titles stay in the files) and **Count per part** (off by default). The count of a part, shown under its title in small grey (signs and/or words, as chosen), is that of **its title and of everything it groups, up to the next part**. **The title of a part counts in the signs and the words** of the book while the titles of the parts are shown.
@@ -22,6 +26,14 @@
 - **Epigraphs.** A short quotation at the head of a chapter, or of the book, with its fictitious reference: an element of its own, like a raw text, with **no title and no number** (the numbers of the scenes do not change). Button **Epigraph** (quotation marks) in Formatting > Structure: an empty epigraph at the head of the chapter where the cursor is (when there is one already, the cursor goes to it). For the **head of the book**: right-click the first chapter > **Insert an epigraph before** (the epigraph is then a file of its own, before the first chapter); **Add an epigraph** in the same menu is for the head of a chapter. On the page it is **a block of half the width of the text, at the right**, its text aligned on its left edge, with a faint quotation mark beside it (it is not written in Word and has no tooltip). In the navigation: a line with a quotation mark and the first words in grey italics; it moves, is copied, deleted and commented like a scene. It counts in the totals of signs and words. In the file: a line `<!-- epigraph -->`, like `<!-- raw -->`.
 - **Epigraphs in Word.** The export writes them in a paragraph style **Epigraph** (half the width of the text, at the right; your own template's style when it has one called Epigraph or Épigraphe, or named in `export-styles.yaml` with the new role `epigraph`). The import reads a paragraph in a style named Epigraph or Épigraphe as an epigraph (a new optional role `epigraph` in the file of correspondence, for another name); before the first chapter, it is the epigraph of the book. The import report counts them.
 - **For Claude**: an epigraph is read like a raw text (no title, no proposal about it). **The skill has changed** (one sentence on `<!-- epigraph -->`): save it again from the Claude tab and import it again in Claude Desktop.
+
+### Good to know
+
+- **Nothing changes in the files of a project** that you do not touch: a project made or used with 0.3.5 opens as it is. The new elements (parts, epigraphs, unnumbered chapters, texts without scenes) are marked by a line under their title (`<!-- part -->`, `<!-- epigraph -->`, `<!-- unnumbered -->`, `<!-- sceneless -->`); an older version of the program would read them as ordinary text, so do not open a project that uses them with 0.3.5 or before.
+- **The skill has changed** since 0.3.0 (epigraphs, unnumbered chapters, texts without scenes, parts, and the names `[epigraph]` and `[text]` in proposals): save it again from the Claude tab and import it again in Claude Desktop.
+- **The Windows description of the program** says "PersonalVision - 0.4.0".
+- A macOS build is made by hand on GitHub (see `docs/INSTALL-MAC.md`): none has been made for 0.4.0 yet.
+- The limits listed under 0.1.1 to 0.3.5 still apply, except those that were lifted.
 
 ## 0.3.5 — test build (23 October 2026)
 

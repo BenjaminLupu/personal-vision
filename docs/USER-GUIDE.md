@@ -1,6 +1,6 @@
 # PersonalVision — User Guide
 
-**Version described: 0.3.5 (test build, Windows).**
+**Version described: 0.4.0 (test build, Windows).**
 
 PersonalVision is a light, portable writing program for long texts. This is an experiment to build writing software that aligns with how I currently use Word, OneDrive, and Claude.
 
@@ -30,7 +30,7 @@ PersonalVision is a light, portable writing program for long texts. This is an e
 
 ### 1.1 Starting PersonalVision
 
-- **There is nothing to install.** PersonalVision is a single file, `PersonalVision - 0.3.5.exe`. Put it anywhere (a folder, a USB stick, OneDrive) and double-click it. It needs the "WebView2" component of Windows, which is built into Windows 11 (on an old Windows 10, it may have to be added from Microsoft's website).
+- **There is nothing to install.** PersonalVision is a single file, `PersonalVision - 0.4.0.exe`. Put it anywhere (a folder, a USB stick, OneDrive) and double-click it. It needs the "WebView2" component of Windows, which is built into Windows 11 (on an old Windows 10, it may have to be added from Microsoft's website).
 - **It never needs the internet.** It has no account, no sign-in, and sends nothing anywhere. (Claude Desktop, the assistant you can use alongside it, is a separate program with its own connection; see [section 5.3](#53-working-with-claude).)
 - **A project is a folder.** The first time you start the program, nothing is open:
 
@@ -87,7 +87,7 @@ PersonalVision draws its own title bar. From left to right:
 | **Tabs**                          | Show or hide each tab of the right panel individually (the way to bring back a tab you closed).                                |
 | **Go to the marker** (Ctrl+Alt+R) | Takes the page to your "where I am" marker ([section 8.2](#82-the-marker-where-i-am)). Grey if you have no marker.             |
 | **Settings**                      | Your name and the language of the interface ([section 9.1](#91-settings-this-computer)).                                       |
-| *Version 0.3.5*                   | At the foot of the menu.                                                                                                       |
+| *Version 0.4.0*                   | At the foot of the menu.                                                                                                       |
 
 The menu closes by itself shortly after the pointer leaves it, or when you press Esc or click elsewhere.
 
@@ -732,11 +732,11 @@ A stale lock (Claude interrupted, computer switched off) is ignored once its exp
 **The command line.** The skill uses a command built into the program, when it can find it, so that Claude does not have to write these files by hand and learns of a mistake in a draft before you see it:
 
 ```
-"PersonalVision - 0.3.5.exe" --cli lock    <project> --task "…" [--session ID] [--minutes 10]
-"PersonalVision - 0.3.5.exe" --cli ack     <project> <session>
-"PersonalVision - 0.3.5.exe" --cli propose <project> <draft.yaml> --session ID
-"PersonalVision - 0.3.5.exe" --cli unlock  <project>
-"PersonalVision - 0.3.5.exe" --cli check   <project>
+"PersonalVision - 0.4.0.exe" --cli lock    <project> --task "…" [--session ID] [--minutes 10]
+"PersonalVision - 0.4.0.exe" --cli ack     <project> <session>
+"PersonalVision - 0.4.0.exe" --cli propose <project> <draft.yaml> --session ID
+"PersonalVision - 0.4.0.exe" --cli unlock  <project>
+"PersonalVision - 0.4.0.exe" --cli check   <project>
 ```
 
 - **lock** puts (or extends) the lock; **ack** reads whether you took back control; **propose** checks a draft of proposals against the real text and deposits it only if it is correct; **unlock** lifts the lock; **check** prints a summary of the project (scenes per chapter, open and closed comments, whether a lock is set, and how many groups of proposals are waiting).
@@ -832,11 +832,11 @@ PersonalVision is young. What it does not do yet, or does only partly, is listed
 **The program**
 
 - The **theme choice is not remembered** between sessions.
-- Programs are **not signed**: Windows may show a warning the first time you run the file. This guide describes the Windows build. A **macOS build** (Apple-silicon Macs only, also unsigned) exists for 0.2.0, not yet for 0.3.5: see [INSTALL-MAC.md](INSTALL-MAC.md); on a Mac, read Ctrl as Cmd.
+- Programs are **not signed**: Windows may show a warning the first time you run the file. This guide describes the Windows build. A **macOS build** (Apple-silicon Macs only, also unsigned) exists for 0.2.0, not yet for 0.4.0: see [INSTALL-MAC.md](INSTALL-MAC.md); on a Mac, read Ctrl as Cmd.
 - The interface exists in **English and French**; the English has not been proofread by a native speaker. The language of the *text* can be English or French only.
 - **Spell checking** depends on the languages installed in Windows.
 - There is **no built-in help and no "About" window** — this guide is the documentation.
-- Version 0.3.5 has been tried by hand on projects of a few chapters and on real manuscripts; a very long novel with several hundred pending proposals has not been tried.
+- Version 0.4.0 has been tried by hand on projects of a few chapters and on real manuscripts; a very long novel with several hundred pending proposals has not been tried.
 
 ---
 
