@@ -50,7 +50,7 @@
     if (!ref || !scene) return "";
     const chapter = doc.chapterOf(ref.sceneId);
     const head = chapter && !doc.hideChapters ? `${doc.chapterLabel(chapter.id)} · ` : "";
-    return scene.kind === "raw" ? head + t("Raw text") : scene.kind === "epigraph" ? head + t("Epigraph") : head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
+    return scene.kind === "body" ? head.replace(/ · $/, "") || t("Text without scenes") : scene.kind === "raw" ? head + t("Raw text") : scene.kind === "epigraph" ? head + t("Epigraph") : head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
   });
 
   /** The violet bubble of a call pulses a little, to draw the eye to it (the target button). */

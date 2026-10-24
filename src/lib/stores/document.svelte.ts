@@ -19,7 +19,7 @@ import { isListItem, listItemText, tidyEmpties } from "$lib/project/paragraphs";
 
 export type Scene = {
   id: string;
-  kind?: "asterism" | "raw" | "epigraph"; // an asterism is not a scene: no title, no text, no number; a raw text and an epigraph have text but no title and no number (see project/scenes.ts)
+  kind?: "asterism" | "raw" | "epigraph" | "body"; // an asterism is not a scene: no title, no text, no number; a raw text and an epigraph have text but no title and no number (see project/scenes.ts)
   rev?: number; // bumped when its text is replaced from outside its editor (search and replace), so the editor is built again
   title: string;
   paragraphs: string[];
@@ -37,6 +37,7 @@ export type Chapter = {
   rev?: number; // bumped when the chapter is replaced from disk, so its editors are rebuilt
   raw?: boolean; // a raw text outside any chapter (B27): no title, no number, one raw scene
   unnumbered?: boolean; // an unnumbered chapter (B58): a chapter with a title that has no number (a prologue, an interlude, an epilogue)
+  sceneless?: boolean; // a text without scenes (B61): an unnumbered chapter with one block of text (a scene of the kind "body")
   unloaded: boolean; // OneDrive "fichier en ligne uniquement" (see GUIDE.md, D1)
   mounted: boolean; // currently loaded into the paper (see GUIDE.md, B2)
   scenes: Scene[];
@@ -154,7 +155,7 @@ const MOUNT_RADIUS = 1;
 const KEEP_RADIUS = MOUNT_RADIUS + 2;
 
 /** What `commitStructure` needs of a plan entry (see project/plan.ts). */
-export type PlannedEntry = { chapter: Chapter; scenes: Scene[]; raw?: boolean; unnumbered?: boolean; name?: string; filename?: string; written?: { text: string; version: number } };
+export type PlannedEntry = { chapter: Chapter; scenes: Scene[]; raw?: boolean; unnumbered?: boolean; sceneless?: boolean; name?: string; filename?: string; written?: { text: string; version: number } };
 
 export type ClipboardEntry = { cut: boolean; kind: "chapter" | "scene"; id: string };
 
@@ -367,6 +368,7 @@ class DocumentStore {
   sceneLabel(sceneId: string): string {
     const s = this.findScene(sceneId);
     if (!s) return "";
+    if (s.kind === "body") return this.chapterOf(sceneId)?.name ?? ""; // a text without scenes: its title is the one of its chapter
     if (isEpigraph(s)) return excerpt(s.paragraphs) || t("Epigraph");
     return s.kind === "raw" ? excerpt(s.paragraphs) || t("Raw text") : s.title;
   }
@@ -483,12 +485,13 @@ class DocumentStore {
     return this.chapters.filter((c) => c.dirty);
   }
   /** Replaces a chapter's content with what the file now holds (external change). */
-  replaceChapterContent(chapterId: string, name: string, scenes: Scene[], text: string, raw = false, unnumbered = false) {
+  replaceChapterContent(chapterId: string, name: string, scenes: Scene[], text: string, raw = false, unnumbered = false, sceneless = false) {
     const c = this.chapters.find((c) => c.id === chapterId);
     if (!c) return;
     c.name = name;
     c.raw = raw || undefined;
     c.unnumbered = unnumbered || undefined;
+    c.sceneless = sceneless || undefined;
     c.scenes = scenes;
     c.savedText = text;
     c.dirty = false;
@@ -648,6 +651,7 @@ class DocumentStore {
     this.currentChapterId = owner.id;
     this.currentSceneId = id;
     this.mountAround(owner.id);
+    if (this.findScene(id)?.kind === "body") return "ch-" + owner.id; // (a text without scenes: its one block of text has no title of its own)
     return "sc-" + id;
   }
 
@@ -686,10 +690,11 @@ class DocumentStore {
   /** Puts the document into the shape a structure plan describes (after the
    * disk has taken it): chapter order, scenes, file names, what was written. */
   commitStructure(entries: PlannedEntry[], removedIds: string[]) {
-    for (const { chapter, scenes, raw, unnumbered, name, filename, written } of entries) {
+    for (const { chapter, scenes, raw, unnumbered, sceneless, name, filename, written } of entries) {
       if (chapter.scenes !== scenes) chapter.scenes = scenes;
       if (raw !== undefined && !!chapter.raw !== raw) chapter.raw = raw || undefined;
       if (unnumbered !== undefined && !!chapter.unnumbered !== unnumbered) chapter.unnumbered = unnumbered || undefined;
+      if (sceneless !== undefined && !!chapter.sceneless !== sceneless) chapter.sceneless = sceneless || undefined;
       if (name !== undefined && chapter.name !== name) chapter.name = name;
       if (filename && chapter.filename !== filename) chapter.filename = filename;
       if (written) {

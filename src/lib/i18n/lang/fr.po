@@ -1289,11 +1289,11 @@ msgstr "Le projet a été créé, mais il n’a pas pu être ouvert."
 msgid "the file is not valid YAML ({detail})"
 msgstr "le fichier n’est pas du YAML valide ({detail})"
 
-msgid "the file must list roles: project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered"
-msgstr "le fichier doit lister des rôles : project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered"
+msgid "the file must list roles: project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless"
+msgstr "le fichier doit lister des rôles : project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless"
 
-msgid "“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered)"
-msgstr "« {key} » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered)"
+msgid "“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless)"
+msgstr "« {key} » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless)"
 
 msgid "the style “{name}” is both {first} and {second}"
 msgstr "le style « {name} » est à la fois {first} et {second}"
@@ -2003,3 +2003,44 @@ msgid "{n} unnumbered chapter"
 msgid_plural "{n} unnumbered chapters"
 msgstr[0] "{n} chapitre hors numérotation"
 msgstr[1] "{n} chapitres hors numérotation"
+
+msgid "Text without scenes"
+msgstr "Texte sans scène"
+
+msgid "Tx"
+msgstr "Tx"
+
+msgid "text without scenes"
+msgstr "texte sans scène"
+
+msgid "Insert a text without scenes before"
+msgstr "Insérer un texte sans scène avant"
+
+msgid "Insert a text without scenes after"
+msgstr "Insérer un texte sans scène après"
+
+msgid "A text without scenes has no scenes."
+msgstr "Un texte sans scène n’a pas de scènes."
+
+msgid "A text without scenes cannot become a chapter: make a chapter and move the text into its scene."
+msgstr "Un texte sans scène ne peut pas devenir un chapitre : faites un chapitre et mettez le texte dans sa scène."
+
+msgid "Delete the text “{title}”?\n\nIts file will be kept in resources/little-darlings/."
+msgstr "Supprimer le texte « {title} » ?\n\nSon fichier sera conservé dans resources/little-darlings/."
+
+msgid "Delete the empty text “{title}”?"
+msgstr "Supprimer le texte vide « {title} » ?"
+
+msgid "Delete the text"
+msgstr "Supprimer le texte"
+
+msgid "the epigraph {n} no longer exists"
+msgstr "l’épigraphe {n} n’existe plus"
+
+msgid "the text of “{file}” no longer exists"
+msgstr "le texte de « {file} » n’existe plus"
+
+msgid "{n} text without scenes"
+msgid_plural "{n} texts without scenes"
+msgstr[0] "{n} texte sans scène"
+msgstr[1] "{n} textes sans scène"

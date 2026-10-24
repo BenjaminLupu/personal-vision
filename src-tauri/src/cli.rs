@@ -215,8 +215,11 @@ pub struct Scene {
     pub number: Option<usize>,
     pub title: String,
     pub asterism: bool,
-    /// A raw text (B27) or an epigraph (B57): text without title or number, that proposals cannot be about.
+    /// A raw text (B27): text without title or number, that proposals cannot be about.
     pub raw: bool,
+    /// An epigraph (B57) or the text of a text without scenes (B61): text without a number, that proposals can be about, named `[epigraph]`
+    /// (`[epigraph 2]` for the second one of a file) and `[text]`.
+    pub special: bool,
     pub paragraphs: Vec<String>,
     /// The footnotes of the scene (B11): for each one, the paragraphs of its text.
     pub notes: Vec<Vec<String>>,
@@ -301,7 +304,7 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
             }
         }
         let idx = *current.get_or_insert_with(|| {
-            scenes.push(Scene { number: None, title: "…".into(), asterism: false, raw: false, paragraphs: vec![], notes: vec![] });
+            scenes.push(Scene { number: None, title: "…".into(), asterism: false, raw: false, special: false, paragraphs: vec![], notes: vec![] });
             scenes.len() - 1
         });
         let text = joined.trim().to_string();
@@ -323,18 +326,34 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
             flush(&mut block, &mut scenes, &mut current, &mut in_note);
             continue;
         }
-        if line.trim() == "<!-- raw -->" || line.trim() == "<!-- epigraph -->" {
+        if line.trim() == "<!-- sceneless -->" {
+            // (B61) the line under the title of a text without scenes: what follows is its one block of text
             flush(&mut block, &mut scenes, &mut current, &mut in_note);
             in_note = false;
-            let title = if line.trim() == "<!-- raw -->" { "[raw text]" } else { "[epigraph]" };
-            scenes.push(Scene { number: None, title: title.into(), asterism: false, raw: true, paragraphs: vec![], notes: vec![] });
+            scenes.push(Scene { number: None, title: "[text]".into(), asterism: false, raw: false, special: true, paragraphs: vec![], notes: vec![] });
+            current = Some(scenes.len() - 1);
+            continue;
+        }
+        if line.trim() == "<!-- epigraph -->" {
+            flush(&mut block, &mut scenes, &mut current, &mut in_note);
+            in_note = false;
+            let rank = scenes.iter().filter(|s| s.special && s.title.starts_with("[epigraph")).count() + 1;
+            let title = if rank == 1 { "[epigraph]".to_string() } else { format!("[epigraph {rank}]") };
+            scenes.push(Scene { number: None, title, asterism: false, raw: false, special: true, paragraphs: vec![], notes: vec![] });
+            current = Some(scenes.len() - 1);
+            continue;
+        }
+        if line.trim() == "<!-- raw -->" {
+            flush(&mut block, &mut scenes, &mut current, &mut in_note);
+            in_note = false;
+            scenes.push(Scene { number: None, title: "[raw text]".into(), asterism: false, raw: true, special: false, paragraphs: vec![], notes: vec![] });
             current = Some(scenes.len() - 1);
             continue;
         }
         if line.trim() == "* * *" {
             flush(&mut block, &mut scenes, &mut current, &mut in_note);
             in_note = false;
-            scenes.push(Scene { number: None, title: "*".into(), asterism: true, raw: false, paragraphs: vec![], notes: vec![] });
+            scenes.push(Scene { number: None, title: "*".into(), asterism: true, raw: false, special: false, paragraphs: vec![], notes: vec![] });
             current = None;
             continue;
         }
@@ -350,7 +369,7 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
                     }
                 } else {
                     let title = scene_title(raw);
-                    scenes.push(Scene { number: scene_number(raw), title: if title.is_empty() { "…".into() } else { title }, asterism: false, raw: false, paragraphs: vec![], notes: vec![] });
+                    scenes.push(Scene { number: scene_number(raw), title: if title.is_empty() { "…".into() } else { title }, asterism: false, raw: false, special: false, paragraphs: vec![], notes: vec![] });
                     current = Some(scenes.len() - 1);
                 }
             }
@@ -487,6 +506,8 @@ fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, S
         .or_else(|| chapters.iter().find(|c| slug(&c.filename) == slug(&change.file)))
         .ok_or_else(|| format!("the chapter “{}” does not exist", change.file))?;
     let title = scene_title(&change.scene);
+    // (an epigraph or the text of a text without scenes is named in brackets: `[epigraph]`, `[epigraph 1]`, `[text]`, in any case)
+    let title = if title.starts_with('[') { title.to_lowercase().replace("[epigraph 1]", "[epigraph]") } else { title };
     let number = scene_number(&change.scene);
     let same: Vec<&Scene> = chapter.scenes.iter().filter(|s| !s.asterism && !s.raw && s.title == title).collect();
     let scene = match same.len() {
@@ -498,7 +519,7 @@ fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, S
             let by_count = || {
                 let mut count = 0;
                 for c in chapters {
-                    for s in c.scenes.iter().filter(|s| !s.asterism && !s.raw) {
+                    for s in c.scenes.iter().filter(|s| !s.asterism && !s.raw && !s.special) {
                         count += 1;
                         if std::ptr::eq(c, chapter) && Some(count) == number && s.title == title {
                             return Some(s);
@@ -817,7 +838,7 @@ fn cmd_check(a: &Args) -> i32 {
     }
     let mut scenes = 0;
     for c in &chapters {
-        let n = c.scenes.iter().filter(|s| !s.asterism && !s.raw).count();
+        let n = c.scenes.iter().filter(|s| !s.asterism && !s.raw && !s.special).count();
         scenes += n;
         println!("{}: {} scene{}", c.filename, n, if n == 1 { "" } else { "s" });
     }
@@ -930,13 +951,21 @@ comments:
     }
 
     #[test]
-    fn an_epigraph_is_read_like_a_raw_text_and_does_not_swallow_the_scene_before_it() {
+    fn an_epigraph_has_a_name_that_proposals_can_use_and_does_not_swallow_the_scene_after_it() {
         let scenes = parse_scenes("# C\n\n<!-- epigraph -->\n\nUne citation.\n\n## -1- Une\n\nTexte.\n");
-        assert_eq!(scenes.iter().map(|s| (s.title.as_str(), s.raw)).collect::<Vec<_>>(), [("[epigraph]", true), ("Une", false)]);
+        assert_eq!(scenes.iter().map(|s| (s.title.as_str(), s.raw, s.special)).collect::<Vec<_>>(), [("[epigraph]", false, true), ("Une", false, false)]);
         assert_eq!(scenes[0].paragraphs, ["Une citation."]);
-        let alone = parse_scenes("<!-- epigraph -->\n\nTout le texte.\n");
-        assert_eq!(alone.len(), 1);
-        assert!(alone[0].raw);
+        // (the second one of a file is told by its rank)
+        let two = parse_scenes("<!-- epigraph -->\n\nUne.\n\n## -1- A\n\nT.\n\n<!-- epigraph -->\n\nDeux.\n");
+        assert_eq!(two.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["[epigraph]", "A", "[epigraph 2]"]);
+    }
+
+    #[test]
+    fn the_text_of_a_text_without_scenes_is_named_text_and_is_not_counted_as_a_scene() {
+        let scenes = parse_scenes("# Avant-propos\n\n<!-- sceneless -->\n\nPremier paragraphe.\n\nSecond.\n");
+        assert_eq!(scenes.len(), 1);
+        assert_eq!((scenes[0].title.as_str(), scenes[0].special, scenes[0].raw), ("[text]", true, false));
+        assert_eq!(scenes[0].paragraphs, ["Premier paragraphe.", "Second."]);
     }
 
     #[test]
@@ -1013,6 +1042,44 @@ comments:
         assert_eq!(scenes[0].paragraphs.len(), 2);
         assert_eq!(scene_title("## -12- Un titre"), "Un titre");
         assert_eq!(scene_title("Un titre"), "Un titre");
+    }
+
+    #[test]
+    fn a_proposal_can_be_about_an_epigraph_and_about_the_text_of_a_text_without_scenes() {
+        let chapters = vec![
+            ChapterText { filename: "01-un.md".into(), scenes: parse_scenes("# Un
+
+<!-- epigraph -->
+
+Ce que la mer rend, la mer le reprend.
+
+## -1- Une
+
+Texte.
+") },
+            ChapterText { filename: "02-avant-propos.md".into(), scenes: parse_scenes("# Avant-propos
+
+<!-- sceneless -->
+
+Il y avait une fote ici.
+") },
+        ];
+        let about = |file: &str, scene: &str, before: &str, around: &str| ChangeOut {
+            id: "c1".into(),
+            file: file.into(),
+            scene: scene.into(),
+            around_before: around.into(),
+            before: before.into(),
+            after: "x".into(),
+            around_after: String::new(),
+            why: String::new(),
+        };
+        assert_eq!(find_in_text(&chapters, &about("01-un.md", "[epigraph]", "rend", "Ce que la mer ")).unwrap(), 1);
+        assert_eq!(find_in_text(&chapters, &about("01-un.md", "[Epigraph 1]", "rend", "Ce que la mer ")).unwrap(), 1);
+        assert_eq!(find_in_text(&chapters, &about("02-avant-propos.md", "[text]", "fote", "une ")).unwrap(), 1);
+        // (the epigraph is not in the scene that follows it, nor the other way round)
+        assert!(find_in_text(&chapters, &about("01-un.md", "-1- Une", "rend", "Ce que la mer ")).unwrap() == 0);
+        assert!(find_in_text(&chapters, &about("01-un.md", "[text]", "x", "y")).is_err());
     }
 
     #[test]

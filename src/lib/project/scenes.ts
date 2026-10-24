@@ -14,14 +14,20 @@ export const RAW_LINE = "<!-- raw -->";
 /** The line under the title of a chapter file that makes it an unnumbered chapter (B58): a chapter that has no number (a prologue, an interlude, an epilogue). */
 export const UNNUMBERED_LINE = "<!-- unnumbered -->";
 
+/** The line under the title of a chapter file that makes it a text without scenes (B61): an unnumbered chapter whose text is written directly under its title
+ * (a foreword, a preface, acknowledgements). */
+export const SCENELESS_LINE = "<!-- sceneless -->";
+
 /** The line that stands for the start of an epigraph in a chapter file (an HTML comment, like the raw text's). */
 export const EPIGRAPH_LINE = "<!-- epigraph -->";
 
 export const isAsterism = (item: { kind?: string }) => item.kind === "asterism";
 export const isRaw = (item: { kind?: string }) => item.kind === "raw";
 export const isEpigraph = (item: { kind?: string }) => item.kind === "epigraph";
-/** A raw text or an epigraph: text without a title and without a number, told in the navigation by its first words. */
-export const isUntitled = (item: { kind?: string }) => isRaw(item) || isEpigraph(item);
+/** The text of a text without scenes (B61): its one and only block of text, with no title and no number. */
+export const isBody = (item: { kind?: string }) => item.kind === "body";
+/** A raw text, an epigraph or the body of a text without scenes: text without a title and without a number. */
+export const isUntitled = (item: { kind?: string }) => isRaw(item) || isEpigraph(item) || isBody(item);
 /** A real scene: it has a title and a number. */
 export const isScene = (item: { kind?: string }) => !item.kind;
 

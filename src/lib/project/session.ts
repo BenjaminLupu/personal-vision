@@ -50,7 +50,7 @@ async function readOne(file: api.ChapterFile, numbering: Numbering): Promise<Cha
   try {
     const text = await api.readChapter(file.filename);
     const parsed = parseChapter(text, numbering);
-    return { ...base, name: parsed.name, raw: parsed.raw, unnumbered: parsed.unnumbered, unloaded: false, scenes: scenesOf(parsed), savedText: text };
+    return { ...base, name: parsed.name, raw: parsed.raw, unnumbered: parsed.unnumbered, sceneless: parsed.sceneless, unloaded: false, scenes: scenesOf(parsed), savedText: text };
   } catch {
     return { ...base, name: nameFromFilename(file.filename), unloaded: false, note: "illisible", scenes: [] };
   }
@@ -313,7 +313,7 @@ async function syncExternal(paths: string[]) {
     }
     const before = chapter.savedText;
     const parsed = parseChapter(text, doc.numbering);
-    doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), text, parsed.raw === true, parsed.unnumbered === true);
+    doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), text, parsed.raw === true, parsed.unnumbered === true, parsed.sceneless === true);
     if (behindProposals && before !== undefined) {
       // kept with its previous text, so that the author can put it back (the banner of the page says it)
       directEdits.note(chapter.filename ?? "", before);
@@ -337,7 +337,7 @@ export async function undoDirectEdits() {
     try {
       await api.writeChapter(edit.filename, edit.before);
       const parsed = parseChapter(edit.before, doc.numbering);
-      doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), edit.before, parsed.raw === true, parsed.unnumbered === true);
+      doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), edit.before, parsed.raw === true, parsed.unnumbered === true, parsed.sceneless === true);
     } catch (e) {
       toast.show(api.describeError(e));
       left.push(edit);

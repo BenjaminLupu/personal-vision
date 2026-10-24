@@ -13,7 +13,7 @@
   import { recent } from "$lib/stores/recent.svelte";
   import { splitPath } from "$lib/project/recent";
   import { runStructure } from "$lib/project/structure";
-  import { isAsterism, isEpigraph, isRaw } from "$lib/project/scenes";
+  import { isAsterism, isBody, isEpigraph, isRaw } from "$lib/project/scenes";
   import Icon from "$lib/components/Icon.svelte";
   import { marginClick, marginPoint } from "$lib/editor/marginClick";
   import { placeBookmark } from "$lib/bookmark/place";
@@ -264,6 +264,11 @@
               <ActionIcon name="trash" size={13} />
             </button>
           </div>
+        {:else if isBody(s)}
+          <!-- the text of a text without scenes (B61): no title and no number of a scene, the text follows the title of its chapter -->
+          {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}:${revise.stamp(s.id)}`}
+            <div class="body"><SceneEditor sceneId={s.id} blocks={revise.blocksFor(s)} /></div>
+          {/key}
         {:else if isEpigraph(s)}
           <!-- an epigraph (B57): a short quotation at the head of a chapter or of the book; no title, no number; a narrow block at the right of the page,
                with a faint quotation mark beside it (it is not part of the text: it is not written in Word) -->

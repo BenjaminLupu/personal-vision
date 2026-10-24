@@ -2,9 +2,8 @@
   import { t } from "$lib/i18n";
     import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { toast } from "$lib/stores/toast.svelte";
-  import { runStructure } from "$lib/project/structure";
+  import { runStructure, showNew } from "$lib/project/structure";
   import { exchange } from "$lib/stores/exchange.svelte";
-  import { tick } from "svelte";
   import { doc } from "$lib/stores/document.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { isEpigraph, isRaw } from "$lib/project/scenes";
@@ -18,10 +17,7 @@
       return;
     }
     const res = await runStructure({ kind: "insert-asterism", id: cut.sceneId, before: cut.before, after: cut.after });
-    if (res?.focusId) {
-      await tick(); // the editors of the two scenes are built
-      activeEditor.focusStart(res.focusId);
-    }
+    await showNew(res?.focusId);
   }
 
   // A raw text (B27) is cut at the cursor: what is after becomes a scene, or a chapter that takes the rest of the chapter with it.
@@ -37,10 +33,7 @@
       return;
     }
     const res = await runStructure({ kind: "split-raw", id: cut.sceneId, before: cut.before, after: cut.after, into });
-    if (res?.focusId) {
-      await tick(); // the editors are built
-      activeEditor.focusStart(res.focusId);
-    }
+    await showNew(res?.focusId);
   }
 
   // An unnumbered chapter (B58): a new one after the chapter at the cursor (a prologue before the first chapter, or any other place: the menu of the
@@ -54,10 +47,20 @@
       return;
     }
     const res = await runStructure({ kind: "insert-unnumbered", target: chapter.id, where: "after" });
-    if (res?.focusId) {
-      await tick(); // its editor is built
-      activeEditor.focusStart(res.focusId);
+    await showNew(res?.focusId);
+  }
+
+  // A text without scenes (B61): a new one after the chapter at the cursor, with the default title, ready to be written in.
+  async function addSceneless() {
+    activeEditor.flushAll();
+    const here = activeEditor.splitAtCursor();
+    const chapter = here && doc.chapterOf(here.sceneId);
+    if (!chapter) {
+      toast.show(t("Put the cursor in the text first."));
+      return;
     }
+    const res = await runStructure({ kind: "insert-sceneless", target: chapter.id, where: "after" });
+    await showNew(res?.focusId);
   }
 
   // An epigraph (B57): a new, empty one at the head of the chapter at the cursor, ready to be written in; when the chapter has one already, the cursor goes to it.
@@ -75,14 +78,11 @@
     }
     const first = chapter.scenes[0];
     if (first && isEpigraph(first)) {
-      activeEditor.focusStart(first.id);
+      await showNew(first.id);
       return;
     }
     const res = await runStructure({ kind: "insert-epigraph", target: chapter.id });
-    if (res?.focusId) {
-      await tick(); // its editor is built
-      activeEditor.focusStart(res.focusId);
-    }
+    await showNew(res?.focusId);
   }
 
   // A new, empty raw text after the scene at the cursor (or after the raw text outside any chapter), ready to be written in.
@@ -95,10 +95,7 @@
     }
     const chapter = doc.chapterOf(here.sceneId);
     const res = await runStructure(chapter?.raw ? { kind: "insert-raw-chapter", target: chapter.id, where: "after" } : { kind: "insert-raw", target: here.sceneId, where: "after" });
-    if (res?.focusId) {
-      await tick(); // its editor is built
-      activeEditor.focusStart(res.focusId);
-    }
+    await showNew(res?.focusId);
   }
 
   // Buttons must not take the focus away from the text they act on.
@@ -247,6 +244,14 @@
       disabled={exchange.locked || activeEditor.inNote || doc.hideChapters}
       onmousedown={keepFocus}
       onclick={() => void addUnnumbered()}>{t("Ch")}</button
+    >
+    <button
+      class="format-btn"
+      title={t("Text without scenes")}
+      aria-label={t("Text without scenes")}
+      disabled={exchange.locked || activeEditor.inNote || doc.hideChapters}
+      onmousedown={keepFocus}
+      onclick={() => void addSceneless()}>{t("Tx")}</button
     >
     <button
       class="format-btn"

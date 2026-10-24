@@ -35,6 +35,12 @@ export function parseSceneLabel(label: string): { number: number | null; title: 
 /** How a proposal names a raw text, which has no title: the nth raw text of the chapter file (B37). */
 export const rawLabel = (n: number) => `[raw ${n}]`;
 const RAW_LABEL = /^\[raw(?:\s+(\d+))?\]$/i;
+/** How a proposal names an epigraph (B57), which has no title: the nth epigraph of the chapter file (`[epigraph]` is the first). */
+export const epigraphLabel = (n: number) => `[epigraph ${n}]`;
+const EPIGRAPH_LABEL = /^\[epigraph(?:\s+(\d+))?\]$/i;
+/** How a proposal names the text of a text without scenes (B61): the one block of text of the chapter file. */
+export const TEXT_LABEL = "[text]";
+const TEXT_LABEL_RE = /^\[text\]$/i;
 
 /** The chapter of a file: that file, or the one of the same name without its rank. */
 function findChapter(chapters: ChapterLike[], file: string): { chapter: ChapterLike } | { reason: string } {
@@ -76,9 +82,18 @@ export function findScene(chapters: ChapterLike[], change: Pick<Change, "file" |
   if (chapter.unloaded) return { reason: t("the chapter “{file}” is not loaded (online-only file)", { file: change.file }) };
   const raw = RAW_LABEL.exec(change.scene.trim());
   if (raw) {
-    const texts = chapter.scenes.filter((x) => x.kind === "raw" || x.kind === "epigraph");
+    const texts = chapter.scenes.filter((x) => x.kind === "raw");
     const one = texts[raw[1] ? Number(raw[1]) - 1 : 0];
     return one ? { scene: one } : { reason: t("the raw text {n} no longer exists", { n: raw[1] ?? "1" }) };
+  }
+  const epigraph = EPIGRAPH_LABEL.exec(change.scene.trim());
+  if (epigraph) {
+    const one = chapter.scenes.filter((x) => x.kind === "epigraph")[epigraph[1] ? Number(epigraph[1]) - 1 : 0];
+    return one ? { scene: one } : { reason: t("the epigraph {n} no longer exists", { n: epigraph[1] ?? "1" }) };
+  }
+  if (TEXT_LABEL_RE.test(change.scene.trim())) {
+    const one = chapter.scenes.find((x) => x.kind === "body");
+    return one ? { scene: one } : { reason: t("the text of “{file}” no longer exists", { file: change.file }) };
   }
   const { number, title } = parseSceneLabel(change.scene);
   const same = chapter.scenes.filter((s) => !isAsterism(s) && s.title === title);
@@ -186,12 +201,17 @@ export function sceneLabelOf(chapters: ChapterLike[], sceneId: string): { file: 
   let n = 0;
   for (const c of chapters) {
     let raws = 0;
+    let epigraphs = 0;
     for (const s of c.scenes) {
       if (isAsterism(s)) continue;
       n++;
-      const untitled = s.kind === "raw" || s.kind === "epigraph"; // (an epigraph is told like a raw text: by its rank)
-      if (untitled) raws++;
-      if (s.id === sceneId) return { file: c.filename ?? "", label: untitled ? rawLabel(raws) : `-${n}- ${s.title}` };
+      if (s.kind === "raw") raws++;
+      if (s.kind === "epigraph") epigraphs++;
+      if (s.id === sceneId) {
+        // (a raw text, an epigraph and the text of a text without scenes have no title: they are told by their rank, or by `[text]`)
+        const label = s.kind === "raw" ? rawLabel(raws) : s.kind === "epigraph" ? epigraphLabel(epigraphs) : s.kind === "body" ? TEXT_LABEL : `-${n}- ${s.title}`;
+        return { file: c.filename ?? "", label };
+      }
     }
   }
   return null;

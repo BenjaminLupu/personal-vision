@@ -36,7 +36,7 @@ export async function revealBookmark(options: { focus?: boolean } = {}): Promise
     doc.setCurrentScene(place.sceneId);
     // the navigation goes to the row of the marker too: the reading mark is set there, as a click in the navigation does (a raw text that is a
     // file of its own has only the row of its chapter)
-    const rowId = owner.raw ? owner.id : place.sceneId;
+    const rowId = owner.raw || owner.sceneless ? owner.id : place.sceneId;
     // when the row of the marker is not in view in the navigation, the list scrolls to put it in the middle of its height, as far as the
     // list allows (it is asked before the reading mark is moved: the navigation follows that mark by itself, to the nearest edge)
     const row = document.querySelector(`[data-row-id="${CSS.escape(rowId)}"]`);

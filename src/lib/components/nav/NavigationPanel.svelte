@@ -40,7 +40,9 @@
     const res = await runStructure(op);
     if (!res) return;
     if (op.kind !== "delete" || cursorInside) {
-      if (res.focusId) await navigate(res.focusId);
+      // a new chapter (numbered or not, a text without scenes) is shown by its title: the page goes to the chapter, the cursor to the start of its text
+      const makesChapter = op.kind === "insert-chapter" || op.kind === "insert-unnumbered" || op.kind === "insert-sceneless";
+      if (res.focusId) await navigate(makesChapter ? (doc.chapterOf(res.focusId)?.id ?? res.focusId) : res.focusId);
       else if (op.kind === "delete") doc.currentSceneId = doc.currentChapterId = "";
     }
   }
@@ -205,13 +207,17 @@
     const items: MenuEntry[] = [
       { label: t("Insert a chapter before"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "before" }) },
       { label: t("Insert a chapter after"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "after" }) },
+      { label: t("Insert a text without scenes before"), action: () => structure({ kind: "insert-sceneless", target: c.id, where: "before" }) },
+      { label: t("Insert a text without scenes after"), action: () => structure({ kind: "insert-sceneless", target: c.id, where: "after" }) },
       { label: t("Insert an unnumbered chapter before"), action: () => structure({ kind: "insert-unnumbered", target: c.id, where: "before" }) },
       { label: t("Insert an unnumbered chapter after"), action: () => structure({ kind: "insert-unnumbered", target: c.id, where: "after" }) },
       ...(c.raw
         ? isEpigraph(c.scenes[0] ?? {})
           ? [] // (the epigraph of the book is not turned into anything)
           : [{ label: t("Turn into a chapter"), action: () => turnRaw(c.scenes[0]?.id, "chapter") }]
-        : [
+        : c.sceneless
+          ? [] // (a text without scenes has none, and is not turned into a chapter)
+          : [
             { label: t("Add a scene"), action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) },
             // a chapter becomes an unnumbered chapter (no number), and an unnumbered chapter a chapter
             c.unnumbered
@@ -221,9 +227,9 @@
       { sep: true },
       { label: t("Insert a raw text before"), action: () => structure({ kind: "insert-raw-chapter", target: c.id, where: "before" }) },
       { label: t("Insert a raw text after"), action: () => structure({ kind: "insert-raw-chapter", target: c.id, where: "after" }) },
-      ...(c.raw ? [] : [{ label: t("Add a raw text"), action: () => structure({ kind: "insert-raw", target: c.id, where: "end" }) }]),
+      ...(c.raw || c.sceneless ? [] : [{ label: t("Add a raw text"), action: () => structure({ kind: "insert-raw", target: c.id, where: "end" }) }]),
       { sep: true },
-      ...(c.raw ? [] : [{ label: t("Add an epigraph"), action: () => structure({ kind: "insert-epigraph", target: c.id }) }]),
+      ...(c.raw || c.sceneless ? [] : [{ label: t("Add an epigraph"), action: () => structure({ kind: "insert-epigraph", target: c.id }) }]),
       { label: t("Insert an epigraph before"), action: () => structure({ kind: "insert-epigraph-chapter", target: c.id, where: "before" }) },
       { sep: true },
       { label: t("Cut"), action: () => onCopy(true, "chapter", c.id) },
@@ -299,7 +305,7 @@
     if (id === doc.dragId) return null;
     if (kind === "chapter") {
       const chapter = doc.chapters.find((c) => c.id === id)!;
-      return chapter.unloaded || chapter.raw ? null : { id, pos: "into" };
+      return chapter.unloaded || chapter.raw || chapter.sceneless ? null : { id, pos: "into" };
     }
     const b = el.getBoundingClientRect();
     return { id, pos: e.clientY < b.top + b.height / 2 ? "before" : "after" };
@@ -392,6 +398,10 @@
             label: t("Unnumbered chapter"),
             action: () => structure({ kind: "insert-unnumbered", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
           },
+          {
+            label: t("Text without scenes"),
+            action: () => structure({ kind: "insert-sceneless", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
+          },
           scene,
           rawText
         ];
@@ -449,9 +459,16 @@
         {:else}
           {#if c.raw && isEpigraph(c.scenes[0] ?? {})}<span class="epi-icon"><Icon name="quote" size={13} /></span>{/if}<span class="name">{doc.chapterTitle(c)}</span>
         {/if}
-        {#if c.raw}
+        {#if c.raw || c.sceneless}
           {#if c.scenes.some((x) => x.id === bookmark.place?.sceneId)}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="marker" size={13} /></button>{/if}
           {#if counters.shown.search && search.perChapter.get(c.id)}<span class="badge">{search.perChapter.get(c.id)}</span>{/if}
+          {#if c.sceneless && c.scenes[0]}
+            <!-- (the badges of the one block of text of a text without scenes are on its row) -->
+            {@const body = c.scenes[0]}
+            {#if counters.shown.notes && countCalls(body.paragraphs)}<span class="badge notes" title={tn(countCalls(body.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(body.paragraphs)}</span>{/if}
+            {#if counters.shown.comments && comments.openIn(body.id)}<button class="badge cmt" title={tn(comments.openIn(body.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(body.id, e)}><Icon name="comment" size={11} />{comments.openIn(body.id)}</button>{/if}
+            {#if counters.shown.changes && exchange.perScene.get(body.id)}<button class="badge chg" title={t("Changes proposed by Claude")} onclick={(e) => openChanges(body.id, e)}>{exchange.perScene.get(body.id)}</button>{/if}
+          {/if}
         {:else if c.unloaded}
           <Icon name="cloud-off" size={16} />
         {:else if c.scenes.length === 0}
@@ -463,7 +480,7 @@
         <div class="children">
           <div class="row scene"><span class="name note">{t("not loaded — load when the network is back")}</span></div>
         </div>
-      {:else if c.scenes.length && !c.raw}
+      {:else if c.scenes.length && !c.raw && !c.sceneless}
         <div class="children">
           {#each c.scenes as s (s.id)}
             <div

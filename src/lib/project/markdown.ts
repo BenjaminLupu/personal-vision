@@ -1,14 +1,15 @@
 import { stripPrefix, type Numbering } from "./styles";
-import { ASTERISM_LINE, EPIGRAPH_LINE, RAW_LINE, UNNUMBERED_LINE } from "./scenes";
+import { ASTERISM_LINE, EPIGRAPH_LINE, RAW_LINE, SCENELESS_LINE, UNNUMBERED_LINE } from "./scenes";
 import { NOTE_DEFINITION, withNotesForCalls, type Note } from "./notes";
 import { EMPTY_LINE, LIST_MARK, isListItem, tidyEmpties } from "./paragraphs";
 
 export const DEFAULT_TITLE = "…"; // GUIDE.md, decision 84
 
-export type ParsedScene = { title: string; paragraphs: string[]; kind?: "asterism" | "raw" | "epigraph"; notes?: Note[] };
+export type ParsedScene = { title: string; paragraphs: string[]; kind?: "asterism" | "raw" | "epigraph" | "body"; notes?: Note[] };
 /** `raw`: the file holds one raw text (or one epigraph) and nothing else (no chapter title): a raw text outside any chapter (B27), or the epigraph of the book (B57). */
 /** `unnumbered`: an unnumbered chapter (B58): a chapter with a title that has no number (the line `<!-- unnumbered -->` under its title). */
-export type ParsedChapter = { name: string; scenes: ParsedScene[]; raw?: boolean; unnumbered?: boolean };
+/** `sceneless`: a text without scenes (B61): an unnumbered chapter with one block of text (a scene of the kind `body`) and nothing else. */
+export type ParsedChapter = { name: string; scenes: ParsedScene[]; raw?: boolean; unnumbered?: boolean; sceneless?: boolean };
 
 const HEADING = /^(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
 /** The indentation of the lines of a note after its first one: four spaces, or a tab. */
@@ -29,6 +30,7 @@ const IS_INDENTED = /^(?: {4}|\t)/;
  * asterism or raw text. A file that holds only one, with no chapter title, is a raw text of its own.
  * An epigraph (B57) is the same with the line `<!-- epigraph -->`: no title, no number; alone in a file, it is the epigraph of the book.
  * An unnumbered chapter (B58) is a chapter that is not numbered: the line `<!-- unnumbered -->` right under its title.
+ * A text without scenes (B61) is one that has no scenes: the line `<!-- sceneless -->` right under its title, and its text after it.
  */
 export function parseChapter(text: string, numbering: Numbering): ParsedChapter {
   let name: string | null = null;
@@ -37,6 +39,7 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
   let note: Note | null = null; // the note being read: the lines indented after it are its text
   let block: string[] = [];
   let unnumbered = false;
+  let sceneless = false;
 
   const ensureScene = (): ParsedScene => {
     if (!scene) {
@@ -79,6 +82,14 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
     }
     if (line.trim() === UNNUMBERED_LINE && name !== null && scenes.length === 0 && block.length === 0) {
       unnumbered = true; // (only before anything else: later it is just a line of text)
+      continue;
+    }
+    if (line.trim() === SCENELESS_LINE && name !== null && scenes.length === 0 && block.length === 0) {
+      // (only right under the title) the text that follows is the one block of text of the chapter, which is not numbered either
+      unnumbered = true;
+      sceneless = true;
+      scene = { kind: "body", title: "", paragraphs: [] };
+      scenes.push(scene);
       continue;
     }
     if (line.trim() === EPIGRAPH_LINE) {
@@ -142,5 +153,15 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
     else delete s.notes;
   }
   if (name === null && scenes.length === 1 && (scenes[0].kind === "raw" || scenes[0].kind === "epigraph")) return { name: DEFAULT_TITLE, scenes, raw: true };
-  return { name: name ?? DEFAULT_TITLE, scenes, ...(unnumbered ? { unnumbered } : {}) };
+  if (sceneless && scenes.some((s) => s.kind !== "body")) {
+    // something was written under it that a text without scenes cannot hold (a scene, an asterism…): it is a chapter with scenes after all
+    for (const s of scenes) {
+      if (s.kind === "body") {
+        delete s.kind;
+        s.title = DEFAULT_TITLE;
+      }
+    }
+    sceneless = false;
+  }
+  return { name: name ?? DEFAULT_TITLE, scenes, ...(unnumbered ? { unnumbered } : {}), ...(sceneless ? { sceneless } : {}) };
 }

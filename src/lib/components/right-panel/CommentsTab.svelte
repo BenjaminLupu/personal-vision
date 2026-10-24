@@ -57,7 +57,7 @@
     const chapter = doc.chapterOf(place.sceneId);
     const head = chapter && !doc.hideChapters ? `${doc.chapterLabel(chapter.id)} · ` : "";
     if (place.title === "chapter") return head ? `${head}${t("Title")}` : t("Title");
-    const label = scene.kind === "raw" ? head + t("Raw text") : scene.kind === "epigraph" ? head + t("Epigraph") : head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
+    const label = scene.kind === "body" ? head.replace(/ · $/, "") || t("Text without scenes") : scene.kind === "raw" ? head + t("Raw text") : scene.kind === "epigraph" ? head + t("Epigraph") : head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
     if (place.title) return `${label} · ${t("Title")}`;
     return place.note ? `${label} · ${t("Note {n}", { n: notesPane.numberOf({ sceneId: place.sceneId, label: place.note }) })}` : label;
   }

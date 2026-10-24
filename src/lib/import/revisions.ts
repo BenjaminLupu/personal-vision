@@ -17,7 +17,7 @@ import { escapeMarkdown, inlineMarkdown, runsToMarkdown } from "$lib/editor/conv
 import { LIST_MARK } from "$lib/project/paragraphs";
 import { locate } from "$lib/exchange/locate";
 import { isAsterism } from "$lib/project/scenes";
-import { callsOf, rawLabel } from "$lib/exchange/locate";
+import { TEXT_LABEL, callsOf, epigraphLabel, rawLabel } from "$lib/exchange/locate";
 import type { Note } from "$lib/project/notes";
 import type { Change } from "$lib/exchange/format";
 import type { ExportDoc, ExportNote, HeadingAt } from "$lib/export/docx";
@@ -143,7 +143,9 @@ function sceneLabel(chapters: ProjectChapter[], chapter: number, scene: number):
       n++;
       if (c === chapter && s === scene) {
         // a raw text has no title: it is the nth raw text of its chapter file
-        if (chapters[c].scenes[s].kind === "raw" || chapters[c].scenes[s].kind === "epigraph") return rawLabel(chapters[c].scenes.slice(0, s + 1).filter((x) => x.kind === "raw" || x.kind === "epigraph").length);
+        const kind = chapters[c].scenes[s].kind;
+        if (kind === "raw" || kind === "epigraph") return (kind === "raw" ? rawLabel : epigraphLabel)(chapters[c].scenes.slice(0, s + 1).filter((x) => x.kind === kind).length);
+        if (kind === "body") return TEXT_LABEL;
         return `-${n}- ${chapters[c].scenes[s].title}`;
       }
     }

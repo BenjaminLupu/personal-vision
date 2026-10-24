@@ -13,7 +13,7 @@ import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
 import { comments } from "$lib/stores/comments.svelte";
 import { planStructure, sceneHasText, type Op } from "./plan";
 import { archiveWords, newChapterSlug } from "./styles";
-import { excerpt, isAsterism, isEpigraph, isRaw } from "./scenes";
+import { excerpt, isAsterism, isBody, isEpigraph, isRaw } from "./scenes";
 import * as api from "./api";
 
 let busy = false;
@@ -38,6 +38,16 @@ function confirmationFor(id: string): { message: string; label: string } {
       label: t("Delete the epigraph")
     };
   }
+  // a text without scenes (B61): by its chapter, or by its one block of text
+  const bare = chapter?.sceneless ? chapter : rawScene && isBody(rawScene) ? doc.chapterOf(rawScene.id) : undefined;
+  if (bare) {
+    return {
+      message: bare.scenes.some(sceneHasText)
+        ? t("Delete the text “{title}”?\n\nIts file will be kept in resources/little-darlings/.", { title: doc.chapterTitle(bare) })
+        : t("Delete the empty text “{title}”?", { title: doc.chapterTitle(bare) }),
+      label: t("Delete the text")
+    };
+  }
   if (chapter) {
     const n = chapter.scenes.length;
     return {
@@ -59,6 +69,32 @@ function confirmationFor(id: string): { message: string; label: string } {
       : t("Delete the empty scene “{title}”?", { title: scene?.title ?? "" }),
     label: t("Delete the scene")
   };
+}
+
+let showSeq = 0;
+/**
+ * Takes the page to what has just been made, `id` being the scene whose text the cursor goes to (what a plan gives as `focusId`): the page scrolls to it
+ * and the cursor is put at the start of its text. When that scene is the first one of a chapter, what is shown is the title of the chapter: a new chapter,
+ * an unnumbered chapter, a text without scenes, an epigraph at the head of a chapter are read from their title.
+ */
+export async function showNew(id: string | null | undefined): Promise<void> {
+  if (!id) return;
+  const owner = doc.chapterOf(id);
+  const mine = ++showSeq;
+  doc.navigating = true; // (as when the navigation takes the page somewhere: the chapters that load around must not pull it back)
+  try {
+    const target = doc.goTo(id);
+    if (!target) return;
+    doc.readingId = id;
+    doc.readingPinned = true;
+    await tick(); // its editor is built
+    activeEditor.focusStart(id);
+    const title = owner && !owner.raw && owner.scenes[0]?.id === id ? document.getElementById("ch-" + owner.id) : null;
+    (title ?? document.getElementById(target))?.scrollIntoView({ block: "start", behavior: "instant" });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  } finally {
+    if (mine === showSeq) doc.navigating = false;
+  }
 }
 
 export type StructureResult = {

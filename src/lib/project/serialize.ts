@@ -1,12 +1,12 @@
 import { DEFAULT_TITLE } from "./markdown";
 import { prefixFor, type Numbering } from "./styles";
-import { ASTERISM_LINE, EPIGRAPH_LINE, RAW_LINE, UNNUMBERED_LINE, isAsterism, isEpigraph, isRaw } from "./scenes";
+import { ASTERISM_LINE, EPIGRAPH_LINE, RAW_LINE, SCENELESS_LINE, UNNUMBERED_LINE, isAsterism, isBody, isEpigraph, isRaw } from "./scenes";
 
 import { noteLines, type Note } from "./notes";
 import { blocksToLines } from "./paragraphs";
 
 type SceneData = { title: string; paragraphs: string[]; kind?: string; notes?: Note[] };
-type ChapterData = { name: string; scenes: SceneData[]; raw?: boolean; unnumbered?: boolean };
+type ChapterData = { name: string; scenes: SceneData[]; raw?: boolean; unnumbered?: boolean; sceneless?: boolean };
 
 /** A title is one line, and never empty: no text means the default title (decision 84). */
 const cleanTitle = (t: string) => t.replace(/\s*\n\s*/g, " ").trim() || DEFAULT_TITLE;
@@ -21,7 +21,7 @@ export function serializeChapter(chapter: ChapterData, numbering: Numbering, cha
   // a raw text outside any chapter (B27) has no chapter title: the file is its marker and its text
   // (an unnumbered chapter (B58) has its title as it is, and the line that says it has no number)
   const free = chapter.unnumbered === true && !chapter.raw;
-  const lines = chapter.raw ? [] : [`# ${free ? "" : prefixFor(numbering.chapter, chapterNumber)}${cleanTitle(chapter.name)}`, "", ...(free ? [UNNUMBERED_LINE, ""] : [])];
+  const lines = chapter.raw ? [] : [`# ${free ? "" : prefixFor(numbering.chapter, chapterNumber)}${cleanTitle(chapter.name)}`, "", ...(free ? [chapter.sceneless ? SCENELESS_LINE : UNNUMBERED_LINE, ""] : [])];
   let n = firstSceneNumber;
   chapter.scenes.forEach((scene) => {
     if (isAsterism(scene)) {
@@ -30,6 +30,9 @@ export function serializeChapter(chapter: ChapterData, numbering: Numbering, cha
     }
     if (isRaw(scene)) lines.push(RAW_LINE, "");
     else if (isEpigraph(scene)) lines.push(EPIGRAPH_LINE, "");
+    else if (isBody(scene)) {
+      // (the text of a text without scenes follows the line under the title: nothing of its own)
+    }
     else lines.push(`## ${prefixFor(numbering.scene, n++)}${cleanTitle(scene.title)}`, "");
     lines.push(...blocksToLines(scene.paragraphs));
     lines.push(...noteLines(scene.notes)); // the notes of the scene, at its end
