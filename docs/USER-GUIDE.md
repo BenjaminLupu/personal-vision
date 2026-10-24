@@ -150,7 +150,7 @@ The right panel has a column of seven icons. Each opens a tab; only one is visib
 | Icon           | Tab              | What it is for                                                                                                                                           |
 | -------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Open book      | **Project**      | Settings of the current project: language, spell checking, chapters, Word template.                                                                      |
-| **T**          | **Formatting**   | Bold, italic, and the structure buttons (asterism, footnote, bullet list, new scene/chapter, epigraph, raw text).                                                  |
+| **T**          | **Formatting**   | Bold, italic, and the structure buttons (asterism, footnote, bullet list, new scene/chapter, unnumbered chapter, epigraph, raw text).                                                  |
 | Magnifier      | **Find/replace** | Search and replace across the whole book.                                                                                                                |
 | Annotated page | **Changes**      | Proposed changes from Claude, from a Word reviewer, and from yourself — and the **Propose changes** switch. A dot on the icon says that this mode is on. |
 | Speech bubble  | **Comments**     | Read, write and answer comments.                                                                                                                         |
@@ -161,11 +161,11 @@ Here are the first two, which you will use most:
 
 ![The Project tab](images/tab-project.png)
 
-*Figure 7 — The Project tab: the project folder (with buttons to open it in Explorer and to copy its path), language of the text, spell checking, the option "Open at the marker", chapter options, and the Word template.*
+*Figure 7 — The Project tab: the project folder (with buttons to open it in Explorer and to copy its path), language of the text, spell checking, the counts, chapter options, and the Word template.*
 
 ![The Formatting tab](images/tab-formatting.png)
 
-*Figure 8 — The Formatting tab: the Bold, Italic, Superscript, Scream and Lower the voice buttons, then the Special characters palette (capitals with accents, Ç, œ and Œ, dashes and guillemets) with a reminder of the keyboard rules, then the Structure buttons: asterism (\*), footnote (¹), bulleted list, "Sc" (start a scene here), "Ch" (start a chapter here), "Epigraph" (quotation marks), and "Add a raw text" (dotted square).*
+*Figure 8 — The Formatting tab: the Bold, Italic, Superscript, Scream and Lower the voice buttons, then the Special characters palette (capitals with accents, Ç, œ and Œ, dashes and guillemets) with a reminder of the keyboard rules, then the Structure buttons: asterism (\*), footnote (¹), bulleted list, "Sc" (start a scene here), "Ch₁" (start a numbered chapter here), "Ch" (insert an unnumbered chapter), "Epigraph" (quotation marks), and "Add a raw text" (dotted square).*
 
 The other tabs are described with their features: Find/replace in [section 3](#3-main-feature-searching-and-replacing), Comments in [section 4](#4-main-feature-comments), Changes and Claude in [section 5](#5-main-feature-revising--claude-word-reviewers-and-yourself), Notes in [2.3](#23-asterisms-raw-texts-footnotes-and-lists).
 
@@ -207,6 +207,7 @@ Book title
 - **A title you leave empty reads "…"** (three dots). The "…" is a placeholder: write a title whenever you like.
 - **Numbering is automatic.** Chapters are numbered in order ("Chapter 1 – "), scenes are numbered in order *across the whole novel* (they do not start again at 1 in each chapter). When you move, insert or delete a chapter or scene, the numbers — and the numeric prefixes of the chapter file names — are renumbered by themselves. You can change the wording of the numbers ("Chapter 3 – " vs "Part III: ") in `resources/styles.yaml` ([section 10](#10-details-what-a-project-looks-like-on-disk)).
 - **The book title** is optional. It is shown, centred, above the first chapter, and is edited in place.
+- **Unnumbered chapters** (prologues, interludes, epilogues). A chapter can be left out of the numbering: it has a title (always shown, even when the titles of the chapters are hidden) and no number, and the numbered chapters around it keep theirs. Its scenes are numbered like all the others. It is otherwise a chapter: it holds scenes, notes, comments and an epigraph, and is renamed, moved, copied and deleted like one. See [2.4](#24-organising-the-book-from-the-navigation-panel).
 
 **To create a project:** Menu › **New**, pick or create an empty folder. You get one chapter with one scene, ready to write. **To work on an existing project:** Menu › **Open** (Ctrl+O). The project that was open is saved first.
 
@@ -283,7 +284,9 @@ All of these live in the **Structure** section of the **Formatting** tab. They a
 
 **The navigation panel is where the structure is managed.** There is no way to turn a line of text into a title: you create chapters and scenes with the menu, and write inside them.
 
-Right-click a **chapter** for: **Insert a chapter before / after**, **Add a scene**, **Insert an asterism / a raw text**, **Add an epigraph** (at the head of the chapter), **Insert an epigraph before** (the epigraph of the book, when it is the first chapter), **Cut**, **Copy**, **Paste**, **Rename**, **Delete**. Right-click a **scene** for the same operations at scene level (**Insert a scene before / after**…). A raw text offers **Turn into a scene** and **Turn into a chapter**. Right-clicking the blank part of the panel opens a menu to add a chapter or a scene.
+Right-click a **chapter** for: **Insert a chapter before / after**, **Add a scene**, **Insert an unnumbered chapter before / after**, **Turn into an unnumbered chapter** (or, on one that already is, **Turn into a chapter**), **Insert an asterism / a raw text**, **Add an epigraph** (at the head of the chapter), **Insert an epigraph before** (the epigraph of the book, when it is the first chapter), **Cut**, **Copy**, **Paste**, **Rename**, **Delete**. Right-click a **scene** for the same operations at scene level (**Insert a scene before / after**…). A raw text offers **Turn into a scene** and **Turn into a chapter**. Right-clicking the blank part of the panel opens a menu to add a chapter, an unnumbered chapter or a scene.
+
+**Unnumbered chapters.** In the navigation panel an unnumbered chapter is a bold line with its title alone ("Prologue", "Interlude"), with no "Chapter n –". To make one: **Insert an unnumbered chapter before / after** in the menu of a chapter, **Unnumbered chapter** in the menu of the blank part of the panel, or the button **Ch** (no number) of **Formatting › Structure**, which puts a new one **after the chapter at the cursor** (for a prologue before the first chapter, use **Insert an unnumbered chapter before** on Chapter 1). A new one has the title "…", that you write over like the title of a chapter, and one scene. **Turn into an unnumbered chapter** and **Turn into a chapter** convert a chapter that already exists, without touching its text; the chapters after it are renumbered. In the file, the title is written as it is, followed by a line `<!-- unnumbered -->`. Prefaces and forewords, which have no scenes, are not covered yet.
 
 - **Insert**: a new chapter arrives with a scene "…" and your cursor in it; a new scene is titled "…".
 - **Rename**: the line becomes an input field right there; Enter validates, Esc cancels, an empty title becomes "…". The file name of a chapter does not change when you rename its title (only its numeric prefix follows its position).
@@ -475,7 +478,7 @@ What the exported document looks like (default settings):
 
 - **A4 pages, 2.5 cm margins**, Word's classic styles — **Title**, **Heading 1** for chapters, **Heading 2** for scenes, **Normal** for the text — with the automatic numbers already written in the headings ("Chapter 3 – The Harbour", "-12- Arrival").
 - **No page break**: the title of the book (when it has one) comes first, the first chapter follows it, and every chapter follows the previous one on the same page. The **page number is centred** in the footer (a Word field that Word keeps up to date). A style of your own template may still ask for a page break before the chapters: that is then done in the template.
-- **Bold, italic, superscript, scream and lowered voice** kept (a real superscript in Word; a scream is "All caps", a lowered voice a smaller size for each step); asterisms as a centred "\*"; **epigraphs** in a paragraph style **Epigraph** (a block of half the width of the text, at the right); empty paragraphs kept; bullet lists as real Word lists; **footnotes as real footnotes** at the bottom of the page, numbered by Word.
+- **Bold, italic, superscript, scream and lowered voice** kept (a real superscript in Word; a scream is "All caps", a lowered voice a smaller size for each step); **unnumbered chapters** in a paragraph style **Unnumbered chapter** based on Heading 1 (same look, no number); asterisms as a centred "\*"; **epigraphs** in a paragraph style **Epigraph** (a block of half the width of the text, at the right); empty paragraphs kept; bullet lists as real Word lists; **footnotes as real footnotes** at the bottom of the page, numbered by Word.
 - Options of the Project tab apply: with **Chapter title** off, the heading carries only "Chapter *n*"; with **No chapters**, no chapter headings.
 - The export includes your typing that is **not yet saved**.
 - The suggested name is "*Book title (or folder name)* - *date*.docx". When it is done, the message at the bottom of the window has a link that opens the file in Word.
@@ -485,7 +488,7 @@ What the exported document looks like (default settings):
 If you want the exported book to follow the look of one of your own Word documents:
 
 1. Open the **Project** tab, in the **Word export** section, and click **Choose…** to pick a `.docx` template.
-2. A copy is kept inside the project (`resources/export-template.docx`, so it travels with the project through OneDrive), and a file `resources/export-styles.yaml` is written, saying which style of your template is used for each part: the book title, chapters, scenes, text, asterisms, epigraphs, bullets, footnote text and footnote call. You can correct it by hand.
+2. A copy is kept inside the project (`resources/export-template.docx`, so it travels with the project through OneDrive), and a file `resources/export-styles.yaml` is written, saying which style of your template is used for each part: the book title, chapters, scenes, text, asterisms, epigraphs, unnumbered chapters, bullets, footnote text and footnote call. You can correct it by hand.
 3. The export now uses **the styles** of the template; Word does the numbering through those styles, so the numbers are *not* typed into the text. Styles the template lacks are replaced by the text style and listed in a message at the end of the export. **Replace…** and **Remove** are in the same section.
 
 Only styles (with their numbering and theme) are taken from the template: **page size, margins, headers, footers and title pages of the template are not**.
@@ -510,6 +513,7 @@ You choose:
 - By default, the style **Title** becomes the book title, **Heading 1** the chapters, **Heading 2** the scenes. If the document has only Heading 2 and no Heading 1, the project is created *without chapters* (a short story).
 - **Bold, italic and superscript**, **footnotes** (end-notes become footnotes), **capitals and smaller sizes** read as a scream and a lowered voice — **only in a line of dialogue** (a line that starts with a dash): elsewhere they are plain text, and the report says how many passages were left as they are, **bulleted lists**, and the **comments** with their replies.
 - A paragraph made only of asterisks is an **asterism**; several empty paragraphs in a row become one.
+- A paragraph in a style named **Unnumbered chapter**, **Chapitre hors numérotation**, **Chapitre non numéroté**, **Section**, **Section libre**, **Prologue**, **Épilogue** or **Interlude** is an **unnumbered chapter** (it starts one, like a chapter, but is not numbered; a style of another name can be given in the file of correspondence, see below).
 - A paragraph in a style named **Epigraph** or **Épigraphe** is an **epigraph** (consecutive paragraphs are one epigraph); before the first chapter, it is the epigraph of the book. Another style name can be given in the file of correspondence (see below).
 - The numbers written in your Word headings are removed; PersonalVision numbers them itself.
 - Everything the import cannot place in a chapter (text before the first chapter, for instance) becomes **raw text**. A Word with no usable headings becomes one big raw text that you can then split with **Sc** and **Ch**.
@@ -525,7 +529,7 @@ scene: ["Heading 2"]
 asterism: ["Asterisk"]
 ```
 
-The keys are in English; the style names are the ones Word shows. Several styles can be listed for one role. A fifth optional role, `chapter-title`, handles a chapter title written on a line of its own, after an empty numbered chapter paragraph. A sixth, `epigraph`, names the style of the epigraphs when it is not Epigraph or Épigraphe.
+The keys are in English; the style names are the ones Word shows. Several styles can be listed for one role. A fifth optional role, `chapter-title`, handles a chapter title written on a line of its own, after an empty numbered chapter paragraph. A sixth, `epigraph`, names the style of the epigraphs when it is not Epigraph or Épigraphe, and a seventh, `unnumbered`, the style (or styles) of the unnumbered chapters.
 
 **The import report**: a window at the end of the import, also saved in the project as `resources/import.md`. It gives the numbers of chapters, scenes, asterisms, raw texts, list items, notes, comments and pending changes created, and everything that was left out, with counts. **Try an import on a copy and read the report.**
 
@@ -592,7 +596,7 @@ A double-click in the **left margin** of the page, beside a line, drops a small 
 - **It follows the text** as you write, and disappears if the character it sits on is erased (it comes back with Ctrl+Z).
 - **It is also shown in the navigation panel**, beside the scene (or the raw text) that holds it, always in the same strong blue; click it to go there. While there is a marker, a **target button** also appears in the header of the panel, right after the word NAVIGATION.
 - **Ctrl+Alt+R**, **Menu › Go to the marker** and these two targets take the page to it; the navigation scrolls to its row too (centred, when the row was out of view).
-- **The project opens at the marker** the next time you open it, when the option **Open at the marker** of the Project tab is on (it is, by default; the choice is remembered per project on this computer).
+- **The project opens at the marker** the next time you open it, when it has one.
 - It cannot be placed on text that is only a proposal (accept or refuse that first).
 - It is stored in `resources/bookmark.yaml` in the project.
 
@@ -619,7 +623,7 @@ A double-click in the **left margin** of the page, beside a line, drops a small 
 
 Changes count at once; **Done**, the cross, Esc, or a click outside closes the window.
 
-Other settings of the computer are remembered silently: panel widths, zoom, the list of recent projects, the choice of counters in the navigation, the state of the "Propose changes" and "Open at the marker" switches for each project. They live in the program's profile on the computer (not next to the program, not in the project). Copying the `.exe` to another computer therefore does not carry them. The theme is not remembered: it starts from your Windows setting.
+Other settings of the computer are remembered silently: panel widths, zoom, the list of recent projects, the choice of counters in the navigation, the state of the "Propose changes" switch for each project. They live in the program's profile on the computer (not next to the program, not in the project). Copying the `.exe` to another computer therefore does not carry them. The theme is not remembered: it starts from your Windows setting.
 
 ### 9.2 Project options (the Project tab)
 
@@ -630,7 +634,6 @@ The **Project** tab holds the settings of the current project (greyed when no pr
 | **Project folder** | path, **Open the project folder**, **Copy the path** | Shows where the project is, for Explorer or to give to Claude.                                                                                                                                                                                                                                                                                                                        |
 | **General**        | **Text language** (English / Français)               | The language of your *book*, not of the interface. It sets the correction language in Word exports, the language declared for hyphenation and word selection in the editor, and the word for a chapter without a number ("Chapter" / "Chapitre"). Changing it does not rewrite what is already in your files. A *new* project takes the language of the interface when it is created. |
 |                    | **Spell checking**                                   | On by default. Underlines misspelled words in red using the spell-checker of Windows and the languages installed there; does not check titles.                                                                                                                                                                                                                                        |
-|                    | **Open at the marker**                               | The project opens where your "where I am" marker is ([8.2](#82-the-marker-where-i-am)). On by default.                                                                                                                                                                                                                                                                                |
 | **Chapters**       | **No chapters**                                      | For short stories: the text is a series of scenes in one file; no chapter titles or lines in the navigation, no chapter headings in the export. Only offered when the project has exactly one chapter.                                                                                                                                                                 |
 |                    | **Chapter title**                                    | On by default: a chapter may have a title after its number. Off hides the titles ("Chapter 1", "Chapter 2"…) in the page, the navigation and the export, but keeps them untouched in the files, so turning it on again brings them back.                                                                                                                                              |
 |                    | **Count per scene**                                  | See [8.1](#81-character-counts).
@@ -691,6 +694,7 @@ the-salt-road/
 | `&nbsp;` alone on a line                                    | An empty paragraph.                                |
 | `<!-- raw -->`                                              | The start of a raw text.                           |
 | `<!-- epigraph -->`                                         | The start of an epigraph.                          |
+| `<!-- unnumbered -->` under the `# title`                   | The chapter has no number (a prologue…).           |
 
 Special characters typed in the text (`*`, `_`, `[`, `<`…) are written with a backslash in front in the file (for example `\<`); this is standard Markdown, and you only ever see it if you open a file in another editor.
 

@@ -118,16 +118,4 @@ describe("the marker", () => {
     state = state.apply(reconcileBookmark(state, null)!);
     expect(bookmarkRange(state.doc)).toBeNull();
   });
-
-  it("opens the project at the marker unless that is turned off for the project", async () => {
-    await bookmark.load(doc.project?.path);
-    expect(bookmark.resume).toBe(true);
-    bookmark.setResume(false);
-    const path = doc.project!.path;
-    bookmark.reset();
-    await bookmark.load(path);
-    expect(bookmark.resume).toBe(false);
-    await bookmark.load("another-project");
-    expect(bookmark.resume).toBe(true);
-  });
 });

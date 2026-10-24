@@ -1289,11 +1289,11 @@ msgstr "Le projet a été créé, mais il n’a pas pu être ouvert."
 msgid "the file is not valid YAML ({detail})"
 msgstr "le fichier n’est pas du YAML valide ({detail})"
 
-msgid "the file must list roles: project-title, chapter, chapter-title, scene, asterism, epigraph"
-msgstr "le fichier doit lister des rôles : project-title, chapter, chapter-title, scene, asterism, epigraph"
+msgid "the file must list roles: project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered"
+msgstr "le fichier doit lister des rôles : project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered"
 
-msgid "“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism, epigraph)"
-msgstr "« {key} » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism, epigraph)"
+msgid "“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered)"
+msgstr "« {key} » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered)"
 
 msgid "the style “{name}” is both {first} and {second}"
 msgstr "le style « {name} » est à la fois {first} et {second}"
@@ -1851,12 +1851,6 @@ msgstr "Où j’en suis : aller au repère"
 msgid "Go to the marker"
 msgstr "Aller au repère"
 
-msgid "Open at the marker"
-msgstr "Ouvrir au repère"
-
-msgid "The project opens where the marker “where I am” is: a double click in the left margin of the page puts it."
-msgstr "Le projet s’ouvre là où est le repère « où j’en suis » : un double clic dans la marge gauche de la page le pose."
-
 msgid "This text is a proposed change: accept or refuse it before putting the marker there."
 msgstr "Ce texte est une modification proposée : acceptez-la ou refusez-la avant d’y poser le repère."
 
@@ -1983,3 +1977,29 @@ msgid "{n} epigraph"
 msgid_plural "{n} epigraphs"
 msgstr[0] "{n} épigraphe"
 msgstr[1] "{n} épigraphes"
+
+msgid "Unnumbered chapter"
+msgstr "Chapitre hors numérotation"
+
+msgid "unnumbered chapter"
+msgstr "chapitre hors numérotation"
+
+msgid "Insert an unnumbered chapter before"
+msgstr "Insérer un chapitre hors numérotation avant"
+
+msgid "Insert an unnumbered chapter after"
+msgstr "Insérer un chapitre hors numérotation après"
+
+msgid "Turn into an unnumbered chapter"
+msgstr "Transformer en chapitre hors numérotation"
+
+msgid "A raw text or an epigraph is not a chapter."
+msgstr "Un texte brut ou une épigraphe n’est pas un chapitre."
+
+msgid "an unnumbered chapter, a prologue or an epilogue (leave empty: the chapter style, without its number)"
+msgstr "un chapitre hors numérotation, un prologue ou un épilogue (laisser vide : le style des chapitres, sans son numéro)"
+
+msgid "{n} unnumbered chapter"
+msgid_plural "{n} unnumbered chapters"
+msgstr[0] "{n} chapitre hors numérotation"
+msgstr[1] "{n} chapitres hors numérotation"

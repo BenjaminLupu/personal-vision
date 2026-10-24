@@ -235,7 +235,7 @@
       {#if !doc.hideChapters && !c.raw}
       {@const tc = exchange.titleChange("chapter", c.id)}
       <h1 id="ch-{c.id}" class:chg-title={!!tc} data-chg={tc?.key}>
-        {#if doc.chapterTitles}
+        {#if doc.chapterTitles || c.unnumbered}
           <span class="prefix">{doc.chapterPrefix(c.id)}</span>{#key revise.titleStamp("chapter", c.id)}<EditableTitle
             value={c.name}
             readonly={exchange.locked}

@@ -9,13 +9,8 @@ import { makeAnchor } from "$lib/comments/anchor";
 import { locateAnchor, type Anchor } from "$lib/exchange/locate";
 import { parseBookmark, serializeBookmark, type Bookmark } from "$lib/bookmark/format";
 
-const RESUME = "personalvision.resume.";
-
 class BookmarkStore {
   current = $state<Bookmark | null>(null);
-  /** The project opens at the marker (kept for each project, on this computer; on by default). */
-  resume = $state(true);
-
   /** The text last written or read: what we write ourselves is not read again. */
   private written = "";
   private chain: Promise<void> = Promise.resolve();
@@ -41,11 +36,6 @@ class BookmarkStore {
   async load(path: string | undefined) {
     this.current = null;
     this.written = "";
-    try {
-      this.resume = !path || localStorage.getItem(RESUME + path) !== "0";
-    } catch {
-      this.resume = true;
-    }
     if (!api.inTauri() || !doc.project) return;
     try {
       const text = await api.readBookmark();
@@ -59,17 +49,6 @@ class BookmarkStore {
   reset() {
     this.current = null;
     this.written = "";
-    this.resume = true;
-  }
-
-  setResume(on: boolean) {
-    this.resume = on;
-    try {
-      const path = doc.project?.path;
-      if (path) localStorage.setItem(RESUME + path, on ? "1" : "0");
-    } catch {
-      /* it is not remembered */
-    }
   }
 
   /** Puts the marker at a place of the text of a scene (a point: the end of a line). False when it cannot be put there. */

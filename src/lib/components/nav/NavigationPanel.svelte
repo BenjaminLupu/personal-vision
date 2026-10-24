@@ -205,11 +205,19 @@
     const items: MenuEntry[] = [
       { label: t("Insert a chapter before"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "before" }) },
       { label: t("Insert a chapter after"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "after" }) },
+      { label: t("Insert an unnumbered chapter before"), action: () => structure({ kind: "insert-unnumbered", target: c.id, where: "before" }) },
+      { label: t("Insert an unnumbered chapter after"), action: () => structure({ kind: "insert-unnumbered", target: c.id, where: "after" }) },
       ...(c.raw
         ? isEpigraph(c.scenes[0] ?? {})
           ? [] // (the epigraph of the book is not turned into anything)
           : [{ label: t("Turn into a chapter"), action: () => turnRaw(c.scenes[0]?.id, "chapter") }]
-        : [{ label: t("Add a scene"), action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) }]),
+        : [
+            { label: t("Add a scene"), action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) },
+            // a chapter becomes an unnumbered chapter (no number), and an unnumbered chapter a chapter
+            c.unnumbered
+              ? { label: t("Turn into a chapter"), action: () => structure({ kind: "set-unnumbered", id: c.id, on: false }) }
+              : { label: t("Turn into an unnumbered chapter"), action: () => structure({ kind: "set-unnumbered", id: c.id, on: true }) }
+          ]),
       { sep: true },
       { label: t("Insert a raw text before"), action: () => structure({ kind: "insert-raw-chapter", target: c.id, where: "before" }) },
       { label: t("Insert a raw text after"), action: () => structure({ kind: "insert-raw-chapter", target: c.id, where: "after" }) },
@@ -222,7 +230,7 @@
       { label: t("Copy"), action: () => onCopy(false, "chapter", c.id) },
       { label: t("Paste"), disabled: !doc.clipboard, action: () => onPaste(c.id) },
       { sep: true },
-      { label: t("Rename"), disabled: !doc.chapterTitles || c.raw === true, action: () => rename(c.id) },
+      { label: t("Rename"), disabled: (!doc.chapterTitles && !c.unnumbered) || c.raw === true, action: () => rename(c.id) },
       { sep: true },
       { label: t("Delete"), danger: true, action: () => structure({ kind: "delete", id: c.id }) }
     ];
@@ -380,6 +388,10 @@
             label: t("Chapter"),
             action: () => structure({ kind: "insert-chapter", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
           },
+          {
+            label: t("Unnumbered chapter"),
+            action: () => structure({ kind: "insert-unnumbered", target: resolveTargetChapterId() ?? doc.chapters.at(-1)?.id ?? null, where: "after" })
+          },
           scene,
           rawText
         ];
@@ -422,7 +434,7 @@
         ondragend={onDragEnd}
       >
         {#if renaming === c.id}
-          <span class="prefix">{prefixFor(doc.numbering.chapter, doc.chapterNumber(c.id))}</span>
+          <span class="prefix">{doc.chapterPrefix(c.id)}</span>
           <input
             class="rename"
             spellcheck="false"

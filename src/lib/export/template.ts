@@ -9,7 +9,7 @@ import { canonicalStyle } from "$lib/import/styleMap";
 /** A style of the template, as the backend lists them. */
 export type TemplateStyle = { id: string; name: string; kind: string; basedOn?: string | null; numbered: boolean };
 
-export const ROLES = ["title", "chapter", "chapter-title", "scene", "text", "asterism", "epigraph", "bullet", "footnote-text", "footnote-reference"] as const;
+export const ROLES = ["title", "chapter", "chapter-title", "unnumbered", "scene", "text", "asterism", "epigraph", "bullet", "footnote-text", "footnote-reference"] as const;
 export type Role = (typeof ROLES)[number];
 export type Roles = Partial<Record<Role, string>>;
 
@@ -18,6 +18,8 @@ export type ResolvedTemplate = {
   title?: string;
   chapter?: string;
   chapterTitle?: string;
+  /** The style of the unnumbered chapters (B58): else the chapter style, without its number. */
+  unnumbered?: string;
   scene?: string;
   text: string;
   asterism?: string;
@@ -95,6 +97,7 @@ export function guessRoles(styles: TemplateStyle[]): Roles {
   set("title", named("title", "titre"));
   const chapter = named("chapitre", "chapter", "chapitres");
   set("chapter", chapter ?? named("heading 1"));
+  set("unnumbered", named("chapitre hors numérotation", "unnumbered chapter", "section libre", "section"));
   // ("chapter-title" is not guessed: the title is written in the chapter paragraph, after the number that the style gives it. A
   // template that wants it on a line of its own says so in the file of the roles.)
   const scene = named("scène", "scene", "scènes", "scenes", "scène");
@@ -132,6 +135,7 @@ export function serializeRoles(roles: Roles, source: string): string {
     title: t("the title of the book"),
     chapter: t("a chapter (its number comes from the style)"),
     "chapter-title": t("the title of a chapter, in a paragraph after it (leave empty: the title is in the chapter paragraph)"),
+    unnumbered: t("an unnumbered chapter, a prologue or an epilogue (leave empty: the chapter style, without its number)"),
     scene: t("a scene: its title"),
     text: t("the paragraphs of the text"),
     asterism: t("the asterism between two scenes (leave empty: centred text)"),
@@ -172,6 +176,7 @@ export function resolveTemplate(styles: TemplateStyle[], roles: Roles): { templa
     title: byRole.title?.id,
     chapter: byRole.chapter?.id,
     chapterTitle: byRole["chapter-title"]?.id,
+    unnumbered: byRole.unnumbered?.id,
     scene: byRole.scene?.id,
     text: byRole.text?.id ?? defaultText?.id ?? "Normal",
     asterism: byRole.asterism?.id,
@@ -193,6 +198,7 @@ export function conformance(report: TemplateReport): string[] {
     title: t("title of the book"),
     chapter: t("chapter"),
     "chapter-title": t("title of a chapter"),
+    unnumbered: t("unnumbered chapter"),
     scene: t("scene"),
     text: t("text"),
     asterism: t("asterism"),

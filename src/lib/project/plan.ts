@@ -14,6 +14,9 @@ import { blocksToLines } from "./paragraphs";
 
 export type Op =
   | { kind: "insert-chapter"; target: string | null; where: "before" | "after" } // null target: at the end
+  // Unnumbered chapters (B58): chapters that have a title and no number (a prologue, an interlude, an epilogue).
+  | { kind: "insert-unnumbered"; target: string | null; where: "before" | "after" } // null target: at the end
+  | { kind: "set-unnumbered"; id: string; on: boolean } // a chapter becomes an unnumbered chapter, or an unnumbered chapter a chapter
   | { kind: "insert-scene"; target: string; where: "before" | "after" | "end" } // "end": target is a chapter
   | { kind: "delete"; id: string }
   | { kind: "move-chapter"; id: string; target: string; where: "before" | "after" }
@@ -42,6 +45,7 @@ export type PlannedChapter = {
   chapter: Chapter;
   scenes: Scene[];
   raw?: boolean; // a raw text outside any chapter (B27); it differs from `chapter.raw` when a raw text becomes a chapter
+  unnumbered?: boolean; // an unnumbered chapter (B58); it differs from `chapter.unnumbered` when a chapter becomes one, or the other way round
   name?: string; // the new title, when the operation sets one
   filename?: string; // undefined without a project (demo data)
   isNew?: boolean; // created by this operation: it has no file yet
@@ -112,10 +116,10 @@ function unavailable(c: Chapter): string {
     : t("“{file}” cannot be read (not UTF-8): it cannot be renumbered or deleted.", { file: c.filename ?? c.name });
 }
 
-/** The number a chapter has (raw texts between chapters are not chapters: they have none). */
+/** The number a chapter has (raw texts between chapters are not chapters: they have none, and neither do the unnumbered chapters). */
 function chapterNumberOf(chapters: Chapter[], chapter: Chapter): number {
-  if (chapter.raw) return 0;
-  return chapters.slice(0, chapters.indexOf(chapter) + 1).filter((c) => !c.raw).length;
+  if (chapter.raw || chapter.unnumbered) return 0;
+  return chapters.slice(0, chapters.indexOf(chapter) + 1).filter((c) => !c.raw && !c.unnumbered).length;
 }
 
 function firstScene(chapters: Chapter[], chapterId: string): number {
@@ -146,7 +150,7 @@ function placeBeforeFirst(drafts: PlannedChapter[], draft: PlannedChapter, aster
 }
 
 export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Plan | { error: string } | Nothing {
-  const drafts: PlannedChapter[] = chapters.map((chapter) => ({ chapter, scenes: chapter.scenes, raw: chapter.raw === true, filename: chapter.filename }));
+  const drafts: PlannedChapter[] = chapters.map((chapter) => ({ chapter, scenes: chapter.scenes, raw: chapter.raw === true, unnumbered: chapter.unnumbered === true, filename: chapter.filename }));
   const archive: Plan["archive"] = [];
   const removedIds: string[] = [];
   const remove: string[] = [];
@@ -166,6 +170,25 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     }
     drafts.splice(at, 0, { chapter, scenes: chapter.scenes, isNew: true });
     focusId = scene.id;
+  } else if (op.kind === "insert-unnumbered") {
+    // an unnumbered chapter comes with a default scene too, and a title that is the default one: the author gives it its own
+    const scene: Scene = { id: newId("s"), title: DEFAULT_TITLE, paragraphs: [] };
+    const chapter: Chapter = { id: newId("c"), name: DEFAULT_TITLE, unnumbered: true, unloaded: false, mounted: false, scenes: [scene], version: 0 };
+    let at = drafts.length;
+    if (op.target !== null) {
+      const i = drafts.findIndex((d) => d.chapter.id === op.target);
+      if (i < 0) return { error: t("Chapter not found.") };
+      at = op.where === "after" ? i + 1 : i;
+    }
+    drafts.splice(at, 0, { chapter, scenes: chapter.scenes, unnumbered: true, isNew: true });
+    focusId = scene.id;
+  } else if (op.kind === "set-unnumbered") {
+    const draft = drafts.find((d) => d.chapter.id === op.id);
+    if (!draft) return { error: t("Chapter not found.") };
+    if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
+    if (draft.raw) return { error: t("A raw text or an epigraph is not a chapter.") };
+    if ((draft.unnumbered === true) === op.on) return { noop: true };
+    draft.unnumbered = op.on;
   } else if (op.kind === "insert-scene") {
     const byChapter = op.where === "end";
     const draft = drafts.find((d) => (byChapter ? d.chapter.id === op.target : d.scenes.some((s) => s.id === op.target)));
@@ -342,8 +365,9 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       return { id: newId("s"), kind: s.kind, title: s.title, paragraphs: text.paragraphs, notes: text.notes };
     });
     const raw = src.raw === true;
-    const chapter: Chapter = { id: newId("c"), name: raw ? src.chapter.name : `${src.chapter.name}${COPY_SUFFIX}`, raw: raw || undefined, unloaded: false, mounted: false, scenes, version: 0 };
-    drafts.splice(at + 1, 0, { chapter, scenes, raw, isNew: true, from: src.chapter.filename });
+    const free = src.unnumbered === true;
+    const chapter: Chapter = { id: newId("c"), name: raw ? src.chapter.name : `${src.chapter.name}${COPY_SUFFIX}`, raw: raw || undefined, unnumbered: free || undefined, unloaded: false, mounted: false, scenes, version: 0 };
+    drafts.splice(at + 1, 0, { chapter, scenes, raw, unnumbered: free, isNew: true, from: src.chapter.filename });
     createdId = chapter.id;
   } else if (op.kind === "copy-scene") {
     const src = drafts.find((d) => d.scenes.some((s) => s.id === op.id));
@@ -439,17 +463,18 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       const old = d.chapter;
       const rank = i + 1; // the number of the file: every file counts, a raw text between chapters has one too
       const raw = d.raw === true;
-      if (!raw) chapterNumber++; // the number of the chapter: raw texts between chapters are not chapters
+      const free = d.unnumbered === true && !raw; // an unnumbered chapter (B58) has no number
+      if (!raw && !free) chapterNumber++; // the number of the chapter: raw texts between chapters are not chapters, and neither are the unnumbered chapters
       d.filename = filenameFor(rank, width, d.from ?? old.filename, ctx.slug);
       const isNew = d.isNew === true;
       const renamed = !isNew && d.filename !== old.filename;
       // the numbers written inside the file follow the chapter's and its scenes' places
-      const shifted = !isNew && (chapterNumberOf(chapters, old) !== (raw ? 0 : chapterNumber) || firstScene(chapters, old.id) !== first);
+      const shifted = !isNew && (chapterNumberOf(chapters, old) !== (raw || free ? 0 : chapterNumber) || firstScene(chapters, old.id) !== first);
       // (a raw text turned into a chapter changes the file without changing its scenes)
-      const edited = d.scenes !== old.scenes || raw !== (old.raw === true) || (d.name !== undefined && d.name !== old.name);
+      const edited = d.scenes !== old.scenes || raw !== (old.raw === true) || free !== (old.unnumbered === true) || (d.name !== undefined && d.name !== old.name);
       if (renamed && (old.unloaded || old.note)) return { error: unavailable(old) };
       if (!old.unloaded && !old.note && (isNew || renamed || shifted || edited)) {
-        const text = serializeChapter({ name: d.name ?? old.name, scenes: d.scenes, raw }, ctx.numbering, chapterNumber, first);
+        const text = serializeChapter({ name: d.name ?? old.name, scenes: d.scenes, raw, unnumbered: free }, ctx.numbering, chapterNumber, first);
         if (isNew || renamed || text !== old.savedText) {
           d.written = { text, version: old.version ?? 0 };
           write.push({ filename: d.filename, text });

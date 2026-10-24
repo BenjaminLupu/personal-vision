@@ -7,6 +7,7 @@
 //   scene: ["Titre 3"]
 //   asterism: ["Astérisque"]
 //   chapter-title: ["Titre 1"]       (the title of a chapter, on a line of its own after an empty chapter paragraph)
+//   unnumbered: ["Prologue", "Épilogue"]   (an unnumbered chapter: a chapter with a title and no number; "Section", "Prologue", "Épilogue", "Interlude" are known)
 //   epigraph: ["Épigraphe"]          (a short quotation at the head of a chapter or of the book; "Epigraph" and "Épigraphe" are known)
 //
 // The names are the ones Word shows. A style based on one of them counts as it. A role that the file does not mention keeps
@@ -15,17 +16,20 @@ import { parse } from "yaml";
 import { t } from "$lib/i18n";
 
 /** The names of the styles (as Word names them) that mean each role. */
-export type StyleMap = { title: string[]; chapter: string[]; scene: string[]; asterism: string[]; chapterTitle?: string[]; epigraph?: string[] };
+export type StyleMap = { title: string[]; chapter: string[]; scene: string[]; asterism: string[]; chapterTitle?: string[]; epigraph?: string[]; unnumbered?: string[] };
 /** Word's own styles: "Title" is the title of the book, "Heading 1" a chapter, "Heading 2" a scene. */
 export const DEFAULT_STYLE_MAP: StyleMap = { title: ["title"], chapter: ["heading 1"], scene: ["heading 2"], asterism: [] };
 
 /** The styles that mean an epigraph when the file of correspondence says nothing of it (the style that the export writes, and its French name). */
 export const DEFAULT_EPIGRAPH_STYLES = ["epigraph", "épigraphe"];
 
+/** The styles that mean an unnumbered chapter (B58) when the file of correspondence says nothing of it: the style that the export writes, and the usual names. */
+export const DEFAULT_UNNUMBERED_STYLES = ["unnumbered chapter", "chapitre hors numérotation", "chapitre non numéroté", "section", "section libre", "prologue", "épilogue", "epilogue", "interlude"];
+
 type Role = keyof StyleMap;
 
 /** The keys of the file, in English, and the role each one names (`title` is accepted for `project-title`). */
-const KEYS: Record<string, Role> = { "project-title": "title", title: "title", chapter: "chapter", scene: "scene", asterism: "asterism", "chapter-title": "chapterTitle", epigraph: "epigraph" };
+const KEYS: Record<string, Role> = { "project-title": "title", title: "title", chapter: "chapter", scene: "scene", asterism: "asterism", "chapter-title": "chapterTitle", epigraph: "epigraph", unnumbered: "unnumbered" };
 
 // Word writes the names of its own styles in English in the file, and shows them in the language of the program:
 // "Titre 2", "Überschrift 2", "Título 2" are all "heading 2".
@@ -54,14 +58,14 @@ export function parseStyleMap(text: string): StyleMapResult {
     throw new Error(t("the file is not valid YAML ({detail})", { detail: e instanceof Error ? e.message.split("\n")[0] : String(e) }));
   }
   if (data === null || data === undefined) return { map: DEFAULT_STYLE_MAP, problems: [] };
-  if (typeof data !== "object" || Array.isArray(data)) throw new Error(t("the file must list roles: project-title, chapter, chapter-title, scene, asterism, epigraph"));
+  if (typeof data !== "object" || Array.isArray(data)) throw new Error(t("the file must list roles: project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered"));
 
   const problems: string[] = [];
   const given: Partial<Record<Role, string[]>> = {};
   for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
     const role = KEYS[key];
     if (!role) {
-      problems.push(t("“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism, epigraph)", { key }));
+      problems.push(t("“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered)", { key }));
       continue;
     }
     const names = (Array.isArray(value) ? value : [value]).filter((v) => v !== null && v !== undefined).map((v) => String(v).trim()).filter(Boolean);
@@ -85,5 +89,6 @@ export function parseStyleMap(text: string): StyleMapResult {
   }
   if (given.chapterTitle) map.chapterTitle = given.chapterTitle;
   if (given.epigraph) map.epigraph = given.epigraph;
+  if (given.unnumbered) map.unnumbered = given.unnumbered;
   return { map, problems };
 }

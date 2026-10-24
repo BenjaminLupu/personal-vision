@@ -50,7 +50,7 @@ async function readOne(file: api.ChapterFile, numbering: Numbering): Promise<Cha
   try {
     const text = await api.readChapter(file.filename);
     const parsed = parseChapter(text, numbering);
-    return { ...base, name: parsed.name, raw: parsed.raw, unloaded: false, scenes: scenesOf(parsed), savedText: text };
+    return { ...base, name: parsed.name, raw: parsed.raw, unnumbered: parsed.unnumbered, unloaded: false, scenes: scenesOf(parsed), savedText: text };
   } catch {
     return { ...base, name: nameFromFilename(file.filename), unloaded: false, note: "illisible", scenes: [] };
   }
@@ -70,8 +70,8 @@ async function load(info: api.ProjectInfo) {
   await comments.load();
   await bookmark.load(info.path); // the marker "where I am"
   const unreadable = chapters.filter((c) => c.note).length;
-  // the project opens where the marker is (unless the author turned it off for this project)
-  if (bookmark.resume && bookmark.place) void revealBookmark();
+  // the project opens where the marker is
+  if (bookmark.place) void revealBookmark();
   if (warning) toast.show(warning);
   else if (unreadable) toast.show(tn(unreadable, "{n} chapter cannot be read (not a UTF-8 file?).", "{n} chapters cannot be read (not UTF-8 files?)."));
 }
@@ -313,7 +313,7 @@ async function syncExternal(paths: string[]) {
     }
     const before = chapter.savedText;
     const parsed = parseChapter(text, doc.numbering);
-    doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), text, parsed.raw === true);
+    doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), text, parsed.raw === true, parsed.unnumbered === true);
     if (behindProposals && before !== undefined) {
       // kept with its previous text, so that the author can put it back (the banner of the page says it)
       directEdits.note(chapter.filename ?? "", before);
@@ -337,7 +337,7 @@ export async function undoDirectEdits() {
     try {
       await api.writeChapter(edit.filename, edit.before);
       const parsed = parseChapter(edit.before, doc.numbering);
-      doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), edit.before, parsed.raw === true);
+      doc.replaceChapterContent(chapter.id, parsed.name, scenesOf(parsed), edit.before, parsed.raw === true, parsed.unnumbered === true);
     } catch (e) {
       toast.show(api.describeError(e));
       left.push(edit);

@@ -31,7 +31,7 @@ describe("a file of correspondence", () => {
   });
 
   it("tells a word that is not a role, and refuses a style that is two roles or a file that is not YAML", () => {
-    expect(parseStyleMap('chapters: ["Titre 2"]').problems).toEqual(["« chapters » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism, epigraph)"]);
+    expect(parseStyleMap('chapters: ["Titre 2"]').problems).toEqual(["« chapters » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered)"]);
     expect(() => parseStyleMap('chapter: ["Titre 2"]\nscene: ["heading 2"]')).toThrow(/est à la fois chapter et scene/);
     expect(() => parseStyleMap("chapter: [unclosed")).toThrow(/n’est pas du YAML valide/);
     expect(() => parseStyleMap("- a\n- b")).toThrow(/doit lister des rôles/);

@@ -318,6 +318,11 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
     }
 
     for line in text.replace("\r\n", "\n").replace('\r', "\n").split('\n') {
+        if line.trim() == "<!-- unnumbered -->" {
+            // (B58) the line under the title of an unnumbered chapter: a chapter that has no number, not text
+            flush(&mut block, &mut scenes, &mut current, &mut in_note);
+            continue;
+        }
         if line.trim() == "<!-- raw -->" || line.trim() == "<!-- epigraph -->" {
             flush(&mut block, &mut scenes, &mut current, &mut in_note);
             in_note = false;
@@ -915,6 +920,13 @@ comments:
         assert_eq!(scenes[0].paragraphs, ["Avant.", "- un", "- deux\nsur deux lignes", "Après."]);
         assert_eq!(block_text("- un *mot*"), "un mot");
         assert_eq!(block_text("\\- pas une puce"), "- pas une puce");
+    }
+
+    #[test]
+    fn the_line_of_an_unnumbered_chapter_is_not_text() {
+        let scenes = parse_scenes("# Prologue\n\n<!-- unnumbered -->\n\n## -1- Une\n\nTexte.\n");
+        assert_eq!(scenes.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["Une"]);
+        assert_eq!(scenes[0].paragraphs, ["Texte."]);
     }
 
     #[test]

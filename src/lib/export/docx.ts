@@ -10,8 +10,8 @@ import { DEFAULT_TITLE } from "$lib/project/markdown";
 import type { ResolvedTemplate } from "./template";
 
 export type ExportScene = { kind?: string; title: string; paragraphs: string[]; notes?: Note[] };
-/** `raw`: a raw text between chapters (B27): no chapter heading. */
-export type ExportChapter = { name: string; scenes: ExportScene[]; raw?: boolean };
+/** `raw`: a raw text between chapters (B27): no chapter heading. `unnumbered`: an unnumbered chapter (B58): a heading without a number. */
+export type ExportChapter = { name: string; scenes: ExportScene[]; raw?: boolean; unnumbered?: boolean };
 export type ExportInput = {
   projectTitle: string;
   chapters: ExportChapter[];
@@ -55,6 +55,8 @@ export type Block = {
   center?: boolean;
   pageBreakBefore?: boolean;
   bullet?: boolean;
+  /** The paragraph takes no number of its style (the style of the chapters numbers by itself, and this heading is an unnumbered chapter's). */
+  noNumber?: boolean;
   runs: Run[];
   at?: BlockAt;
   heading?: HeadingAt;
@@ -157,9 +159,19 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
   let chapterNumber = 0;
   input.chapters.forEach((chapter, index) => {
     if (!input.noChapters && !chapter.raw) {
-      chapterNumber++; // (a raw text between chapters is not a chapter: it has no number)
-      const prefix = prefixFor(input.numbering.chapter, chapterNumber);
-      if (tpl?.chapter && tpl.chapterNumbered) {
+      const free = chapter.unnumbered === true;
+      if (!free) chapterNumber++; // (a raw text between chapters is not a chapter: it has no number, and neither has an unnumbered chapter)
+      const prefix = free ? "" : prefixFor(input.numbering.chapter, chapterNumber);
+      if (free) {
+        // an unnumbered chapter (B58): its title, always, and never a number; with a template whose chapter style numbers by itself, the style of
+        // the unnumbered chapters when it has one, else the chapter style with its number taken off this paragraph
+        push({
+          style: tpl ? (tpl.unnumbered ?? tpl.chapter ?? tpl.text) : "UnnumberedChapter",
+          ...(tpl && !tpl.unnumbered && tpl.chapterNumbered ? { noNumber: true } : {}),
+          runs: plain(chapter.name),
+          heading: { kind: "chapter", chapter: index, prefix: "" }
+        });
+      } else if (tpl?.chapter && tpl.chapterNumbered) {
         // the style numbers the chapter by itself: its paragraph holds no number; the title, when there is one, follows in a paragraph
         // of its own (or, without a style for it, is the text of the chapter paragraph)
         const titled = input.chapterTitles && chapter.name.trim() !== "" && chapter.name !== DEFAULT_TITLE;

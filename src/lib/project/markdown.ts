@@ -1,5 +1,5 @@
 import { stripPrefix, type Numbering } from "./styles";
-import { ASTERISM_LINE, EPIGRAPH_LINE, RAW_LINE } from "./scenes";
+import { ASTERISM_LINE, EPIGRAPH_LINE, RAW_LINE, UNNUMBERED_LINE } from "./scenes";
 import { NOTE_DEFINITION, withNotesForCalls, type Note } from "./notes";
 import { EMPTY_LINE, LIST_MARK, isListItem, tidyEmpties } from "./paragraphs";
 
@@ -7,7 +7,8 @@ export const DEFAULT_TITLE = "…"; // GUIDE.md, decision 84
 
 export type ParsedScene = { title: string; paragraphs: string[]; kind?: "asterism" | "raw" | "epigraph"; notes?: Note[] };
 /** `raw`: the file holds one raw text (or one epigraph) and nothing else (no chapter title): a raw text outside any chapter (B27), or the epigraph of the book (B57). */
-export type ParsedChapter = { name: string; scenes: ParsedScene[]; raw?: boolean };
+/** `unnumbered`: an unnumbered chapter (B58): a chapter with a title that has no number (the line `<!-- unnumbered -->` under its title). */
+export type ParsedChapter = { name: string; scenes: ParsedScene[]; raw?: boolean; unnumbered?: boolean };
 
 const HEADING = /^(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
 /** The indentation of the lines of a note after its first one: four spaces, or a tab. */
@@ -27,6 +28,7 @@ const IS_INDENTED = /^(?: {4}|\t)/;
  * A raw text (B27) starts at a line `<!-- raw -->`: it has no title, and runs to the next scene,
  * asterism or raw text. A file that holds only one, with no chapter title, is a raw text of its own.
  * An epigraph (B57) is the same with the line `<!-- epigraph -->`: no title, no number; alone in a file, it is the epigraph of the book.
+ * An unnumbered chapter (B58) is a chapter that is not numbered: the line `<!-- unnumbered -->` right under its title.
  */
 export function parseChapter(text: string, numbering: Numbering): ParsedChapter {
   let name: string | null = null;
@@ -34,6 +36,7 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
   let scene: ParsedScene | null = null;
   let note: Note | null = null; // the note being read: the lines indented after it are its text
   let block: string[] = [];
+  let unnumbered = false;
 
   const ensureScene = (): ParsedScene => {
     if (!scene) {
@@ -72,6 +75,10 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
       scene = { kind: "raw", title: "", paragraphs: [] };
       scenes.push(scene);
       note = null;
+      continue;
+    }
+    if (line.trim() === UNNUMBERED_LINE && name !== null && scenes.length === 0 && block.length === 0) {
+      unnumbered = true; // (only before anything else: later it is just a line of text)
       continue;
     }
     if (line.trim() === EPIGRAPH_LINE) {
@@ -135,5 +142,5 @@ export function parseChapter(text: string, numbering: Numbering): ParsedChapter 
     else delete s.notes;
   }
   if (name === null && scenes.length === 1 && (scenes[0].kind === "raw" || scenes[0].kind === "epigraph")) return { name: DEFAULT_TITLE, scenes, raw: true };
-  return { name: name ?? DEFAULT_TITLE, scenes };
+  return { name: name ?? DEFAULT_TITLE, scenes, ...(unnumbered ? { unnumbered } : {}) };
 }

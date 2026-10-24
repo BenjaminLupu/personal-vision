@@ -43,6 +43,23 @@
     }
   }
 
+  // An unnumbered chapter (B58): a new one after the chapter at the cursor (a prologue before the first chapter, or any other place: the menu of the
+  // navigation has "before" too), with the default title, ready to be written in.
+  async function addUnnumbered() {
+    activeEditor.flushAll();
+    const here = activeEditor.splitAtCursor();
+    const chapter = here && doc.chapterOf(here.sceneId);
+    if (!chapter) {
+      toast.show(t("Put the cursor in the text first."));
+      return;
+    }
+    const res = await runStructure({ kind: "insert-unnumbered", target: chapter.id, where: "after" });
+    if (res?.focusId) {
+      await tick(); // its editor is built
+      activeEditor.focusStart(res.focusId);
+    }
+  }
+
   // An epigraph (B57): a new, empty one at the head of the chapter at the cursor, ready to be written in; when the chapter has one already, the cursor goes to it.
   async function addEpigraph() {
     activeEditor.flushAll();
@@ -159,7 +176,7 @@
 </div>
 <div class="panel-section">
   <div class="panel-section-label">{t("Special characters")}</div>
-  <div class="format-buttons letters">
+  <div class="format-buttons wrap">
     {#each [...LETTERS, ...marks] as mark (mark.label)}
       <button
         class="format-btn"
@@ -177,7 +194,7 @@
 </div>
 <div class="panel-section">
   <div class="panel-section-label">{t("Structure")}</div>
-  <div class="format-buttons">
+  <div class="format-buttons wrap">
     <button
       class="format-btn"
       title={t("Asterism")}
@@ -221,7 +238,15 @@
       aria-label={t("Start a chapter here")}
       disabled={exchange.locked || activeEditor.inNote}
       onmousedown={keepFocus}
-      onclick={() => void startHere("chapter")}>{t("Ch")}</button
+      onclick={() => void startHere("chapter")}><span>{t("Ch")}<span class="num">1</span></span></button
+    >
+    <button
+      class="format-btn"
+      title={t("Unnumbered chapter")}
+      aria-label={t("Unnumbered chapter")}
+      disabled={exchange.locked || activeEditor.inNote || doc.hideChapters}
+      onmousedown={keepFocus}
+      onclick={() => void addUnnumbered()}>{t("Ch")}</button
     >
     <button
       class="format-btn"
@@ -247,7 +272,13 @@
     display: flex;
     gap: 6px;
   }
-  .letters {
+  /* the number after "Ch": this chapter is numbered (the unnumbered one has none) */
+  .num {
+    font-size: 0.7em;
+    vertical-align: sub;
+    margin-left: 1px;
+  }
+  .wrap {
     flex-wrap: wrap;
   }
   .format-btn {

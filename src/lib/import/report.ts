@@ -13,7 +13,7 @@ export type ImportReport = {
   /** The language was the document's (French or English), or the interface's. */
   languageFromDocument: boolean;
   projectTitle: string;
-  counts: { chapters: number; scenes: number; rawTexts: number; epigraphs?: number; asterisms: number; notes: number; rawParagraphs: number; listItems: number };
+  counts: { chapters: number; unnumberedChapters?: number; scenes: number; rawTexts: number; epigraphs?: number; asterisms: number; notes: number; rawParagraphs: number; listItems: number };
   ignored: {
     images: number;
     tables: number;
@@ -29,7 +29,7 @@ export type ImportReport = {
     lowered_outside_dialogue?: number;
   };
   /** Each style of the document with its paragraphs, and what the import took it for. */
-  styles: { name: string; count: number; role: "title" | "chapter" | "scene" | "asterism" | "epigraph" | "text" }[];
+  styles: { name: string; count: number; role: "title" | "chapter" | "scene" | "asterism" | "epigraph" | "unnumbered" | "text" }[];
   /** Paragraphs in the style of the asterism that have text: they are text. */
   asterismsWithText: number;
   /** Calls of notes that were left out (the note is not in the document, or the call is in a title). */
@@ -54,6 +54,7 @@ const ROLE_NAMES = (): Record<ImportReport["styles"][number]["role"], string> =>
   scene: t("scene"),
   asterism: t("asterism"),
   epigraph: t("epigraph"),
+  unnumbered: t("unnumbered chapter"),
   text: t("text")
 });
 
@@ -78,6 +79,7 @@ function made(r: ImportReport): string {
   // (only what there is: no "0 raw text")
   const parts = [
     c.chapters && tn(c.chapters, "{n} chapter", "{n} chapters"),
+    c.unnumberedChapters && tn(c.unnumberedChapters, "{n} unnumbered chapter", "{n} unnumbered chapters"),
     c.scenes && tn(c.scenes, "{n} scene", "{n} scenes"),
     c.asterisms && tn(c.asterisms, "{n} asterism", "{n} asterisms"),
     c.epigraphs && tn(c.epigraphs, "{n} epigraph", "{n} epigraphs"),

@@ -98,6 +98,9 @@ pub struct Block {
     /// An item of a list of bullets (B34): a Word list, not a character at the start of the line.
     #[serde(default)]
     pub bullet: bool,
+    /// The paragraph takes no number of its style (an unnumbered chapter under a style of chapters that numbers by itself): `numId` 0.
+    #[serde(default, rename = "noNumber")]
+    pub no_number: bool,
     /// A tracked change of the mark that ends the paragraph: the paragraph is put in (`ins`) or taken out (`del`) whole.
     #[serde(default)]
     pub mark: Option<Rev>,
@@ -139,7 +142,11 @@ fn default_language() -> String {
     "fr-FR".into()
 }
 
-const STYLES: [&str; 10] = ["Normal", "Title", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6", "ListParagraph", "Epigraph"];
+const STYLES: [&str; 11] = ["Normal", "Title", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6", "ListParagraph", "Epigraph", "UnnumberedChapter"];
+
+/// The style of an unnumbered chapter (B58): a chapter heading without a number. It is based on Heading 1, so it looks the same and Word's navigation
+/// pane and tables of contents list it; it has a name of its own so that the import finds it again.
+const UNNUMBERED_STYLE: &str = "<w:style w:type=\"paragraph\" w:styleId=\"UnnumberedChapter\"><w:name w:val=\"Unnumbered chapter\"/><w:basedOn w:val=\"Heading1\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"9\"/><w:qFormat/></w:style>";
 
 /// The style of an epigraph (B57): a narrow block at the right, half of the width of the text (the page of the export is A4 with margins of
 /// 2.5 cm: 9072 twips of text, so 4536 of indent leave 4536), the text aligned on its left edge.
@@ -272,6 +279,8 @@ fn paragraph(block: &Block, revision: &mut u32, ids: &Ids) -> Result<String, App
     if block.bullet {
         let list = if ids.template.is_some() { OWN_LIST } else { 1 };
         let _ = write!(xml, "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"{list}\"/></w:numPr>"); // the one list of bullets of the file
+    } else if block.no_number {
+        xml.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>"); // (list 0: no list, whatever the style says)
     }
     if block.center {
         xml.push_str("<w:jc w:val=\"center\"/>");
@@ -446,12 +455,13 @@ fn styles_xml(language: &str) -> String {
 <w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"34\"/><w:qFormat/><w:pPr><w:ind w:left=\"720\"/><w:contextualSpacing/></w:pPr></w:style>\
 <w:style w:type=\"paragraph\" w:styleId=\"FootnoteText\"><w:name w:val=\"footnote text\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"99\"/><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:rPr><w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/></w:rPr></w:style>\
 <w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:uiPriority w:val=\"99\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>\
-{}\
+{}{}\
 <w:style w:type=\"paragraph\" w:styleId=\"Title\"><w:name w:val=\"Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"10\"/><w:qFormat/>\
 <w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:contextualSpacing/></w:pPr>\
 <w:rPr><w:rFonts w:ascii=\"Calibri Light\" w:hAnsi=\"Calibri Light\" w:cs=\"Calibri Light\"/><w:spacing w:val=\"-10\"/><w:kern w:val=\"28\"/><w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/></w:rPr></w:style>\
 {}{}{}{}{}{}</w:styles>",
         EPIGRAPH_STYLE,
+        UNNUMBERED_STYLE,
         heading(1, "Heading1", "heading 1", 32, "2F5496", 240),
         heading(2, "Heading2", "heading 2", 26, "2F5496", 40),
         heading(3, "Heading3", "heading 3", 24, "1F3763", 40),
@@ -610,7 +620,7 @@ mod tests {
         Run { text: text.into(), ..Default::default() }
     }
     fn block(style: &str, runs: Vec<Run>) -> Block {
-        Block { style: style.into(), center: false, page_break_before: false, bullet: false, mark: None, runs }
+        Block { style: style.into(), center: false, page_break_before: false, bullet: false, no_number: false, mark: None, runs }
     }
     fn part(bytes: &[u8], name: &str) -> String {
         let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
@@ -628,6 +638,23 @@ mod tests {
         assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/footer1.xml", "word/footnotes.xml", "word/numbering.xml", "word/settings.xml", "word/styles.xml"]);
         assert!(part(&bytes, "docProps/core.xml").contains("<dc:title>Le Grand Jeu</dc:title><dc:creator>Benjamin</dc:creator>"));
         assert!(part(&bytes, "word/styles.xml").contains("w:lang w:val=\"fr-FR\""));
+    }
+
+    #[test]
+    fn an_unnumbered_chapter_is_written_in_a_style_based_on_heading_1_and_can_take_its_number_off() {
+        let blocks = vec![
+            block("UnnumberedChapter", vec![run("Prologue")]),
+            block("Heading1", vec![run("Chapitre 1 – Le port")]),
+            Block { no_number: true, ..block("Heading1", vec![run("Interlude")]) },
+        ];
+        let bytes = build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], blocks, notes: vec![] }).unwrap();
+        let xml = part(&bytes, "word/document.xml");
+        assert!(xml.contains("<w:pStyle w:val=\"UnnumberedChapter\"/>"));
+        // (list 0 is no list: the number that the style would give is not written on this paragraph)
+        assert!(xml.contains("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>"), "{xml}");
+        assert_eq!(xml.matches("<w:numId w:val=\"0\"/>").count(), 1);
+        let styles = part(&bytes, "word/styles.xml");
+        assert!(styles.contains("w:styleId=\"UnnumberedChapter\"") && styles.contains("<w:basedOn w:val=\"Heading1\"/>"), "{styles}");
     }
 
     #[test]
@@ -674,10 +701,10 @@ mod tests {
     #[test]
     fn styles_emphasis_centering_and_page_breaks_are_written() {
         let blocks = vec![
-            Block { style: "Heading1".into(), center: false, page_break_before: true, bullet: false, mark: None, runs: vec![run("Chapitre 1 – L’arrivée")] },
+            Block { style: "Heading1".into(), center: false, page_break_before: true, bullet: false, no_number: false, mark: None, runs: vec![run("Chapitre 1 – L’arrivée")] },
             block("Heading2", vec![run("-1- Le port")]),
             block("Normal", vec![run("Il dit "), Run { text: "non".into(), em: true, ..Default::default() }, run(" et "), Run { text: "oui".into(), strong: true, ..Default::default() }]),
-            Block { style: "Normal".into(), center: true, page_break_before: false, bullet: false, mark: None, runs: vec![run("*")] },
+            Block { style: "Normal".into(), center: true, page_break_before: false, bullet: false, no_number: false, mark: None, runs: vec![run("*")] },
             block("Normal", vec![run("ligne"), Run { br: true, ..Default::default() }, run("suite")]),
         ];
         let xml = part(&build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], blocks, notes: vec![] }).unwrap(), "word/document.xml");
@@ -698,7 +725,7 @@ mod tests {
 
     #[test]
     fn the_items_of_a_list_are_word_bullets() {
-        let item = Block { style: "Normal".into(), center: false, page_break_before: false, bullet: true, mark: None, runs: vec![run("un")] };
+        let item = Block { style: "Normal".into(), center: false, page_break_before: false, bullet: true, no_number: false, mark: None, runs: vec![run("un")] };
         let bytes = build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], notes: vec![], blocks: vec![block("Normal", vec![run("Avant")]), item] }).unwrap();
         let xml = part(&bytes, "word/document.xml");
         assert!(xml.contains("<w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>"));

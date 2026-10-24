@@ -87,10 +87,10 @@ export async function importRevisions(given?: string) {
     const chapters: ProjectChapter[] = [];
     const exported: ExportChapter[] = [];
     for (const [i, c] of doc.chapters.entries()) {
-      const source = c.unloaded ? parseChapter(await api.readChapter(c.filename!, true), doc.numbering) : { name: c.name, scenes: c.scenes, raw: c.raw };
+      const source = c.unloaded ? parseChapter(await api.readChapter(c.filename!, true), doc.numbering) : { name: c.name, scenes: c.scenes, raw: c.raw, unnumbered: c.unnumbered };
       const scenes = source.scenes.map((s, j) => ({ id: `c${i}s${j}`, title: s.title, kind: s.kind, paragraphs: [...s.paragraphs], notes: s.notes ? JSON.parse(JSON.stringify(s.notes)) : undefined }));
       chapters.push({ id: `c${i}`, name: source.name, filename: c.filename ?? "", unloaded: false, scenes });
-      exported.push({ name: source.name, scenes: scenes.map((s) => ({ kind: s.kind, title: s.title, paragraphs: s.paragraphs, notes: s.notes })), raw: source.raw });
+      exported.push({ name: source.name, scenes: scenes.map((s) => ({ kind: s.kind, title: s.title, paragraphs: s.paragraphs, notes: s.notes })), raw: source.raw, unnumbered: source.unnumbered });
     }
     const model = await api.importDocxRevisions(path);
     const built = buildExport({ projectTitle: doc.projectTitle, chapters: exported, numbering: doc.numbering, chapterTitles: doc.chapterTitles, noChapters: doc.noChapters });

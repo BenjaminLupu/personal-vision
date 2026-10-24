@@ -142,23 +142,6 @@
     </button>
   </div>
 
-  <div class="option">
-    <div class="option-text">
-      <span id="opt-resume" class="option-label">{t("Open at the marker")}</span>
-      <span class="option-hint">{t("The project opens where the marker “where I am” is: a double click in the left margin of the page puts it.")}</span>
-    </div>
-    <button
-      class="switch"
-      role="switch"
-      aria-checked={bookmark.resume}
-      aria-labelledby="opt-resume"
-      disabled={!usable}
-      onclick={() => bookmark.setResume(!bookmark.resume)}
-    >
-      <span class="knob"></span>
-    </button>
-  </div>
-
 </div>
 
 <div class="panel-section">

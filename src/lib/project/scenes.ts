@@ -11,6 +11,9 @@ export const ASTERISM_LINE = "* * *";
 /** The line that stands for the start of a raw text in a chapter file (an HTML comment: other tools do not show it). */
 export const RAW_LINE = "<!-- raw -->";
 
+/** The line under the title of a chapter file that makes it an unnumbered chapter (B58): a chapter that has no number (a prologue, an interlude, an epilogue). */
+export const UNNUMBERED_LINE = "<!-- unnumbered -->";
+
 /** The line that stands for the start of an epigraph in a chapter file (an HTML comment, like the raw text's). */
 export const EPIGRAPH_LINE = "<!-- epigraph -->";
 

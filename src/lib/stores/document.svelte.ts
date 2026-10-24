@@ -36,6 +36,7 @@ export type Chapter = {
   version?: number; // bumped on every edit, so a save can tell whether more typing happened while it wrote
   rev?: number; // bumped when the chapter is replaced from disk, so its editors are rebuilt
   raw?: boolean; // a raw text outside any chapter (B27): no title, no number, one raw scene
+  unnumbered?: boolean; // an unnumbered chapter (B58): a chapter with a title that has no number (a prologue, an interlude, an epilogue)
   unloaded: boolean; // OneDrive "fichier en ligne uniquement" (see GUIDE.md, D1)
   mounted: boolean; // currently loaded into the paper (see GUIDE.md, B2)
   scenes: Scene[];
@@ -153,7 +154,7 @@ const MOUNT_RADIUS = 1;
 const KEEP_RADIUS = MOUNT_RADIUS + 2;
 
 /** What `commitStructure` needs of a plan entry (see project/plan.ts). */
-export type PlannedEntry = { chapter: Chapter; scenes: Scene[]; raw?: boolean; name?: string; filename?: string; written?: { text: string; version: number } };
+export type PlannedEntry = { chapter: Chapter; scenes: Scene[]; raw?: boolean; unnumbered?: boolean; name?: string; filename?: string; written?: { text: string; version: number } };
 
 export type ClipboardEntry = { cut: boolean; kind: "chapter" | "scene"; id: string };
 
@@ -357,10 +358,10 @@ class DocumentStore {
   chapterIndex(chapterId: string): number {
     return this.chapters.findIndex((c) => c.id === chapterId);
   }
-  /** The number of a chapter: its place among the chapters (a raw text between chapters is not one). */
+  /** The number of a chapter: its place among the chapters (a raw text between chapters is not one, and neither is an unnumbered chapter). */
   chapterNumber(chapterId: string): number {
     const at = this.chapterIndex(chapterId);
-    return this.chapters.slice(0, at + 1).filter((c) => !c.raw).length;
+    return this.chapters.slice(0, at + 1).filter((c) => !c.raw && !c.unnumbered).length;
   }
   /** What names a scene in a message: its title, or the first words of a raw text (it has no title). */
   sceneLabel(sceneId: string): string {
@@ -383,13 +384,17 @@ class DocumentStore {
   /** What names a chapter: its number and its title — or the number alone when titles are hidden. */
   chapterTitle(c: Chapter): string {
     if (c.raw) return excerpt(c.scenes[0]?.paragraphs ?? []) || (c.scenes[0] && isEpigraph(c.scenes[0]) ? t("Epigraph") : t("Raw text")); // it has no title: its first words
+    if (c.unnumbered) return c.name; // an unnumbered chapter: its title, always, and no number
     return this.chapterTitles ? this.chapterPrefix(c.id) + c.name : this.chapterLabel(c.id);
   }
   chapterPrefix(chapterId: string): string {
+    if (this.chapters.find((c) => c.id === chapterId)?.unnumbered) return "";
     return prefixFor(this.numbering.chapter, this.chapterNumber(chapterId));
   }
   /** The number alone ("Chapitre 3"): the prefix without its separator, or a plain label if numbering is off. */
   chapterLabel(chapterId: string): string {
+    const free = this.chapters.find((c) => c.id === chapterId);
+    if (free?.unnumbered) return free.name;
     return bareLabel(this.chapterPrefix(chapterId), this.chapterNumber(chapterId), chapterWord(this.language));
   }
   isUnloaded(chapterId: string): boolean {
@@ -478,11 +483,12 @@ class DocumentStore {
     return this.chapters.filter((c) => c.dirty);
   }
   /** Replaces a chapter's content with what the file now holds (external change). */
-  replaceChapterContent(chapterId: string, name: string, scenes: Scene[], text: string, raw = false) {
+  replaceChapterContent(chapterId: string, name: string, scenes: Scene[], text: string, raw = false, unnumbered = false) {
     const c = this.chapters.find((c) => c.id === chapterId);
     if (!c) return;
     c.name = name;
     c.raw = raw || undefined;
+    c.unnumbered = unnumbered || undefined;
     c.scenes = scenes;
     c.savedText = text;
     c.dirty = false;
@@ -680,9 +686,10 @@ class DocumentStore {
   /** Puts the document into the shape a structure plan describes (after the
    * disk has taken it): chapter order, scenes, file names, what was written. */
   commitStructure(entries: PlannedEntry[], removedIds: string[]) {
-    for (const { chapter, scenes, raw, name, filename, written } of entries) {
+    for (const { chapter, scenes, raw, unnumbered, name, filename, written } of entries) {
       if (chapter.scenes !== scenes) chapter.scenes = scenes;
       if (raw !== undefined && !!chapter.raw !== raw) chapter.raw = raw || undefined;
+      if (unnumbered !== undefined && !!chapter.unnumbered !== unnumbered) chapter.unnumbered = unnumbered || undefined;
       if (name !== undefined && chapter.name !== name) chapter.name = name;
       if (filename && chapter.filename !== filename) chapter.filename = filename;
       if (written) {
