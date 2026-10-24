@@ -1,5 +1,11 @@
 # PersonalVision — release notes
 
+## Next build (not delivered yet)
+
+- **Epigraphs.** A short quotation at the head of a chapter, or of the book, with its fictitious reference: an element of its own, like a raw text, with **no title and no number** (the numbers of the scenes do not change). Button **Epigraph** (quotation marks) in Formatting > Structure: an empty epigraph at the head of the chapter where the cursor is (when there is one already, the cursor goes to it). For the **head of the book**: right-click the first chapter > **Insert an epigraph before** (the epigraph is then a file of its own, before the first chapter); **Add an epigraph** in the same menu is for the head of a chapter. On the page it is **a block of half the width of the text, at the right**, its text aligned on its left edge, with a faint quotation mark beside it (it is not written in Word and has no tooltip). In the navigation: a line with a quotation mark and the first words in grey italics; it moves, is copied, deleted and commented like a scene. It counts in the totals of signs and words. In the file: a line `<!-- epigraph -->`, like `<!-- raw -->`.
+- **Epigraphs in Word.** The export writes them in a paragraph style **Epigraph** (half the width of the text, at the right; your own template's style when it has one called Epigraph or Épigraphe, or named in `export-styles.yaml` with the new role `epigraph`). The import reads a paragraph in a style named Epigraph or Épigraphe as an epigraph (a new optional role `epigraph` in the file of correspondence, for another name); before the first chapter, it is the epigraph of the book. The import report counts them.
+- **For Claude**: an epigraph is read like a raw text (no title, no proposal about it). **The skill has changed** (one sentence on `<!-- epigraph -->`): save it again from the Claude tab and import it again in Claude Desktop.
+
 ## 0.3.5 — test build (23 October 2026)
 
 Thirteenth test build of the portable program, delivered as **`PersonalVision - 0.3.5.exe`** (Windows). It brings the **special characters**: capitals with accents, ligatures, dashes and guillemets typed with `*` or taken from a palette, and a search that knows the ligatures. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.

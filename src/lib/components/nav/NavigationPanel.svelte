@@ -18,7 +18,7 @@
   import { commentsPanel } from "$lib/stores/commentsPanel.svelte";
   import { revealComment } from "$lib/comments/reveal";
   import { runStructure } from "$lib/project/structure";
-  import { excerpt, isAsterism, isRaw } from "$lib/project/scenes";
+  import { excerpt, isAsterism, isEpigraph, isRaw, isUntitled } from "$lib/project/scenes";
   import { countCalls } from "$lib/project/notes";
   import type { Op } from "$lib/project/plan";
   import { prefixFor } from "$lib/project/styles";
@@ -206,12 +206,17 @@
       { label: t("Insert a chapter before"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "before" }) },
       { label: t("Insert a chapter after"), action: () => structure({ kind: "insert-chapter", target: c.id, where: "after" }) },
       ...(c.raw
-        ? [{ label: t("Turn into a chapter"), action: () => turnRaw(c.scenes[0]?.id, "chapter") }]
+        ? isEpigraph(c.scenes[0] ?? {})
+          ? [] // (the epigraph of the book is not turned into anything)
+          : [{ label: t("Turn into a chapter"), action: () => turnRaw(c.scenes[0]?.id, "chapter") }]
         : [{ label: t("Add a scene"), action: () => structure({ kind: "insert-scene", target: c.id, where: "end" }) }]),
       { sep: true },
       { label: t("Insert a raw text before"), action: () => structure({ kind: "insert-raw-chapter", target: c.id, where: "before" }) },
       { label: t("Insert a raw text after"), action: () => structure({ kind: "insert-raw-chapter", target: c.id, where: "after" }) },
       ...(c.raw ? [] : [{ label: t("Add a raw text"), action: () => structure({ kind: "insert-raw", target: c.id, where: "end" }) }]),
+      { sep: true },
+      ...(c.raw ? [] : [{ label: t("Add an epigraph"), action: () => structure({ kind: "insert-epigraph", target: c.id }) }]),
+      { label: t("Insert an epigraph before"), action: () => structure({ kind: "insert-epigraph-chapter", target: c.id, where: "before" }) },
       { sep: true },
       { label: t("Cut"), action: () => onCopy(true, "chapter", c.id) },
       { label: t("Copy"), action: () => onCopy(false, "chapter", c.id) },
@@ -228,6 +233,7 @@
     doc.select(sceneId);
     const onAsterism = isAsterism(doc.findScene(sceneId) ?? {});
     const onRaw = isRaw(doc.findScene(sceneId) ?? {});
+    const onEpigraph = isEpigraph(doc.findScene(sceneId) ?? {});
     const items: MenuEntry[] = [
       { label: t("Insert a scene before"), action: () => structure({ kind: "insert-scene", target: sceneId, where: "before" }) },
       { label: t("Insert a scene after"), action: () => structure({ kind: "insert-scene", target: sceneId, where: "after" }) },
@@ -252,7 +258,7 @@
       { label: t("Copy"), action: () => onCopy(false, "scene", sceneId) },
       { label: t("Paste"), disabled: !doc.clipboard, action: () => onPaste(sceneId) },
       { sep: true },
-      { label: t("Rename"), disabled: onAsterism || onRaw, action: () => rename(sceneId) },
+      { label: t("Rename"), disabled: onAsterism || onRaw || onEpigraph, action: () => rename(sceneId) },
       { sep: true },
       { label: t("Delete"), danger: true, action: () => structure({ kind: "delete", id: sceneId }) }
     ];
@@ -429,7 +435,7 @@
             onblur={(e) => endRename(c.id, e.currentTarget.value)}
           />
         {:else}
-          <span class="name">{doc.chapterTitle(c)}</span>
+          {#if c.raw && isEpigraph(c.scenes[0] ?? {})}<span class="epi-icon"><Icon name="quote" size={13} /></span>{/if}<span class="name">{doc.chapterTitle(c)}</span>
         {/if}
         {#if c.raw}
           {#if c.scenes.some((x) => x.id === bookmark.place?.sceneId)}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="target" size={13} /></button>{/if}
@@ -451,7 +457,7 @@
             <div
               class="row scene"
               class:asterism={isAsterism(s)}
-              class:rawtext={isRaw(s)}
+              class:rawtext={isUntitled(s)}
               class:current={doc.currentSceneId === s.id}
               class:reading={doc.readingId === s.id && !doc.readingPinned}
               class:selected={doc.selectedId === s.id}
@@ -470,8 +476,8 @@
             >
               {#if isAsterism(s)}
                 <span class="name">*</span>
-              {:else if isRaw(s)}
-                <span class="name">{excerpt(s.paragraphs) || t("Raw text")}</span>
+              {:else if isUntitled(s)}
+                {#if isEpigraph(s)}<span class="epi-icon"><Icon name="quote" size={13} /></span>{/if}<span class="name">{excerpt(s.paragraphs) || (isEpigraph(s) ? t("Epigraph") : t("Raw text"))}</span>
                 {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="target" size={13} /></button>{/if}
                 {#if counters.shown.notes && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
                 {#if counters.shown.search && search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
@@ -586,6 +592,13 @@
   .row.rawtext .name {
     color: var(--faint);
     font-style: italic;
+  }
+  /* the quotation mark of an epigraph (B57), before its first words */
+  .epi-icon {
+    display: inline-flex;
+    flex: none;
+    margin-right: 5px;
+    color: var(--faint);
   }
   .row.chapter.rawtext .name {
     font-weight: 400; /* a raw text between chapters is not a chapter: no chapter weight */

@@ -27,7 +27,7 @@ function units(chapters: Chapter[], projectTitle: string, chapterTitles: boolean
     c.scenes.forEach((s, i) => {
       if (i === 0 && chapterTitles && !c.raw && c.name) out.push({ origin: { title: "chapter", sceneId: s.id }, text: c.name });
       if (isAsterism(s)) return;
-      if (s.kind !== "raw") out.push({ origin: { title: "scene", sceneId: s.id }, text: s.title });
+      if (s.kind !== "raw" && s.kind !== "epigraph") out.push({ origin: { title: "scene", sceneId: s.id }, text: s.title });
       s.paragraphs.forEach((p, block) => out.push({ origin: { sceneId: s.id, block }, text: blockText(p) }));
     });
   }

@@ -26,7 +26,7 @@
     const chapter = doc.chapterOf(place.sceneId);
     const head = chapter && !doc.hideChapters ? `${doc.chapterLabel(chapter.id)} · ` : "";
     // (a raw text has no title and no number)
-    const label = scene.kind === "raw" ? head + t("Raw text") : head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
+    const label = scene.kind === "raw" ? head + t("Raw text") : scene.kind === "epigraph" ? head + t("Epigraph") : head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
     // a modification in a footnote says which note
     if (place.title === "project") return t("Title of the project");
     if (place.title) return `${label} · ${t("Title")}`;

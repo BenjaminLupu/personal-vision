@@ -1289,11 +1289,11 @@ msgstr "Le projet a été créé, mais il n’a pas pu être ouvert."
 msgid "the file is not valid YAML ({detail})"
 msgstr "le fichier n’est pas du YAML valide ({detail})"
 
-msgid "the file must list roles: project-title, chapter, chapter-title, scene, asterism"
-msgstr "le fichier doit lister des rôles : project-title, chapter, chapter-title, scene, asterism"
+msgid "the file must list roles: project-title, chapter, chapter-title, scene, asterism, epigraph"
+msgstr "le fichier doit lister des rôles : project-title, chapter, chapter-title, scene, asterism, epigraph"
 
-msgid "“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism)"
-msgstr "« {key} » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism)"
+msgid "“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism, epigraph)"
+msgstr "« {key} » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism, epigraph)"
 
 msgid "the style “{name}” is both {first} and {second}"
 msgstr "le style « {name} » est à la fois {first} et {second}"
@@ -1945,3 +1945,41 @@ msgstr "Guillemet ouvrant (et une espace)"
 
 msgid "Closing guillemet (and a space)"
 msgstr "Guillemet fermant (et une espace)"
+
+msgid "Epigraph"
+msgstr "Épigraphe"
+
+msgid "Add an epigraph"
+msgstr "Ajouter une épigraphe"
+
+msgid "Insert an epigraph before"
+msgstr "Insérer une épigraphe avant"
+
+msgid "An epigraph needs a chapter."
+msgstr "Une épigraphe a besoin d’un chapitre."
+
+msgid "There is already an epigraph here."
+msgstr "Il y a déjà une épigraphe ici."
+
+msgid "An asterism cannot be put in an epigraph."
+msgstr "On ne peut pas mettre un astérisme dans une épigraphe."
+
+msgid "Delete the epigraph “{title}”?\n\nIts text will be kept in resources/little-darlings/."
+msgstr "Supprimer l’épigraphe « {title} » ?\n\nSon texte sera conservé dans resources/little-darlings/."
+
+msgid "Delete the empty epigraph?"
+msgstr "Supprimer l’épigraphe vide ?"
+
+msgid "Delete the epigraph"
+msgstr "Supprimer l’épigraphe"
+
+msgid "epigraph"
+msgstr "épigraphe"
+
+msgid "an epigraph (leave empty: the style “Epigraph” of the export, a narrow block at the right)"
+msgstr "une épigraphe (laisser vide : le style « Epigraph » de l’export, un bloc étroit à droite)"
+
+msgid "{n} epigraph"
+msgid_plural "{n} epigraphs"
+msgstr[0] "{n} épigraphe"
+msgstr[1] "{n} épigraphes"

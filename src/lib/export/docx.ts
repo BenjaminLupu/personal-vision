@@ -3,7 +3,7 @@
 // Normal for the text, an asterism as a centred "*". Pure: it takes the novel and says what the file holds.
 import { parseInline } from "$lib/project/inline";
 import { bareLabel, chapterWord, prefixFor, type Numbering } from "$lib/project/styles";
-import { isAsterism, isRaw } from "$lib/project/scenes";
+import { isAsterism, isEpigraph, isUntitled } from "$lib/project/scenes";
 import { isListItem, listItemText } from "$lib/project/paragraphs";
 import type { Note } from "$lib/project/notes";
 import { DEFAULT_TITLE } from "$lib/project/markdown";
@@ -182,8 +182,8 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
         push(tpl?.asterism ? { style: tpl.asterism, runs: plain("*") } : { style: tpl ? tpl.text : "Normal", center: true, runs: plain("*") });
         return;
       }
-      // a raw text has no title and no number: its paragraphs follow what comes before it
-      if (!isRaw(scene)) {
+      // a raw text and an epigraph have no title and no number: their paragraphs follow what comes before them
+      if (!isUntitled(scene)) {
         sceneNumber++;
         if (tpl?.scene && tpl.sceneNumbered) {
           // Word numbers the scene by its style: the paragraph holds its title only (a scene without a title: nothing)
@@ -199,7 +199,8 @@ export function buildExport(input: ExportInput, author = "", language = "fr-FR")
       scene.paragraphs.forEach((paragraph, paragraphIndex) => {
         const at = { chapter: index, scene: sceneIndex, paragraph: paragraphIndex };
         const block = paragraphBlock(paragraph, numberOf);
-        if (block) push({ ...styled(block), at });
+        // an epigraph (B57) is written in the style of its own: the template's when it has one, else our "Epigraph" (a narrow block at the right)
+        if (block) push({ ...(isEpigraph(scene) && block.style === "Normal" && !block.bullet ? { ...block, style: tpl?.epigraph ?? "Epigraph" } : styled(block)), at });
       });
     });
   });

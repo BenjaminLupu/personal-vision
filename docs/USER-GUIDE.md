@@ -108,7 +108,7 @@ What you see, from top to bottom:
 
 - **The project title** (first line, in bold). Click it to go to the top of the page and edit the title.
 - **Chapters and scenes.** Click any of them and the page jumps there instantly, with the cursor at the beginning. A small dot marks the scene where your cursor is; a light grey band follows the place you are *reading* as you scroll.
-- **Asterisms** appear as a centred "\*" between two scenes, and **raw texts** (text not yet placed in a scene; see [2.3](#23-asterisms-raw-texts-footnotes-and-lists)) as a line of grey italics with their first words.
+- **Epigraphs** appear as a line with quotation marks and their first words in grey italics (see [2.3](#23-asterisms-raw-texts-footnotes-and-lists)). **Asterisms** appear as a centred "\*" between two scenes, and **raw texts** (text not yet placed in a scene; see [2.3](#23-asterisms-raw-texts-footnotes-and-lists)) as a line of grey italics with their first words.
 - **Counters** (the coloured pills on the right of a scene): the number of notes (purple), proposed changes (blue), comments (amber) and search results (yellow) in that scene. Clicking a pill takes you to the first one. Which counters are shown is chosen with the **Counters** menu at the foot of the panel:
 
 ![The Counters menu](images/navigation-counters.png)
@@ -150,7 +150,7 @@ The right panel has a column of seven icons. Each opens a tab; only one is visib
 | Icon           | Tab              | What it is for                                                                                                                                           |
 | -------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Open book      | **Project**      | Settings of the current project: language, spell checking, chapters, Word template.                                                                      |
-| **T**          | **Formatting**   | Bold, italic, and the structure buttons (asterism, footnote, bullet list, new scene/chapter, raw text).                                                  |
+| **T**          | **Formatting**   | Bold, italic, and the structure buttons (asterism, footnote, bullet list, new scene/chapter, epigraph, raw text).                                                  |
 | Magnifier      | **Find/replace** | Search and replace across the whole book.                                                                                                                |
 | Annotated page | **Changes**      | Proposed changes from Claude, from a Word reviewer, and from yourself — and the **Propose changes** switch. A dot on the icon says that this mode is on. |
 | Speech bubble  | **Comments**     | Read, write and answer comments.                                                                                                                         |
@@ -165,7 +165,7 @@ Here are the first two, which you will use most:
 
 ![The Formatting tab](images/tab-formatting.png)
 
-*Figure 8 — The Formatting tab: the Bold, Italic, Superscript, Scream and Lower the voice buttons, then the Special characters palette (capitals with accents, Ç, œ and Œ, dashes and guillemets) with a reminder of the keyboard rules, then the Structure buttons: asterism (\*), footnote (¹), bulleted list, "Sc" (start a scene here), "Ch" (start a chapter here), and "Add a raw text" (dotted square).*
+*Figure 8 — The Formatting tab: the Bold, Italic, Superscript, Scream and Lower the voice buttons, then the Special characters palette (capitals with accents, Ç, œ and Œ, dashes and guillemets) with a reminder of the keyboard rules, then the Structure buttons: asterism (\*), footnote (¹), bulleted list, "Sc" (start a scene here), "Ch" (start a chapter here), "Epigraph" (quotation marks), and "Add a raw text" (dotted square).*
 
 The other tabs are described with their features: Find/replace in [section 3](#3-main-feature-searching-and-replacing), Comments in [section 4](#4-main-feature-comments), Changes and Claude in [section 5](#5-main-feature-revising--claude-word-reviewers-and-yourself), Notes in [2.3](#23-asterisms-raw-texts-footnotes-and-lists).
 
@@ -267,11 +267,23 @@ All of these live in the **Structure** section of the **Formatting** tab. They a
 
 **Raw text** (button **Add a raw text**, dotted square). A raw text is text that is **not yet in any chapter or scene**: no title, no number, shown in a frame of short dashes with square corners. Use it for notes to yourself, for material you will place later, or for what an import could not classify. You can move it, delete it, or turn it into a scene or a chapter. At the cursor inside a raw text, **Sc** ("start a scene here") and **Ch** ("start a chapter here") split the text: what comes before stays raw text, what comes after becomes the scene or chapter. A raw text counts in the character totals and is searched; it is exported to Word without a title.
 
+**Epigraph** (button **Epigraph**, quotation marks). An epigraph is a short quotation at the head of a chapter or of the book, for example the extract of an imaginary book with its fictitious reference. It is an element of its own, like a raw text: **no title, no number**, so the numbers of the scenes do not change.
+
+![An epigraph at the head of a chapter](images/epigraph.png)
+
+*Figure 12 — An epigraph at the head of a chapter: a block of half the width of the text, at the right, with a faint quotation mark beside it. The second paragraph (the reference) was put in italics by hand.*
+
+- **The button** puts an empty epigraph at the **head of the chapter where the cursor is**, before its first scene, and the cursor goes into it. When the chapter has one already, the cursor goes to it. There is no automatic style: italics, bold and the line of the reference are yours, as in any paragraph (a new paragraph with Enter; a line break with Shift+Enter).
+- **The head of the book**: right-click the first chapter in the navigation panel and choose **Insert an epigraph before**; it is then a file of its own, before the first chapter. The same menu has **Add an epigraph** (at the head of this chapter).
+- **On the page**, the block has half the width of the text and sits at the right, the text aligned on its left edge, with no indent of the first line. The faint quotation mark in the margin only tells you it is an epigraph (it has no tooltip and does nothing when clicked, it is not written in Word).
+- **In the navigation panel** it is a line with quotation marks and its first words in grey italics. You can drag it, cut, copy, paste, delete it (its text is then kept in `resources/little-darlings/`) and comment it like a scene, but not rename it (no title) or put an asterism in it.
+- **It counts** in the totals of characters and words, and is searched. In Word it is written in a paragraph style **Epigraph** (see [6.1](#61-exporting-to-word) and [6.3](#63-importing-a-word-document)).
+
 ### 2.4 Organising the book from the navigation panel
 
 **The navigation panel is where the structure is managed.** There is no way to turn a line of text into a title: you create chapters and scenes with the menu, and write inside them.
 
-Right-click a **chapter** for: **Insert a chapter before / after**, **Add a scene**, **Insert an asterism / a raw text**, **Cut**, **Copy**, **Paste**, **Rename**, **Delete**. Right-click a **scene** for the same operations at scene level (**Insert a scene before / after**…). A raw text offers **Turn into a scene** and **Turn into a chapter**. Right-clicking the blank part of the panel opens a menu to add a chapter or a scene.
+Right-click a **chapter** for: **Insert a chapter before / after**, **Add a scene**, **Insert an asterism / a raw text**, **Add an epigraph** (at the head of the chapter), **Insert an epigraph before** (the epigraph of the book, when it is the first chapter), **Cut**, **Copy**, **Paste**, **Rename**, **Delete**. Right-click a **scene** for the same operations at scene level (**Insert a scene before / after**…). A raw text offers **Turn into a scene** and **Turn into a chapter**. Right-clicking the blank part of the panel opens a menu to add a chapter or a scene.
 
 - **Insert**: a new chapter arrives with a scene "…" and your cursor in it; a new scene is titled "…".
 - **Rename**: the line becomes an input field right there; Enter validates, Esc cancels, an empty title becomes "…". The file name of a chapter does not change when you rename its title (only its numeric prefix follows its position).
@@ -290,7 +302,7 @@ Open the **Find/replace** tab (magnifier), or press **Ctrl+F**. If text is selec
 
 ![The Find/replace tab, searching for "mule"](images/tab-search.png)
 
-*Figure 12 — The Find/replace tab. Search settings above, results below.*
+*Figure 13 — The Find/replace tab. Search settings above, results below.*
 
 **Search settings**
 
@@ -322,7 +334,7 @@ Comments work like those of Word: they are attached to words, can be answered, a
 
 ![The Comments tab showing one comment and its reply](images/tab-comments.png)
 
-*Figure 13 — The Comments tab shows one comment at a time, with its reply and a box to answer.*
+*Figure 14 — The Comments tab shows one comment at a time, with its reply and a box to answer.*
 
 **Write a comment.** Select some words (or just put the cursor in a word) and do one of:
 
@@ -359,7 +371,7 @@ PersonalVision has one idea for revision, borrowed from "Track Changes": **nothi
 
 ![The Changes tab showing a proposal from Claude](images/tab-changes.png)
 
-*Figure 14 — The Changes tab. A proposal shows the text **Before** (struck, red) and **After** (green), the reason given, and the Accept/Refuse buttons.*
+*Figure 15 — The Changes tab. A proposal shows the text **Before** (struck, red) and **After** (green), the reason given, and the Accept/Refuse buttons.*
 
 - The switch at the top, **Propose changes**, is explained in [5.4](#54-propose-changes-revising-your-own-text).
 - Below, **Proposed changes**: who proposed (e.g. "By Claude (PersonalVision skill)", "By Alex Morgan (PersonalVision)", "By Marie (Word)"), how long ago, and the counter "1 of 3 changes" with previous/next arrows. Moving through them takes the page to each one.
@@ -371,7 +383,7 @@ PersonalVision has one idea for revision, borrowed from "Track Changes": **nothi
 
 ![A proposed change in the text with its Accept and Refuse buttons](images/changes-in-text.png)
 
-*Figure 15 — Hovering a proposed change in the page.*
+*Figure 16 — Hovering a proposed change in the page.*
 
 In the navigation panel, a **blue pill** counts the pending changes of each scene (turn it on in the Counters menu).
 
@@ -397,7 +409,7 @@ Claude is the AI assistant from Anthropic. PersonalVision does not contain it, h
 
 ![The Claude tab](images/tab-claude.png)
 
-*Figure 16 — The Claude tab: state, project folder, and the skill to import into Claude Desktop.*
+*Figure 17 — The Claude tab: state, project folder, and the skill to import into Claude Desktop.*
 
 1. In the **Claude** tab, click **Save the skill for Claude Desktop…** and save the file `personalvision-skill.zip`.
 2. In Claude Desktop, go to **Settings › Features › Skills** and import that file.
@@ -411,7 +423,7 @@ Claude is the AI assistant from Anthropic. PersonalVision does not contain it, h
 
 ![The page while Claude works: banner, Read-only in the title bar, and the Claude tab](images/claude-working.png)
 
-*Figure 17 — While Claude works: the blue banner with "Take back control", "Read-only" in the title bar, and the Claude tab showing the task and the time elapsed.*
+*Figure 18 — While Claude works: the blue banner with "Take back control", "Read-only" in the title bar, and the Claude tab showing the task and the time elapsed.*
 
 **When Claude has finished**, the lock lifts, the **Changes** tab opens by itself with a message ("Claude has finished: 12 changes to review"), and the page goes to the first proposal. Review them as in [5.1](#51-the-changes-tab).
 
@@ -425,7 +437,7 @@ Turn on the **Propose changes** switch at the top of the **Changes** tab to revi
 
 ![The Changes tab with Propose changes on: the icon of the tab carries a dot](images/revise-mode.png)
 
-*Figure 18 — With the mode on, the tab icon carries a small blue dot. This proposal is a sentence typed while the mode was on.*
+*Figure 19 — With the mode on, the tab icon carries a small blue dot. This proposal is a sentence typed while the mode was on.*
 
 - **Off by default.** The state of the switch is remembered **for each project, on this computer**. It is greyed while Claude is working.
 - **On:** what you type does **not** change the chapter files. The editor shows your typing, and the files keep the original text; the *difference*, word by word, becomes proposals ("By *your name* (PersonalVision)"), shown in green (added) and red-struck (removed) in the page. A paragraph you add is green; a paragraph you remove stays, struck through. Ctrl+Z undoes your typing and updates the proposal.
@@ -454,7 +466,7 @@ If a reviewer (an editor, a co-author) works on a Word export of your book using
 
 ![The export window](images/export-dialog.png)
 
-*Figure 19 — The export window.*
+*Figure 20 — The export window.*
 
 - **Include the comments** — each comment becomes a Word margin comment ([section 4](#4-main-feature-comments)).
 - **Include the waiting proposals as tracked changes** — each proposal becomes a real tracked change (insertion, deletion), signed with its author and date; reasons can be put in comments (**Put the reasons in comments**). One box per source lets you choose which to include: Claude's, a Word reviewer's, or your own. *Your text itself is not changed by this.*
@@ -463,7 +475,7 @@ What the exported document looks like (default settings):
 
 - **A4 pages, 2.5 cm margins**, Word's classic styles — **Title**, **Heading 1** for chapters, **Heading 2** for scenes, **Normal** for the text — with the automatic numbers already written in the headings ("Chapter 3 – The Harbour", "-12- Arrival").
 - **No page break**: the title of the book (when it has one) comes first, the first chapter follows it, and every chapter follows the previous one on the same page. The **page number is centred** in the footer (a Word field that Word keeps up to date). A style of your own template may still ask for a page break before the chapters: that is then done in the template.
-- **Bold, italic, superscript, scream and lowered voice** kept (a real superscript in Word; a scream is "All caps", a lowered voice a smaller size for each step); asterisms as a centred "\*"; empty paragraphs kept; bullet lists as real Word lists; **footnotes as real footnotes** at the bottom of the page, numbered by Word.
+- **Bold, italic, superscript, scream and lowered voice** kept (a real superscript in Word; a scream is "All caps", a lowered voice a smaller size for each step); asterisms as a centred "\*"; **epigraphs** in a paragraph style **Epigraph** (a block of half the width of the text, at the right); empty paragraphs kept; bullet lists as real Word lists; **footnotes as real footnotes** at the bottom of the page, numbered by Word.
 - Options of the Project tab apply: with **Chapter title** off, the heading carries only "Chapter *n*"; with **No chapters**, no chapter headings.
 - The export includes your typing that is **not yet saved**.
 - The suggested name is "*Book title (or folder name)* - *date*.docx". When it is done, the message at the bottom of the window has a link that opens the file in Word.
@@ -473,7 +485,7 @@ What the exported document looks like (default settings):
 If you want the exported book to follow the look of one of your own Word documents:
 
 1. Open the **Project** tab, in the **Word export** section, and click **Choose…** to pick a `.docx` template.
-2. A copy is kept inside the project (`resources/export-template.docx`, so it travels with the project through OneDrive), and a file `resources/export-styles.yaml` is written, saying which style of your template is used for each part: the book title, chapters, scenes, text, asterisms, bullets, footnote text and footnote call. You can correct it by hand.
+2. A copy is kept inside the project (`resources/export-template.docx`, so it travels with the project through OneDrive), and a file `resources/export-styles.yaml` is written, saying which style of your template is used for each part: the book title, chapters, scenes, text, asterisms, epigraphs, bullets, footnote text and footnote call. You can correct it by hand.
 3. The export now uses **the styles** of the template; Word does the numbering through those styles, so the numbers are *not* typed into the text. Styles the template lacks are replaced by the text style and listed in a message at the end of the export. **Replace…** and **Remove** are in the same section.
 
 Only styles (with their numbering and theme) are taken from the template: **page size, margins, headers, footers and title pages of the template are not**.
@@ -484,7 +496,7 @@ Only styles (with their numbering and theme) are taken from the template: **page
 
 ![The import window](images/import-dialog.png)
 
-*Figure 20 — The import window.*
+*Figure 21 — The import window.*
 
 You choose:
 
@@ -498,6 +510,7 @@ You choose:
 - By default, the style **Title** becomes the book title, **Heading 1** the chapters, **Heading 2** the scenes. If the document has only Heading 2 and no Heading 1, the project is created *without chapters* (a short story).
 - **Bold, italic and superscript**, **footnotes** (end-notes become footnotes), **capitals and smaller sizes** read as a scream and a lowered voice — **only in a line of dialogue** (a line that starts with a dash): elsewhere they are plain text, and the report says how many passages were left as they are, **bulleted lists**, and the **comments** with their replies.
 - A paragraph made only of asterisks is an **asterism**; several empty paragraphs in a row become one.
+- A paragraph in a style named **Epigraph** or **Épigraphe** is an **epigraph** (consecutive paragraphs are one epigraph); before the first chapter, it is the epigraph of the book. Another style name can be given in the file of correspondence (see below).
 - The numbers written in your Word headings are removed; PersonalVision numbers them itself.
 - Everything the import cannot place in a chapter (text before the first chapter, for instance) becomes **raw text**. A Word with no usable headings becomes one big raw text that you can then split with **Sc** and **Ch**.
 
@@ -512,7 +525,7 @@ scene: ["Heading 2"]
 asterism: ["Asterisk"]
 ```
 
-The keys are in English; the style names are the ones Word shows. Several styles can be listed for one role. A fifth optional role, `chapter-title`, handles a chapter title written on a line of its own, after an empty numbered chapter paragraph.
+The keys are in English; the style names are the ones Word shows. Several styles can be listed for one role. A fifth optional role, `chapter-title`, handles a chapter title written on a line of its own, after an empty numbered chapter paragraph. A sixth, `epigraph`, names the style of the epigraphs when it is not Epigraph or Épigraphe.
 
 **The import report**: a window at the end of the import, also saved in the project as `resources/import.md`. It gives the numbers of chapters, scenes, asterisms, raw texts, list items, notes, comments and pending changes created, and everything that was left out, with counts. **Try an import on a copy and read the report.**
 
@@ -573,7 +586,7 @@ A double-click in the **left margin** of the page, beside a line, drops a small 
 
 ![The marker, a target in the left margin beside a line](images/marker.png)
 
-*Figure 21 — The marker, in the left margin.*
+*Figure 22 — The marker, in the left margin.*
 
 - **There is one marker at a time**: a new double-click moves it. Double-click the target to remove it. It is pale blue in the text, and turns darker under the pointer (clearer in the dark theme).
 - **It follows the text** as you write, and disappears if the character it sits on is erased (it comes back with Ctrl+Z).
@@ -599,7 +612,7 @@ A double-click in the **left margin** of the page, beside a line, drops a small 
 
 ![The Settings window](images/settings-dialog.png)
 
-*Figure 22 — Settings: your name, and the language of the interface.*
+*Figure 23 — Settings: your name, and the language of the interface.*
 
 - **Author** — your name. It is written in the properties of the Word files you export, and it signs your comments and your proposals ("*Name* (PersonalVision)"). If it is empty when you write a first comment, you are asked for it.
 - **Interface language** — **English** or **Français**; the change is immediate. At the very first launch, PersonalVision uses French if your system's first language is French, English otherwise.
@@ -677,6 +690,7 @@ the-salt-road/
 | `- item` lines, with no blank line between them             | A bulleted list.                                   |
 | `&nbsp;` alone on a line                                    | An empty paragraph.                                |
 | `<!-- raw -->`                                              | The start of a raw text.                           |
+| `<!-- epigraph -->`                                         | The start of an epigraph.                          |
 
 Special characters typed in the text (`*`, `_`, `[`, `<`…) are written with a backslash in front in the file (for example `\<`); this is standard Markdown, and you only ever see it if you open a file in another editor.
 

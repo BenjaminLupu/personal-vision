@@ -143,7 +143,7 @@ function sceneLabel(chapters: ProjectChapter[], chapter: number, scene: number):
       n++;
       if (c === chapter && s === scene) {
         // a raw text has no title: it is the nth raw text of its chapter file
-        if (chapters[c].scenes[s].kind === "raw") return rawLabel(chapters[c].scenes.slice(0, s + 1).filter((x) => x.kind === "raw").length);
+        if (chapters[c].scenes[s].kind === "raw" || chapters[c].scenes[s].kind === "epigraph") return rawLabel(chapters[c].scenes.slice(0, s + 1).filter((x) => x.kind === "raw" || x.kind === "epigraph").length);
         return `-${n}- ${chapters[c].scenes[s].title}`;
       }
     }

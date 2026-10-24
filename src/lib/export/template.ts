@@ -9,7 +9,7 @@ import { canonicalStyle } from "$lib/import/styleMap";
 /** A style of the template, as the backend lists them. */
 export type TemplateStyle = { id: string; name: string; kind: string; basedOn?: string | null; numbered: boolean };
 
-export const ROLES = ["title", "chapter", "chapter-title", "scene", "text", "asterism", "bullet", "footnote-text", "footnote-reference"] as const;
+export const ROLES = ["title", "chapter", "chapter-title", "scene", "text", "asterism", "epigraph", "bullet", "footnote-text", "footnote-reference"] as const;
 export type Role = (typeof ROLES)[number];
 export type Roles = Partial<Record<Role, string>>;
 
@@ -21,6 +21,8 @@ export type ResolvedTemplate = {
   scene?: string;
   text: string;
   asterism?: string;
+  /** The style of the epigraphs (else the export's own "Epigraph"). */
+  epigraph?: string;
   bullet?: string;
   /** The style of the bullets carries a list (else the paragraph carries a list of the export's own). */
   bulletNumbered: boolean;
@@ -99,6 +101,7 @@ export function guessRoles(styles: TemplateStyle[]): Roles {
   set("scene", scene ?? named("heading 2"));
   set("text", named("normal") ?? para[0]);
   set("asterism", named("astérisme", "asterisme", "asterism", "séparateur", "separator", "scene break"));
+  set("epigraph", named("épigraphe", "epigraphe", "epigraph"));
   set("bullet", named("list bullet") ?? named("list paragraph")); // (a list style of its own first)
   set("footnote-text", named("footnote text"));
   set("footnote-reference", styles.find((s) => s.kind === "character" && canon(s.name) === "footnote reference"));
@@ -132,6 +135,7 @@ export function serializeRoles(roles: Roles, source: string): string {
     scene: t("a scene: its title"),
     text: t("the paragraphs of the text"),
     asterism: t("the asterism between two scenes (leave empty: centred text)"),
+    epigraph: t("an epigraph (leave empty: the style “Epigraph” of the export, a narrow block at the right)"),
     bullet: t("an item of a list of bullets"),
     "footnote-text": t("the text of a footnote"),
     "footnote-reference": t("the number of a footnote call")
@@ -171,6 +175,7 @@ export function resolveTemplate(styles: TemplateStyle[], roles: Roles): { templa
     scene: byRole.scene?.id,
     text: byRole.text?.id ?? defaultText?.id ?? "Normal",
     asterism: byRole.asterism?.id,
+    epigraph: byRole.epigraph?.id,
     bullet: byRole.bullet?.id,
     bulletNumbered: !!byRole.bullet?.numbered,
     footnoteText: byRole["footnote-text"]?.id ?? "FootnoteText",
@@ -191,6 +196,7 @@ export function conformance(report: TemplateReport): string[] {
     scene: t("scene"),
     text: t("text"),
     asterism: t("asterism"),
+    epigraph: t("epigraph"),
     bullet: t("list item"),
     "footnote-text": t("text of a footnote"),
     "footnote-reference": t("number of a footnote call")

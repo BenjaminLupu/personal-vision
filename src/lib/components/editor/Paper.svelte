@@ -13,7 +13,8 @@
   import { recent } from "$lib/stores/recent.svelte";
   import { splitPath } from "$lib/project/recent";
   import { runStructure } from "$lib/project/structure";
-  import { isAsterism, isRaw } from "$lib/project/scenes";
+  import { isAsterism, isEpigraph, isRaw } from "$lib/project/scenes";
+  import Icon from "$lib/components/Icon.svelte";
   import { marginClick, marginPoint } from "$lib/editor/marginClick";
   import { placeBookmark } from "$lib/bookmark/place";
   import { exchange } from "$lib/stores/exchange.svelte";
@@ -229,7 +230,8 @@
       </div>
     {/if}
     {#each mountedChapters as c, ci (c.id)}
-      {#if ci > 0}<hr class="chapter-break" />{/if}
+      <!-- (no rule between the epigraph of the book and the first chapter) -->
+      {#if ci > 0 && !(mountedChapters[ci - 1].raw && isEpigraph(mountedChapters[ci - 1].scenes[0] ?? {}))}<hr class="chapter-break" />{/if}
       {#if !doc.hideChapters && !c.raw}
       {@const tc = exchange.titleChange("chapter", c.id)}
       <h1 id="ch-{c.id}" class:chg-title={!!tc} data-chg={tc?.key}>
@@ -261,6 +263,15 @@
             <button class="round-btn xs reject asterism-x" disabled={exchange.locked} title={t("Remove the asterism")} aria-label={t("Remove the asterism")} onclick={() => void runStructure({ kind: "delete", id: s.id })}>
               <ActionIcon name="trash" size={13} />
             </button>
+          </div>
+        {:else if isEpigraph(s)}
+          <!-- an epigraph (B57): a short quotation at the head of a chapter or of the book; no title, no number; a narrow block at the right of the page,
+               with a faint quotation mark beside it (it is not part of the text: it is not written in Word) -->
+          <div class="epigraph" id="sc-{s.id}">
+            <span class="epigraph-mark" aria-hidden="true"><Icon name="quote" size={14} /></span>
+            {#key `${s.id}:${c.rev ?? 0}:${s.rev ?? 0}:${revise.stamp(s.id)}`}
+              <div class="body"><SceneEditor sceneId={s.id} blocks={revise.blocksFor(s)} /></div>
+            {/key}
           </div>
         {:else if isRaw(s)}
           <!-- a raw text (B27): text that is not in a chapter or a scene yet; no title, no number, only a thin dashed line around it -->
@@ -429,6 +440,26 @@
     stroke: color-mix(in srgb, var(--faint) 65%, var(--paper));
     stroke-width: 1px;
     stroke-dasharray: 4 3;
+  }
+  /* an epigraph (B57): half of the width of the text, at the right; the text keeps the size and the alignment of the other paragraphs */
+  .epigraph {
+    position: relative;
+    width: 50%;
+    margin: 6px 0 26px auto;
+  }
+  /* (a narrow block has no first-line indent) */
+  .epigraph :global(.scene-editor .ProseMirror p) {
+    text-indent: 0;
+  }
+  .epigraph-mark {
+    position: absolute;
+    left: -24px;
+    top: 0.4em;
+    line-height: 0;
+    color: var(--faint);
+    opacity: 0.75;
+    pointer-events: none;
+    user-select: none;
   }
   .asterism {
     position: relative;

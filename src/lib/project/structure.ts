@@ -13,7 +13,7 @@ import { exchange, lockedMessage } from "$lib/stores/exchange.svelte";
 import { comments } from "$lib/stores/comments.svelte";
 import { planStructure, sceneHasText, type Op } from "./plan";
 import { archiveWords, newChapterSlug } from "./styles";
-import { excerpt, isAsterism, isRaw } from "./scenes";
+import { excerpt, isAsterism, isEpigraph, isRaw } from "./scenes";
 import * as api from "./api";
 
 let busy = false;
@@ -28,6 +28,14 @@ function confirmationFor(id: string): { message: string; label: string } {
         ? t("Delete the raw text “{title}”?\n\nIts text will be kept in resources/little-darlings/.", { title: excerpt(rawScene.paragraphs, 40) })
         : t("Delete the empty raw text?"),
       label: t("Delete the raw text")
+    };
+  }
+  if (rawScene && isEpigraph(rawScene)) {
+    return {
+      message: sceneHasText(rawScene)
+        ? t("Delete the epigraph “{title}”?\n\nIts text will be kept in resources/little-darlings/.", { title: excerpt(rawScene.paragraphs, 40) })
+        : t("Delete the empty epigraph?"),
+      label: t("Delete the epigraph")
     };
   }
   if (chapter) {

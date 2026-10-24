@@ -139,7 +139,11 @@ fn default_language() -> String {
     "fr-FR".into()
 }
 
-const STYLES: [&str; 9] = ["Normal", "Title", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6", "ListParagraph"];
+const STYLES: [&str; 10] = ["Normal", "Title", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6", "ListParagraph", "Epigraph"];
+
+/// The style of an epigraph (B57): a narrow block at the right, half of the width of the text (the page of the export is A4 with margins of
+/// 2.5 cm: 9072 twips of text, so 4536 of indent leave 4536), the text aligned on its left edge.
+const EPIGRAPH_STYLE: &str = "<w:style w:type=\"paragraph\" w:styleId=\"Epigraph\"><w:name w:val=\"Epigraph\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"29\"/><w:qFormat/><w:pPr><w:spacing w:before=\"120\" w:after=\"360\"/><w:ind w:left=\"4536\"/></w:pPr></w:style>";
 
 /// The numbering of our bullets when the template has no list of its own for them (ids that cannot meet the template's).
 const OWN_LIST: u32 = 9001;
@@ -375,6 +379,7 @@ const SETTINGS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"ye
 fn default_definition(id: &str) -> Option<&'static str> {
     match id {
         "ListParagraph" => Some("<w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"34\"/><w:qFormat/><w:pPr><w:ind w:left=\"720\"/><w:contextualSpacing/></w:pPr></w:style>"),
+        "Epigraph" => Some(EPIGRAPH_STYLE),
         "FootnoteText" => Some("<w:style w:type=\"paragraph\" w:styleId=\"FootnoteText\"><w:name w:val=\"footnote text\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"99\"/><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:rPr><w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/></w:rPr></w:style>"),
         "FootnoteReference" => Some("<w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:uiPriority w:val=\"99\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>"),
         _ => None,
@@ -383,12 +388,12 @@ fn default_definition(id: &str) -> Option<&'static str> {
 
 /// The styles and the numbering of the document when the author's template is used: its own `styles.xml` and `numbering.xml`,
 /// with, added, what the document refers to and the template does not have (the notes' styles, our list of bullets).
-fn template_parts(template: &Template, ids: &Ids, bullets: bool, list_paragraph: bool) -> (String, String) {
+fn template_parts(template: &Template, ids: &Ids, bullets: bool, list_paragraph: bool, epigraph: bool) -> (String, String) {
     let mut styles = template.styles_xml.clone();
     let mut missing = String::new();
-    for id in [ids.footnote_text, ids.footnote_reference, "ListParagraph"] {
-        // ("ListParagraph" only when a paragraph of the document refers to it)
-        if id == "ListParagraph" && !list_paragraph {
+    for id in [ids.footnote_text, ids.footnote_reference, "ListParagraph", "Epigraph"] {
+        // ("ListParagraph" and "Epigraph" only when a paragraph of the document refers to them)
+        if (id == "ListParagraph" && !list_paragraph) || (id == "Epigraph" && !epigraph) {
             continue;
         }
         if !template.has(id) {
@@ -441,10 +446,12 @@ fn styles_xml(language: &str) -> String {
 <w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"34\"/><w:qFormat/><w:pPr><w:ind w:left=\"720\"/><w:contextualSpacing/></w:pPr></w:style>\
 <w:style w:type=\"paragraph\" w:styleId=\"FootnoteText\"><w:name w:val=\"footnote text\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"99\"/><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:rPr><w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/></w:rPr></w:style>\
 <w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:uiPriority w:val=\"99\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>\
+{}\
 <w:style w:type=\"paragraph\" w:styleId=\"Title\"><w:name w:val=\"Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"10\"/><w:qFormat/>\
 <w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:contextualSpacing/></w:pPr>\
 <w:rPr><w:rFonts w:ascii=\"Calibri Light\" w:hAnsi=\"Calibri Light\" w:cs=\"Calibri Light\"/><w:spacing w:val=\"-10\"/><w:kern w:val=\"28\"/><w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/></w:rPr></w:style>\
 {}{}{}{}{}{}</w:styles>",
+        EPIGRAPH_STYLE,
         heading(1, "Heading1", "heading 1", 32, "2F5496", 240),
         heading(2, "Heading2", "heading 2", 26, "2F5496", 40),
         heading(3, "Heading3", "heading 3", 24, "1F3763", 40),
@@ -543,7 +550,7 @@ pub fn build(export: &Export, template: Option<&Template>) -> Result<Vec<u8>, Ap
     let mut revision = export.comments.iter().map(|c| c.id).max().map_or(0, |m| m + 1) + 100;
     let document = document_xml(export, &mut revision, &ids)?;
     let (styles, numbering) = match template {
-        Some(t) => template_parts(t, &ids, export.blocks.iter().any(|b| b.bullet), export.blocks.iter().any(|b| b.style == "ListParagraph")),
+        Some(t) => template_parts(t, &ids, export.blocks.iter().any(|b| b.bullet), export.blocks.iter().any(|b| b.style == "ListParagraph"), export.blocks.iter().any(|b| b.style == "Epigraph")),
         None => (styles_xml(&export.language), NUMBERING.to_string()),
     };
     let mut parts = vec![
@@ -621,6 +628,17 @@ mod tests {
         assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/footer1.xml", "word/footnotes.xml", "word/numbering.xml", "word/settings.xml", "word/styles.xml"]);
         assert!(part(&bytes, "docProps/core.xml").contains("<dc:title>Le Grand Jeu</dc:title><dc:creator>Benjamin</dc:creator>"));
         assert!(part(&bytes, "word/styles.xml").contains("w:lang w:val=\"fr-FR\""));
+    }
+
+    #[test]
+    fn an_epigraph_is_written_in_its_own_style_that_is_a_narrow_block_at_the_right() {
+        let blocks = vec![block("Normal", vec![run("Avant.")]), block("Epigraph", vec![run("Une citation.")]), block("Epigraph", vec![run("Un auteur, Un livre")])];
+        let bytes = build_plain(&Export { title: String::new(), author: String::new(), language: "fr-FR".into(), template: None, comments: vec![], blocks, notes: vec![] }).unwrap();
+        let xml = part(&bytes, "word/document.xml");
+        assert_eq!(xml.matches("<w:pStyle w:val=\"Epigraph\"/>").count(), 2);
+        let styles = part(&bytes, "word/styles.xml");
+        // half of the text (9072 twips) is left: the rest is the indent of the style
+        assert!(styles.contains("w:styleId=\"Epigraph\"") && styles.contains("<w:ind w:left=\"4536\"/>"), "{styles}");
     }
 
     #[test]

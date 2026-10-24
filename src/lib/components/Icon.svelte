@@ -22,6 +22,7 @@
   import Dot from "@lucide/svelte/icons/dot";
   import Trash from "@lucide/svelte/icons/trash-2";
   import SquareDashed from "@lucide/svelte/icons/square-dashed";
+  import Quote from "@lucide/svelte/icons/quote";
   import List from "@lucide/svelte/icons/list";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Copy from "@lucide/svelte/icons/copy";
@@ -58,6 +59,7 @@
     dot: Dot,
     trash: Trash,
     raw: SquareDashed,
+    quote: Quote,
     list: List,
     folder: FolderOpen,
     copy: Copy,

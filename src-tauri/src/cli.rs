@@ -215,7 +215,7 @@ pub struct Scene {
     pub number: Option<usize>,
     pub title: String,
     pub asterism: bool,
-    /// A raw text (B27): text without title or number, that proposals cannot be about.
+    /// A raw text (B27) or an epigraph (B57): text without title or number, that proposals cannot be about.
     pub raw: bool,
     pub paragraphs: Vec<String>,
     /// The footnotes of the scene (B11): for each one, the paragraphs of its text.
@@ -318,10 +318,11 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
     }
 
     for line in text.replace("\r\n", "\n").replace('\r', "\n").split('\n') {
-        if line.trim() == "<!-- raw -->" {
+        if line.trim() == "<!-- raw -->" || line.trim() == "<!-- epigraph -->" {
             flush(&mut block, &mut scenes, &mut current, &mut in_note);
             in_note = false;
-            scenes.push(Scene { number: None, title: "[raw text]".into(), asterism: false, raw: true, paragraphs: vec![], notes: vec![] });
+            let title = if line.trim() == "<!-- raw -->" { "[raw text]" } else { "[epigraph]" };
+            scenes.push(Scene { number: None, title: title.into(), asterism: false, raw: true, paragraphs: vec![], notes: vec![] });
             current = Some(scenes.len() - 1);
             continue;
         }
@@ -914,6 +915,16 @@ comments:
         assert_eq!(scenes[0].paragraphs, ["Avant.", "- un", "- deux\nsur deux lignes", "Après."]);
         assert_eq!(block_text("- un *mot*"), "un mot");
         assert_eq!(block_text("\\- pas une puce"), "- pas une puce");
+    }
+
+    #[test]
+    fn an_epigraph_is_read_like_a_raw_text_and_does_not_swallow_the_scene_before_it() {
+        let scenes = parse_scenes("# C\n\n<!-- epigraph -->\n\nUne citation.\n\n## -1- Une\n\nTexte.\n");
+        assert_eq!(scenes.iter().map(|s| (s.title.as_str(), s.raw)).collect::<Vec<_>>(), [("[epigraph]", true), ("Une", false)]);
+        assert_eq!(scenes[0].paragraphs, ["Une citation."]);
+        let alone = parse_scenes("<!-- epigraph -->\n\nTout le texte.\n");
+        assert_eq!(alone.len(), 1);
+        assert!(alone[0].raw);
     }
 
     #[test]

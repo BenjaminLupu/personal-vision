@@ -8,7 +8,7 @@ import { newId, type Chapter, type Scene } from "$lib/stores/document.svelte";
 import { DEFAULT_TITLE } from "./markdown";
 import type { Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
-import { countScenes, excerpt, isAsterism, isRaw } from "./scenes";
+import { countScenes, excerpt, isAsterism, isEpigraph, isRaw } from "./scenes";
 import { callLabels, noteLines, relabel, splitNotes } from "./notes";
 import { blocksToLines } from "./paragraphs";
 
@@ -30,6 +30,9 @@ export type Op =
   // Raw texts (B27): text that is not in a chapter or a scene yet, without title or number.
   | { kind: "insert-raw"; target: string; where: "before" | "after" | "end" } // in a chapter: next to a scene, or at the end of a chapter (`target` is the chapter)
   | { kind: "insert-raw-chapter"; target: string | null; where: "before" | "after" } // between chapters (null target: at the end)
+  // Epigraphs (B57): a short quotation without title or number, at the head of a chapter, or alone in a file before the first chapter (the head of the book).
+  | { kind: "insert-epigraph"; target: string } // at the head of the chapter `target` (before its first scene)
+  | { kind: "insert-epigraph-chapter"; target: string | null; where: "before" | "after" } // between chapters (null target: at the end)
   // A raw text cut at the cursor: what is before stays raw, what is after becomes a scene, or a chapter that takes the
   // rest of the chapter with it. `before` and `after` are the text on each side of the cursor (all of it in `after`
   // to turn a whole raw text into a scene or a chapter).
@@ -59,7 +62,7 @@ export type Plan = {
   createdId?: string;
 };
 
-export type PlanContext = { numbering: Numbering; real: boolean; now: Date; /** the name a new chapter file gets (it follows the language of the text) */ slug?: string; /** the words of the names of the files kept in little-darlings (they follow the language of the text) */ words?: { chapter: string; scene: string; raw?: string } };
+export type PlanContext = { numbering: Numbering; real: boolean; now: Date; /** the name a new chapter file gets (it follows the language of the text) */ slug?: string; /** the words of the names of the files kept in little-darlings (they follow the language of the text) */ words?: { chapter: string; scene: string; raw?: string; epigraph?: string } };
 
 /** A copy of a chapter or a scene is told from the original by its title. */
 export const COPY_SUFFIX = " (copie)";
@@ -202,6 +205,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     const k = draft.scenes.findIndex((s) => s.id === op.id);
     const scene = draft.scenes[k];
     if (isAsterism(scene)) return { error: t("Put the cursor in the text of a scene.") };
+    if (isEpigraph(scene)) return { error: t("An asterism cannot be put in an epigraph.") };
     const previous = draft.scenes[k - 1];
     const following = draft.scenes[k + 1];
     const star = (): Scene => ({ id: newId("s"), kind: "asterism", title: "*", paragraphs: [] });
@@ -251,6 +255,30 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
     scenes.splice(at, 0, raw);
     draft.scenes = scenes;
     focusId = raw.id;
+  } else if (op.kind === "insert-epigraph") {
+    const draft = drafts.find((d) => d.chapter.id === op.target);
+    if (!draft) return { error: t("Chapter not found.") };
+    if (draft.chapter.unloaded || draft.chapter.note) return { error: unavailable(draft.chapter) };
+    if (draft.raw) return { error: t("An epigraph needs a chapter.") };
+    if (draft.scenes[0] && isEpigraph(draft.scenes[0])) return { error: t("There is already an epigraph here.") };
+    const epigraph: Scene = { id: newId("s"), kind: "epigraph", title: "", paragraphs: [] };
+    draft.scenes = [epigraph, ...draft.scenes];
+    focusId = epigraph.id;
+  } else if (op.kind === "insert-epigraph-chapter") {
+    // the epigraph of the book (or one between two chapters) has a file of its own, and no chapter title
+    const epigraph: Scene = { id: newId("s"), kind: "epigraph", title: "", paragraphs: [] };
+    const chapter: Chapter = { id: newId("c"), name: DEFAULT_TITLE, raw: true, unloaded: false, mounted: false, scenes: [epigraph], version: 0 };
+    let at = drafts.length;
+    if (op.target !== null) {
+      const i = drafts.findIndex((d) => d.chapter.id === op.target);
+      if (i < 0) return { error: t("Chapter not found.") };
+      at = op.where === "after" ? i + 1 : i;
+    }
+    const next = drafts[at - 1];
+    const following = drafts[at];
+    if ([next, following].some((d) => d?.raw && d.scenes[0] && isEpigraph(d.scenes[0]))) return { error: t("There is already an epigraph here.") };
+    drafts.splice(at, 0, { chapter, scenes: chapter.scenes, raw: true, isNew: true });
+    focusId = epigraph.id;
   } else if (op.kind === "insert-raw-chapter") {
     // a raw text between two chapters has a file of its own, and no chapter title
     const raw: Scene = { id: newId("s"), kind: "raw", title: "", paragraphs: [] };
@@ -369,7 +397,7 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
         remove.push(chapter.filename);
         if (ctx.real && chapter.scenes.some(sceneHasText)) {
           const text = chapter.savedText ?? serializeChapter(chapter, ctx.numbering, chapterNumberOf(chapters, chapter), firstScene(chapters, chapter.id));
-          const word = chapter.raw ? (ctx.words?.raw ?? "texte brut") : (ctx.words?.chapter ?? "chapitre");
+          const word = chapter.raw ? (isEpigraph(chapter.scenes[0] ?? {}) ? (ctx.words?.epigraph ?? "épigraphe") : (ctx.words?.raw ?? "texte brut")) : (ctx.words?.chapter ?? "chapitre");
           archive.push({ name: `${when} - ${word} - ${chapter.filename}`, text });
         }
       }
@@ -386,9 +414,10 @@ export function planStructure(chapters: Chapter[], op: Op, ctx: PlanContext): Pl
       if (ctx.real && sceneHasText(scene)) {
         const body = blocksToLines(scene.paragraphs).join("\n").replace(/\n+$/, "");
         const notes = noteLines(scene.notes).join("\n");
-        const raw = isRaw(scene); // a raw text has no title: it is told by its first words, and written without a heading
+        const raw = isRaw(scene) || isEpigraph(scene); // a raw text or an epigraph has no title: it is told by its first words, and written without a heading
+        const word = isEpigraph(scene) ? (ctx.words?.epigraph ?? "épigraphe") : (ctx.words?.raw ?? "texte brut");
         archive.push({
-          name: raw ? `${when} - ${ctx.words?.raw ?? "texte brut"} - ${fileSafe(excerpt(scene.paragraphs, 40))}.md` : `${when} - ${ctx.words?.scene ?? "scène"} - ${fileSafe(scene.title)}.md`,
+          name: raw ? `${when} - ${word} - ${fileSafe(excerpt(scene.paragraphs, 40))}.md` : `${when} - ${ctx.words?.scene ?? "scène"} - ${fileSafe(scene.title)}.md`,
           text: (raw ? "" : `## ${oneLine(scene.title)}\n\n`) + `${body}\n` + (notes ? `\n${notes}`.replace(/\n+$/, "\n") : "")
         });
       }

@@ -29,7 +29,7 @@ describe("the words of the headings of a new project", () => {
   it("name the files in English whatever the language of the text: a new chapter, and what is kept in little-darlings", () => {
     for (const language of ["en", "fr", undefined]) {
       expect(newChapterSlug(language)).toBe("untitled");
-      expect(archiveWords(language)).toEqual({ chapter: "chapter", scene: "scene", raw: "raw text" });
+      expect(archiveWords(language)).toEqual({ chapter: "chapter", scene: "scene", raw: "raw text", epigraph: "epigraph" });
     }
   });
 });

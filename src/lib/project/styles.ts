@@ -18,7 +18,7 @@ export const stylesFor = (language: string | undefined): string | null => (langu
 
 /** The words in the names of the files kept in `resources/little-darlings/` ("… - scene - …"): in English whatever the language of the text
  * (the names of the files are technical; the author's choice, 0.2.x). The parameter is kept for the callers. */
-export const archiveWords = (_language?: string): { chapter: string; scene: string; raw: string } => ({ chapter: "chapter", scene: "scene", raw: "raw text" });
+export const archiveWords = (_language?: string): { chapter: string; scene: string; raw: string; epigraph: string } => ({ chapter: "chapter", scene: "scene", raw: "raw text", epigraph: "epigraph" });
 
 /** The name a new chapter file gets (after its number) when its title is not set yet: in English whatever the language of the text. */
 export const newChapterSlug = (_language?: string): string => "untitled";

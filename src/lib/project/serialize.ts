@@ -1,6 +1,6 @@
 import { DEFAULT_TITLE } from "./markdown";
 import { prefixFor, type Numbering } from "./styles";
-import { ASTERISM_LINE, RAW_LINE, isAsterism, isRaw } from "./scenes";
+import { ASTERISM_LINE, EPIGRAPH_LINE, RAW_LINE, isAsterism, isEpigraph, isRaw } from "./scenes";
 
 import { noteLines, type Note } from "./notes";
 import { blocksToLines } from "./paragraphs";
@@ -27,6 +27,7 @@ export function serializeChapter(chapter: ChapterData, numbering: Numbering, cha
       return;
     }
     if (isRaw(scene)) lines.push(RAW_LINE, "");
+    else if (isEpigraph(scene)) lines.push(EPIGRAPH_LINE, "");
     else lines.push(`## ${prefixFor(numbering.scene, n++)}${cleanTitle(scene.title)}`, "");
     lines.push(...blocksToLines(scene.paragraphs));
     lines.push(...noteLines(scene.notes)); // the notes of the scene, at its end

@@ -7,7 +7,7 @@
   import { tick } from "svelte";
   import { doc } from "$lib/stores/document.svelte";
   import Icon from "$lib/components/Icon.svelte";
-  import { isRaw } from "$lib/project/scenes";
+  import { isEpigraph, isRaw } from "$lib/project/scenes";
 
   // Astérisme (GUIDE.md, B6): the scene at the cursor is cut in two there, with an asterism between.
   async function asterism() {
@@ -39,6 +39,31 @@
     const res = await runStructure({ kind: "split-raw", id: cut.sceneId, before: cut.before, after: cut.after, into });
     if (res?.focusId) {
       await tick(); // the editors are built
+      activeEditor.focusStart(res.focusId);
+    }
+  }
+
+  // An epigraph (B57): a new, empty one at the head of the chapter at the cursor, ready to be written in; when the chapter has one already, the cursor goes to it.
+  async function addEpigraph() {
+    activeEditor.flushAll();
+    const here = activeEditor.splitAtCursor();
+    if (!here) {
+      toast.show(t("Put the cursor in the text first."));
+      return;
+    }
+    const chapter = doc.chapterOf(here.sceneId);
+    if (!chapter || chapter.raw) {
+      toast.show(t("An epigraph needs a chapter."));
+      return;
+    }
+    const first = chapter.scenes[0];
+    if (first && isEpigraph(first)) {
+      activeEditor.focusStart(first.id);
+      return;
+    }
+    const res = await runStructure({ kind: "insert-epigraph", target: chapter.id });
+    if (res?.focusId) {
+      await tick(); // its editor is built
       activeEditor.focusStart(res.focusId);
     }
   }
@@ -197,6 +222,14 @@
       disabled={exchange.locked || activeEditor.inNote}
       onmousedown={keepFocus}
       onclick={() => void startHere("chapter")}>{t("Ch")}</button
+    >
+    <button
+      class="format-btn"
+      title={t("Epigraph")}
+      aria-label={t("Epigraph")}
+      disabled={exchange.locked || activeEditor.inNote}
+      onmousedown={keepFocus}
+      onclick={() => void addEpigraph()}><Icon name="quote" size={17} /></button
     >
     <button
       class="format-btn"

@@ -1,7 +1,8 @@
 // The items of a chapter between its title and its end: scenes, asterisms
-// (GUIDE.md, B6) — a "*" that marks an ellipsis between two scenes — and raw texts (B27).
+// (GUIDE.md, B6) — a "*" that marks an ellipsis between two scenes — raw texts (B27) and epigraphs (B57).
 // An asterism has no text of its own and no number; a raw text has text, but no title and no
-// number: text that is not in a chapter or a scene yet. They are told from a scene by their `kind`.
+// number: text that is not in a chapter or a scene yet; an epigraph has text and no title and no number too: a short
+// quotation at the head of a chapter or of the book. They are told from a scene by their `kind`.
 import { plainText } from "./inline";
 
 /** The line that stands for an asterism in a chapter file (Markdown: a thematic break). */
@@ -10,8 +11,14 @@ export const ASTERISM_LINE = "* * *";
 /** The line that stands for the start of a raw text in a chapter file (an HTML comment: other tools do not show it). */
 export const RAW_LINE = "<!-- raw -->";
 
+/** The line that stands for the start of an epigraph in a chapter file (an HTML comment, like the raw text's). */
+export const EPIGRAPH_LINE = "<!-- epigraph -->";
+
 export const isAsterism = (item: { kind?: string }) => item.kind === "asterism";
 export const isRaw = (item: { kind?: string }) => item.kind === "raw";
+export const isEpigraph = (item: { kind?: string }) => item.kind === "epigraph";
+/** A raw text or an epigraph: text without a title and without a number, told in the navigation by its first words. */
+export const isUntitled = (item: { kind?: string }) => isRaw(item) || isEpigraph(item);
 /** A real scene: it has a title and a number. */
 export const isScene = (item: { kind?: string }) => !item.kind;
 

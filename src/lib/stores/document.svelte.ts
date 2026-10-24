@@ -13,13 +13,13 @@ import { t } from "$lib/i18n";
 import { DEFAULT_NUMBERING, bareLabel, chapterWord, prefixFor, type Numbering } from "$lib/project/styles";
 import type { TextLanguage } from "$lib/project/meta";
 import { plainText } from "$lib/project/inline";
-import { countScenes, excerpt, isAsterism, isScene } from "$lib/project/scenes";
+import { countScenes, excerpt, isAsterism, isEpigraph, isScene } from "$lib/project/scenes";
 import { callLabels, countCalls, withNotesForCalls, type Note } from "$lib/project/notes";
 import { isListItem, listItemText, tidyEmpties } from "$lib/project/paragraphs";
 
 export type Scene = {
   id: string;
-  kind?: "asterism" | "raw"; // an asterism is not a scene: no title, no text, no number; a raw text has text but no title and no number (see project/scenes.ts)
+  kind?: "asterism" | "raw" | "epigraph"; // an asterism is not a scene: no title, no text, no number; a raw text and an epigraph have text but no title and no number (see project/scenes.ts)
   rev?: number; // bumped when its text is replaced from outside its editor (search and replace), so the editor is built again
   title: string;
   paragraphs: string[];
@@ -366,6 +366,7 @@ class DocumentStore {
   sceneLabel(sceneId: string): string {
     const s = this.findScene(sceneId);
     if (!s) return "";
+    if (isEpigraph(s)) return excerpt(s.paragraphs) || t("Epigraph");
     return s.kind === "raw" ? excerpt(s.paragraphs) || t("Raw text") : s.title;
   }
   sceneNumber(sceneId: string): number {
@@ -381,7 +382,7 @@ class DocumentStore {
   }
   /** What names a chapter: its number and its title — or the number alone when titles are hidden. */
   chapterTitle(c: Chapter): string {
-    if (c.raw) return excerpt(c.scenes[0]?.paragraphs ?? []) || t("Raw text"); // it has no title: its first words
+    if (c.raw) return excerpt(c.scenes[0]?.paragraphs ?? []) || (c.scenes[0] && isEpigraph(c.scenes[0]) ? t("Epigraph") : t("Raw text")); // it has no title: its first words
     return this.chapterTitles ? this.chapterPrefix(c.id) + c.name : this.chapterLabel(c.id);
   }
   chapterPrefix(chapterId: string): string {

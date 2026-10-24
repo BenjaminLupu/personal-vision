@@ -76,7 +76,7 @@ export function findScene(chapters: ChapterLike[], change: Pick<Change, "file" |
   if (chapter.unloaded) return { reason: t("the chapter “{file}” is not loaded (online-only file)", { file: change.file }) };
   const raw = RAW_LABEL.exec(change.scene.trim());
   if (raw) {
-    const texts = chapter.scenes.filter((x) => x.kind === "raw");
+    const texts = chapter.scenes.filter((x) => x.kind === "raw" || x.kind === "epigraph");
     const one = texts[raw[1] ? Number(raw[1]) - 1 : 0];
     return one ? { scene: one } : { reason: t("the raw text {n} no longer exists", { n: raw[1] ?? "1" }) };
   }
@@ -189,8 +189,9 @@ export function sceneLabelOf(chapters: ChapterLike[], sceneId: string): { file: 
     for (const s of c.scenes) {
       if (isAsterism(s)) continue;
       n++;
-      if (s.kind === "raw") raws++;
-      if (s.id === sceneId) return { file: c.filename ?? "", label: s.kind === "raw" ? rawLabel(raws) : `-${n}- ${s.title}` };
+      const untitled = s.kind === "raw" || s.kind === "epigraph"; // (an epigraph is told like a raw text: by its rank)
+      if (untitled) raws++;
+      if (s.id === sceneId) return { file: c.filename ?? "", label: untitled ? rawLabel(raws) : `-${n}- ${s.title}` };
     }
   }
   return null;
