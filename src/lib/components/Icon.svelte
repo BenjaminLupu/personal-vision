@@ -23,6 +23,7 @@
   import Trash from "@lucide/svelte/icons/trash-2";
   import SquareDashed from "@lucide/svelte/icons/square-dashed";
   import Quote from "@lucide/svelte/icons/quote";
+  import ArrowDownToLine from "@lucide/svelte/icons/arrow-down-to-line";
   import List from "@lucide/svelte/icons/list";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Copy from "@lucide/svelte/icons/copy";
@@ -60,6 +61,7 @@
     trash: Trash,
     raw: SquareDashed,
     quote: Quote,
+    marker: ArrowDownToLine,
     list: List,
     folder: FolderOpen,
     copy: Copy,

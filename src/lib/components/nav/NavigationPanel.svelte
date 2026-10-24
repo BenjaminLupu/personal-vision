@@ -402,7 +402,7 @@
 <div class="side-head">
   <span class="label">{t("Navigation")}</span>
   <!-- go to the marker "where I am" (B45), when there is one: one of the buttons of the actions (app.css) -->
-  {#if bookmark.place}<button class="round-btn xs" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={() => void revealBookmark()}><Icon name="target" size={13} /></button>{/if}
+  {#if bookmark.place}<button class="round-btn xs" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={() => void revealBookmark()}><Icon name="marker" size={13} /></button>{/if}
 </div>
 <div class="tree" ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop} oncontextmenu={addMenu} role="presentation">
   {#if doc.project}
@@ -450,7 +450,7 @@
           {#if c.raw && isEpigraph(c.scenes[0] ?? {})}<span class="epi-icon"><Icon name="quote" size={13} /></span>{/if}<span class="name">{doc.chapterTitle(c)}</span>
         {/if}
         {#if c.raw}
-          {#if c.scenes.some((x) => x.id === bookmark.place?.sceneId)}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="target" size={13} /></button>{/if}
+          {#if c.scenes.some((x) => x.id === bookmark.place?.sceneId)}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="marker" size={13} /></button>{/if}
           {#if counters.shown.search && search.perChapter.get(c.id)}<span class="badge">{search.perChapter.get(c.id)}</span>{/if}
         {:else if c.unloaded}
           <Icon name="cloud-off" size={16} />
@@ -470,6 +470,7 @@
               class="row scene"
               class:asterism={isAsterism(s)}
               class:rawtext={isUntitled(s)}
+              class:marked={bookmark.place?.sceneId === s.id}
               class:current={doc.currentSceneId === s.id}
               class:reading={doc.readingId === s.id && !doc.readingPinned}
               class:selected={doc.selectedId === s.id}
@@ -490,7 +491,7 @@
                 <span class="name">*</span>
               {:else if isUntitled(s)}
                 {#if isEpigraph(s)}<span class="epi-icon"><Icon name="quote" size={13} /></span>{/if}<span class="name">{excerpt(s.paragraphs) || (isEpigraph(s) ? t("Epigraph") : t("Raw text"))}</span>
-                {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="target" size={13} /></button>{/if}
+                {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="marker" size={13} /></button>{/if}
                 {#if counters.shown.notes && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
                 {#if counters.shown.search && search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
                 {#if counters.shown.comments && comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
@@ -510,7 +511,7 @@
               {:else}
                 <span class="name">{s.title}</span>
               {/if}
-              {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="target" size={13} /></button>{/if}
+              {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="marker" size={13} /></button>{/if}
               {#if counters.shown.notes && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
               {#if counters.shown.search && search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
               {#if counters.shown.comments && comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
@@ -670,6 +671,8 @@
   }
   .row.scene.current::before {
     content: "";
+    z-index: 1;
+    pointer-events: none;
     position: absolute;
     left: -9px;
     top: 50%;
@@ -720,7 +723,7 @@
     color: var(--text);
     margin-left: 4px;
   }
-  /* the marker "where I am" (B45): a plain blue dot, as in the margin of the page */
+  /* the marker "where I am" (B45): an arrow down onto a line, the strong blue (no change under the pointer), brown where the cursor is */
   .row .bm-badge {
     display: inline-grid;
     width: 13px;
@@ -729,9 +732,32 @@
     margin-left: 6px;
     border: none;
     background: none;
-    color: var(--marker-hover); /* always the strong blue: no change under the pointer */
+    color: var(--marker-hover);
     flex: none;
     cursor: pointer;
+  }
+  /* in the left margin of the list, where the brown dot of the scene that has the cursor is. The arrow takes the place of the dot: on the scene
+     that has the marker, the arrow is brown while the cursor is there (and the dot is not drawn), blue otherwise */
+  .row.scene .bm-badge {
+    position: absolute;
+    left: -15px;
+    top: 50%;
+    margin: -6.5px 0 0;
+  }
+  .group.flat .row.scene .bm-badge {
+    left: -6px;
+  }
+  .row.scene.marked.current::before {
+    display: none;
+  }
+  .row.scene.current .bm-badge,
+  .row.chapter.current .bm-badge {
+    color: var(--accent);
+  }
+  /* on the row of a chapter (a raw text that is a file of its own) there is no brown dot: the arrow is before the words */
+  .row.chapter .bm-badge {
+    order: -1;
+    margin: 0 4px 0 0;
   }
   .row .badge.chg {
     background: var(--chg);

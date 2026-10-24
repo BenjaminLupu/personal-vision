@@ -1,4 +1,4 @@
-// Draws the marker "where I am" in the editor of a scene (BACKLOG.md, B45): a target (the icon of the target buttons of the tabs) in the left margin of the page, at the height of
+// Draws the marker "where I am" in the editor of a scene (BACKLOG.md, B45): an arrow down onto a line (the icon of the marker, "I stopped here") in the left margin of the page, at the height of
 // the line the marked character is on. A double click on it takes the marker off. Nothing here touches the text.
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
@@ -8,17 +8,15 @@ import { t } from "$lib/i18n";
 
 const key = new PluginKey("bookmark");
 
-/** The target of Lucide (the one of Icon.svelte), drawn here because the widget is not a component. */
-function target(): SVGElement {
+/** The arrow down onto a line of Lucide ("arrow-down-to-line", the icon "marker" of Icon.svelte), drawn here because the widget is not a component. */
+function arrow(): SVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
-  for (const r of [10, 6, 2]) {
-    const c = document.createElementNS(ns, "circle");
-    c.setAttribute("cx", "12");
-    c.setAttribute("cy", "12");
-    c.setAttribute("r", String(r));
-    svg.append(c);
+  for (const d of ["M12 17V3", "m6 11 6 6 6-6", "M19 21H5"]) {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
   }
   return svg;
 }
@@ -36,7 +34,7 @@ function dot(): HTMLElement {
     bookmark.clear();
   });
   point.addEventListener("mousedown", (e) => e.preventDefault()); // (the focus stays in the text)
-  point.append(target());
+  point.append(arrow());
   anchor.append(point);
   return anchor;
 }

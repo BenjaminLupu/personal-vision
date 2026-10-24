@@ -26,7 +26,6 @@
   --chg: #4a6bc2;
   --chg-soft: #e1e8f8;
   /* the marker "where I am" (B45): its target is pale in the text, and darker under the pointer; in the navigation it is always the dark blue (no change under the pointer) */
-  --marker: color-mix(in srgb, var(--chg) 45%, transparent);
   --marker-hover: #0d3562;
   --warn: #a86a12;
   /* footnotes: the call in the text, the label of the note and the count in the navigation (violet: apart from the
@@ -74,7 +73,6 @@
   --chg: #8aa4ee;
   --chg-soft: #2b3552;
   /* the dark theme: a clearer blue, the pale one is hardly seen on the dark sheet; the marker in the text goes lighter under the pointer */
-  --marker: color-mix(in srgb, var(--chg) 75%, transparent);
   --marker-hover: #d9e3ff;
   --warn: #e0b45c;
   --note: #b79be6;

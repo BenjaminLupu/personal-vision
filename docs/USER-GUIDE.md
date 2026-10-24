@@ -586,16 +586,16 @@ PersonalVision is made to live in a folder synchronised by OneDrive (or any simi
 
 ### 8.2 The marker "where I am"
 
-A double-click in the **left margin** of the page, beside a line, drops a small **target** there: your bookmark, to pick the work up where you left it.
+A double-click in the **left margin** of the page, beside a line, drops a small **arrow pointing down onto a line** there ("I stopped here"): your bookmark, to pick the work up where you left it.
 
-![The marker, a target in the left margin beside a line](images/marker.png)
+![The marker, an arrow in the left margin beside a line](images/marker.png)
 
 *Figure 22 — The marker, in the left margin.*
 
-- **There is one marker at a time**: a new double-click moves it. Double-click the target to remove it. It is pale blue in the text, and turns darker under the pointer (clearer in the dark theme).
+- **There is one marker at a time**: a new double-click moves it. Double-click the arrow to remove it. It is dark blue in the text (light blue in the dark theme), and does not change under the pointer.
 - **It follows the text** as you write, and disappears if the character it sits on is erased (it comes back with Ctrl+Z).
-- **It is also shown in the navigation panel**, beside the scene (or the raw text) that holds it, always in the same strong blue; click it to go there. While there is a marker, a **target button** also appears in the header of the panel, right after the word NAVIGATION.
-- **Ctrl+Alt+R**, **Menu › Go to the marker** and these two targets take the page to it; the navigation scrolls to its row too (centred, when the row was out of view).
+- **It is also shown in the navigation panel**, on the left of the row of the scene (or the raw text) that holds it, where the dot of the scene that has the cursor is: the arrow is **brown** while the cursor is in that scene (the dot is then not drawn), strong blue otherwise; click it to go there. While there is a marker, an **arrow button** also appears in the header of the panel, right after the word NAVIGATION.
+- **Ctrl+Alt+R**, **Menu › Go to the marker** and these two arrows take the page to it; the navigation scrolls to its row too (centred, when the row was out of view).
 - **The project opens at the marker** the next time you open it, when it has one.
 - It cannot be placed on text that is only a proposal (accept or refuse that first).
 - It is stored in `resources/bookmark.yaml` in the project.
