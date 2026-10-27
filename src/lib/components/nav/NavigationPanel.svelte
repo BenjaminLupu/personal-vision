@@ -6,6 +6,7 @@
   import { revise } from "$lib/stores/revise.svelte";
   import { bookmark } from "$lib/stores/bookmark.svelte";
   import { revealBookmark } from "$lib/bookmark/reveal";
+  import { bookmarkMenu } from "$lib/bookmark/menu";
   import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
@@ -420,7 +421,7 @@
 <div class="side-head">
   <span class="label">{t("Navigation")}</span>
   <!-- go to the marker "where I am" (B45), when there is one: one of the buttons of the actions (app.css) -->
-  {#if bookmark.place}<button class="round-btn xs" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={() => void revealBookmark()}><Icon name="marker" size={13} /></button>{/if}
+  {#if bookmark.active}<button class="round-btn xs" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={() => void revealBookmark()} oncontextmenu={bookmarkMenu}><Icon name="marker" size={13} /></button>{/if}
 </div>
 <div class="tree" ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop} oncontextmenu={addMenu} role="presentation">
   {#if doc.project}
@@ -467,8 +468,9 @@
         {:else}
           {#if c.raw && isEpigraph(c.scenes[0] ?? {})}<span class="epi-icon"><Icon name="quote" size={13} /></span>{/if}<span class="name">{doc.chapterTitle(c)}</span>
         {/if}
+        {#if !(c.raw || c.sceneless) && bookmark.onTitle?.kind === "chapter" && bookmark.onTitle.id === c.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }} oncontextmenu={bookmarkMenu}><Icon name="marker" size={13} /></button>{/if}
         {#if c.raw || c.sceneless}
-          {#if c.scenes.some((x) => x.id === bookmark.place?.sceneId)}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="marker" size={13} /></button>{/if}
+          {#if c.scenes.some((x) => x.id === bookmark.place?.sceneId) || (bookmark.onTitle?.kind === "chapter" && bookmark.onTitle.id === c.id)}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }} oncontextmenu={bookmarkMenu}><Icon name="marker" size={13} /></button>{/if}
           {#if counters.shown.search && search.perChapter.get(c.id)}<span class="badge">{search.perChapter.get(c.id)}</span>{/if}
           {#if c.sceneless && c.scenes[0]}
             <!-- (the badges of the one block of text of a text without scenes are on its row) -->
@@ -495,7 +497,7 @@
               class="row scene"
               class:asterism={isAsterism(s)}
               class:rawtext={isUntitled(s)}
-              class:marked={bookmark.place?.sceneId === s.id}
+              class:marked={bookmark.onScene(s.id)}
               class:current={doc.currentSceneId === s.id}
               class:reading={doc.readingId === s.id && !doc.readingPinned}
               class:selected={doc.selectedId === s.id}
@@ -516,7 +518,7 @@
                 <span class="name">*</span>
               {:else if isUntitled(s)}
                 {#if isEpigraph(s)}<span class="epi-icon"><Icon name="quote" size={13} /></span>{/if}<span class="name">{excerpt(s.paragraphs) || (isEpigraph(s) ? t("Epigraph") : t("Raw text"))}</span>
-                {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="marker" size={13} /></button>{/if}
+                {#if bookmark.onScene(s.id)}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }} oncontextmenu={bookmarkMenu}><Icon name="marker" size={13} /></button>{/if}
                 {#if counters.shown.notes && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
                 {#if counters.shown.search && search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
                 {#if counters.shown.comments && comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}
@@ -536,7 +538,7 @@
               {:else}
                 <span class="name">{s.title}</span>
               {/if}
-              {#if bookmark.place?.sceneId === s.id}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }}><Icon name="marker" size={13} /></button>{/if}
+              {#if bookmark.onScene(s.id)}<button class="bm-badge" title={t("Where I am: go to the marker")} aria-label={t("Where I am: go to the marker")} onclick={(e) => { e.stopPropagation(); void revealBookmark(); }} oncontextmenu={bookmarkMenu}><Icon name="marker" size={13} /></button>{/if}
               {#if counters.shown.notes && countCalls(s.paragraphs)}<span class="badge notes" title={tn(countCalls(s.paragraphs), "{n} footnote", "{n} footnotes")}>{countCalls(s.paragraphs)}</span>{/if}
               {#if counters.shown.search && search.perScene.get(s.id)}<span class="badge">{search.perScene.get(s.id)}</span>{/if}
               {#if counters.shown.comments && comments.openIn(s.id)}<button class="badge cmt" title={tn(comments.openIn(s.id), "{n} open comment", "{n} open comments")} onclick={(e) => openComments(s.id, e)}><Icon name="comment" size={11} />{comments.openIn(s.id)}</button>{/if}

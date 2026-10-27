@@ -197,8 +197,8 @@
     </button>
     <button
       class="item"
-      class:disabled={!bookmark.place}
-      disabled={!bookmark.place}
+      class:disabled={!bookmark.active}
+      disabled={!bookmark.active}
       onclick={() => {
         mainMenu.close();
         void revealBookmark();

@@ -59,3 +59,18 @@ export function marginPoint(e: MouseEvent, scroller: HTMLElement, paper: HTMLEle
   const hit = view.posAtCoords({ left: r.right - 2, top: Math.min(Math.max(e.clientY, r.top + 1), r.bottom - 1) });
   return hit ? { view, pos: hit.pos } : null;
 }
+
+/**
+ * A double click in the left margin of the page, at the height of the title of a scene, of a chapter or of a part (the marker "where I am"):
+ * which title it is. Null when it is not there (right margin, text, the title of the project, scroll bar).
+ */
+export function marginTitle(e: MouseEvent, scroller: HTMLElement, paper: HTMLElement): { kind: "scene" | "chapter"; id: string } | null {
+  if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return null;
+  if (e.target !== scroller && e.target !== paper) return null;
+  if (e.clientX >= scroller.getBoundingClientRect().left + scroller.clientWidth) return null;
+  const box = paper.getBoundingClientRect();
+  if (e.clientX >= box.left + box.width / 2) return null;
+  const heading = document.elementsFromPoint(box.left + box.width / 2, e.clientY).find((el) => paper.contains(el) && el.matches("h1[id^='ch-'], h2[id^='sc-']"));
+  if (!heading) return null;
+  return heading.id.startsWith("sc-") ? { kind: "scene", id: heading.id.slice(3) } : { kind: "chapter", id: heading.id.slice(3) };
+}

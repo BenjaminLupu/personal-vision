@@ -1,9 +1,10 @@
 // Draws the marker "where I am" in the editor of a scene (BACKLOG.md, B45): an arrow down onto a line (the icon of the marker, "I stopped here") in the left margin of the page, at the height of
-// the line the marked character is on. A double click on it takes the marker off. Nothing here touches the text.
+// the line the marked character is on. A double click on it takes the marker off, and so does Delete in the menu of a right click. Nothing here touches the text.
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema } from "./schema";
 import { bookmark } from "$lib/stores/bookmark.svelte";
+import { bookmarkMenu } from "$lib/bookmark/menu";
 import { t } from "$lib/i18n";
 
 const key = new PluginKey("bookmark");
@@ -34,6 +35,7 @@ function dot(): HTMLElement {
     bookmark.clear();
   });
   point.addEventListener("mousedown", (e) => e.preventDefault()); // (the focus stays in the text)
+  point.addEventListener("contextmenu", bookmarkMenu); // (a right click: Delete)
   point.append(arrow());
   anchor.append(point);
   return anchor;

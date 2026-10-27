@@ -70,8 +70,8 @@ async function load(info: api.ProjectInfo) {
   await comments.load();
   await bookmark.load(info.path); // the marker "where I am"
   const unreadable = chapters.filter((c) => c.note).length;
-  // the project opens where the marker is
-  if (bookmark.place) void revealBookmark();
+  // the project opens where the marker is (its arrow beats once, as for any command that goes to it)
+  if (bookmark.active) void revealBookmark();
   if (warning) toast.show(warning);
   else if (unreadable) toast.show(tn(unreadable, "{n} chapter cannot be read (not a UTF-8 file?).", "{n} chapters cannot be read (not UTF-8 files?)."));
 }

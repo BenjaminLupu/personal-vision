@@ -28,3 +28,8 @@ export function placeBookmark(view: EditorView, pos: number): boolean {
   if (offset === 0) return false;
   return bookmark.put({ sceneId, block, offset });
 }
+
+/** Puts the marker on the title of a scene, of a chapter or of a part, from a double click in the margin at the height of that title. */
+export function placeBookmarkOnTitle(spot: { kind: "scene" | "chapter"; id: string }): boolean {
+  return bookmark.putTitle(spot);
+}

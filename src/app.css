@@ -504,3 +504,25 @@ textarea {
     background: color-mix(in srgb, var(--warn) 26%, transparent);
   }
 }
+
+/* the marker "where I am" (B45): the arrow of the margin beats once when the page has come to it, to draw the eye */
+@keyframes bm-flash {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: none;
+  }
+  35% {
+    transform: scale(2.2);
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--marker-hover) 75%, transparent));
+  }
+}
+.editor .bm-dot.bm-flash {
+  transform-origin: center;
+  animation: bm-flash 0.7s ease-in-out 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor .bm-dot.bm-flash {
+    animation: none;
+  }
+}

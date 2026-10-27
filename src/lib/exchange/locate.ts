@@ -43,7 +43,7 @@ export const TEXT_LABEL = "[text]";
 const TEXT_LABEL_RE = /^\[text\]$/i;
 
 /** The chapter of a file: that file, or the one of the same name without its rank. */
-function findChapter(chapters: ChapterLike[], file: string): { chapter: ChapterLike } | { reason: string } {
+export function findChapter(chapters: ChapterLike[], file: string): { chapter: ChapterLike } | { reason: string } {
   const slug = slugOf(file);
   const chapter = chapters.find((c) => c.filename === file) ?? chapters.find((c) => c.filename && slugOf(c.filename) === slug);
   if (!chapter) return { reason: t("the chapter “{file}” no longer exists", { file }) };

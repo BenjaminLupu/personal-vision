@@ -119,3 +119,54 @@ describe("the marker", () => {
     expect(bookmarkRange(state.doc)).toBeNull();
   });
 });
+
+describe("the marker on a title", () => {
+  it("is written and read back for the title of a scene and the title of a chapter", () => {
+    const scene = { at: "2026-10-12T08:00:00Z", anchor: { file: "01-depart.md", scene: "-2- La nuit", aroundBefore: "", text: "", aroundAfter: "", title: "scene" as const } };
+    expect(parseBookmark(serializeBookmark(scene))).toEqual(scene);
+    const chapter = { at: "2026-10-12T08:00:00Z", anchor: { file: "01-depart.md", scene: "", aroundBefore: "", text: "", aroundAfter: "", title: "chapter" as const } };
+    expect(parseBookmark(serializeBookmark(chapter))).toEqual(chapter);
+  });
+
+  it("is put on a scene and on a chapter, kept in the file and found again, and only one at a time", async () => {
+    await bookmark.load(doc.project?.path);
+    expect(bookmark.putTitle({ kind: "scene", id: "s2" })).toBe(true);
+    expect(bookmark.onTitle).toEqual({ kind: "scene", id: "s2" });
+    expect(bookmark.place).toBeNull(); // (not in the text)
+    expect(bookmark.active).toBe(true);
+    expect(bookmark.onScene("s2")).toBe(true);
+    expect(bookmark.onScene("s1")).toBe(false);
+    await bookmark.flush();
+    const saved = disk.text;
+    expect(saved).toContain("title: scene");
+    bookmark.reset();
+    expect(bookmark.active).toBe(false);
+    await bookmark.load(doc.project?.path);
+    expect(bookmark.onTitle).toEqual({ kind: "scene", id: "s2" });
+    // the chapter takes its place
+    expect(bookmark.putTitle({ kind: "chapter", id: "c1" })).toBe(true);
+    expect(bookmark.onTitle).toEqual({ kind: "chapter", id: "c1" });
+    expect(bookmark.onScene("s2")).toBe(false);
+    // then a place in the text takes the place of the title
+    expect(bookmark.put({ sceneId: "s1", block: 0, offset: 10 })).toBe(true);
+    expect(bookmark.onTitle).toBeNull();
+    expect(bookmark.place).toEqual({ sceneId: "s1", block: 0, offset: 10 });
+    bookmark.clear();
+    await bookmark.flush();
+    expect(parseBookmark(disk.text)).toBeNull();
+  });
+
+  it("follows the title through a rename and a move, and goes when the title goes", async () => {
+    await bookmark.load(doc.project?.path);
+    bookmark.putTitle({ kind: "scene", id: "s2" });
+    doc.setSceneTitle("s2", "La longue nuit");
+    expect(bookmark.onTitle).toEqual({ kind: "scene", id: "s2" });
+    bookmark.resync(); // (an effect of the store does it in the program)
+    await bookmark.flush();
+    expect(parseBookmark(disk.text)?.anchor.scene).toBe("-2- La longue nuit");
+    // the scene is gone: no marker to go to
+    doc.chapters[0].scenes = doc.chapters[0].scenes.filter((s) => s.id !== "s2");
+    expect(bookmark.onTitle).toBeNull();
+    expect(bookmark.active).toBe(false);
+  });
+});

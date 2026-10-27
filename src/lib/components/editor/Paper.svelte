@@ -15,8 +15,10 @@
   import { runStructure } from "$lib/project/structure";
   import { isAsterism, isBody, isEpigraph, isRaw } from "$lib/project/scenes";
   import Icon from "$lib/components/Icon.svelte";
-  import { marginClick, marginPoint } from "$lib/editor/marginClick";
-  import { placeBookmark } from "$lib/bookmark/place";
+  import { marginClick, marginPoint, marginTitle } from "$lib/editor/marginClick";
+  import { placeBookmark, placeBookmarkOnTitle } from "$lib/bookmark/place";
+  import { bookmark } from "$lib/stores/bookmark.svelte";
+  import TitleDot from "./TitleDot.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
   import { revise } from "$lib/stores/revise.svelte";
   import * as api from "$lib/project/api";
@@ -181,15 +183,21 @@
     const paper = editorEl?.querySelector<HTMLElement>(".paper");
     if (editorEl && paper && marginClick(e, editorEl, paper)) e.preventDefault();
     // (the second press of a double click in the left margin selects nothing: the double click puts the marker)
-    else if (e.detail > 1 && editorEl && paper && marginPoint(e, editorEl, paper)) e.preventDefault();
+    else if (e.detail > 1 && editorEl && paper && (marginPoint(e, editorEl, paper) || marginTitle(e, editorEl, paper))) e.preventDefault();
   }}
   ondblclick={(e) => {
-    // a double click in the left margin of the page: the marker "where I am" is put at the end of that line
+    // a double click in the left margin of the page: the marker "where I am" is put at the end of that line, or on the title that is at that height
     const paper = editorEl?.querySelector<HTMLElement>(".paper");
     const hit = editorEl && paper ? marginPoint(e, editorEl, paper) : null;
     if (hit) {
       e.preventDefault();
       placeBookmark(hit.view, hit.pos);
+      return;
+    }
+    const title = editorEl && paper ? marginTitle(e, editorEl, paper) : null;
+    if (title) {
+      e.preventDefault();
+      placeBookmarkOnTitle(title);
     }
   }}
   onkeydown={(e) => SCROLL_KEYS.includes(e.key) && unpin()}
@@ -236,6 +244,7 @@
         <!-- a part (B62): a separator between chapters, "Partie 2 – Titre", and no text. As for a chapter, an empty title shows "…" (the default); here it is kept empty in
              the file, since the title of a part is optional. It has no scene, so its title is edited directly. -->
         <h1 id="ch-{c.id}" class="part-title">
+          {#if bookmark.onTitle?.kind === "chapter" && bookmark.onTitle.id === c.id}<TitleDot />{/if}
           <span class="prefix">{doc.chapterLabel(c.id)}</span>{#if doc.partTitles}<span class="part-sep">&nbsp;–&nbsp;</span><EditableTitle
             value={c.name || "…"}
             readonly={exchange.locked}
@@ -250,6 +259,7 @@
       {:else if !doc.hideChapters && !c.raw}
       {@const tc = exchange.titleChange("chapter", c.id)}
       <h1 id="ch-{c.id}" class:chg-title={!!tc} data-chg={tc?.key}>
+        {#if bookmark.onTitle?.kind === "chapter" && bookmark.onTitle.id === c.id}<TitleDot />{/if}
         {#if doc.chapterTitles || c.unnumbered}
           <span class="prefix">{doc.chapterPrefix(c.id)}</span>{#key revise.titleStamp("chapter", c.id)}<EditableTitle
             value={c.name}
@@ -308,6 +318,7 @@
         {:else}
         {@const tc = exchange.titleChange("scene", s.id)}
         <h2 id="sc-{s.id}" class:chg-title={!!tc} data-chg={tc?.key}>
+          {#if bookmark.onTitle?.kind === "scene" && bookmark.onTitle.id === s.id}<TitleDot />{/if}
           <span class="scene-num">{doc.sceneNumber(s.id)}</span>{#key revise.titleStamp("scene", s.id)}<EditableTitle
             value={s.title}
             readonly={exchange.locked}
