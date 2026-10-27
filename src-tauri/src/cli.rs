@@ -391,9 +391,22 @@ pub fn parse_scenes(text: &str) -> Vec<Scene> {
     scenes
 }
 
+#[derive(Default)]
 pub struct ChapterText {
     pub filename: String,
     pub scenes: Vec<Scene>,
+    /// The text of the `#` title of the file, as written (with its number); none for a file that has no title (a raw text).
+    pub heading: Option<String>,
+    /// A part (B62): a separator between chapters, whose title a proposal cannot be about yet.
+    pub part: bool,
+}
+
+/// The `#` title at the head of a chapter file, and whether the line right under it marks a part.
+fn chapter_heading(text: &str) -> (Option<String>, bool) {
+    let mut lines = text.lines().skip_while(|l| l.trim().is_empty());
+    let Some((1, rest)) = lines.next().and_then(heading) else { return (None, false) };
+    let part = lines.find(|l| !l.trim().is_empty()).is_some_and(|l| l.trim() == "<!-- part -->");
+    ((!rest.is_empty()).then(|| rest.to_string()), part)
 }
 
 fn read_chapters(root: &Path) -> Result<Vec<ChapterText>, AppError> {
@@ -407,7 +420,8 @@ fn read_chapters(root: &Path) -> Result<Vec<ChapterText>, AppError> {
     for filename in names {
         let text = fs::read_to_string(root.join(&filename)).map_err(|e| AppError::new("io", format!("{filename} : {e}")))?;
         let text = text.strip_prefix('\u{feff}').unwrap_or(&text).to_string();
-        out.push(ChapterText { scenes: parse_scenes(&text), filename });
+        let (heading, part) = chapter_heading(&text);
+        out.push(ChapterText { scenes: parse_scenes(&text), filename, heading, part });
     }
     Ok(out)
 }
@@ -436,6 +450,9 @@ pub struct ChangeOut {
     pub after: String,
     pub around_after: String,
     pub why: String,
+    /// A change of a title (B37): `scene`, `chapter` or `project`; `before` is the title as it is, `after` the new one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 fn text_field(map: &serde_yaml::Mapping, key: &str) -> Result<String, String> {
@@ -485,6 +502,11 @@ fn read_change(raw: &Value) -> Result<ChangeOut, String> {
         after: text_field(map, "after")?,
         around_after: text_field(map, "around_after")?,
         why: text_field(map, "why")?,
+        title: match text_field(map, "title")?.as_str() {
+            "" => None,
+            kind @ ("scene" | "chapter" | "project") => Some(kind.to_string()),
+            _ => return Err("“title” must be scene, chapter or project (or left out)".into()),
+        },
     };
     for (key, value) in [("around_before", &change.around_before), ("before", &change.before), ("after", &change.after), ("around_after", &change.around_after)] {
         if value.chars().count() > MAX_TEXT {
@@ -497,19 +519,24 @@ fn read_change(raw: &Value) -> Result<ChangeOut, String> {
     if change.before == change.after {
         return Err("“before” and “after” are the same".into());
     }
-    if change.before.is_empty() && change.around_before.is_empty() && change.around_after.is_empty() {
+    if change.title.is_none() && change.before.is_empty() && change.around_before.is_empty() && change.around_after.is_empty() {
         return Err("an addition needs text around it (“around_before” or “around_after”) to find its place".into());
     }
     Ok(change)
 }
 
-/// How many times the passage (with the words around it) is found in the scene the proposal names.
-fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, String> {
-    let chapter = chapters
+/// The chapter a proposal names: that file, or the one of the same name without its rank.
+fn chapter_of<'a>(chapters: &'a [ChapterText], file: &str) -> Result<&'a ChapterText, String> {
+    chapters
         .iter()
-        .find(|c| c.filename == change.file)
-        .or_else(|| chapters.iter().find(|c| slug(&c.filename) == slug(&change.file)))
-        .ok_or_else(|| format!("the chapter “{}” does not exist", change.file))?;
+        .find(|c| c.filename == file)
+        .or_else(|| chapters.iter().find(|c| slug(&c.filename) == slug(file)))
+        .ok_or_else(|| format!("the chapter “{file}” does not exist"))
+}
+
+/// The scene a proposal names.
+fn scene_named<'a>(chapters: &'a [ChapterText], change: &ChangeOut) -> Result<&'a Scene, String> {
+    let chapter = chapter_of(chapters, &change.file)?;
     let title = scene_title(&change.scene);
     // (an epigraph or the text of a text without scenes is named in brackets: `[epigraph]`, `[epigraph 1]`, `[text]`, in any case)
     let title = if title.starts_with('[') { title.to_lowercase().replace("[epigraph 1]", "[epigraph]") } else { title };
@@ -538,6 +565,50 @@ fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, S
                 .ok_or_else(|| format!("several scenes are called “{title}”: give the number (e.g. “-4- {title}”)"))?
         }
     };
+    Ok(scene)
+}
+
+/// A proposal about a title (of a scene, of a chapter or of the novel): the title as it is now is in “before”, and it only changes into another
+/// one (a title that is empty is not given a text by a proposal, and a title is not emptied).
+fn check_title(chapters: &[ChapterText], change: &ChangeOut, project_title: Option<&str>) -> Result<(), String> {
+    if change.before.trim().is_empty() || change.before.trim() == "…" {
+        return Err("a title that is empty (“…”) is not changed by a proposal: give the current title in “before”".into());
+    }
+    if change.after.trim().is_empty() {
+        return Err("“after” is the new title: it cannot be empty".into());
+    }
+    if change.before.contains('\n') || change.after.contains('\n') {
+        return Err("a title is on one line".into());
+    }
+    let same = match change.title.as_deref().unwrap_or_default() {
+        "scene" => {
+            let scene = scene_named(chapters, change)?;
+            if scene.special {
+                return Err(format!("“{}” has no title of its own (for a text without scenes, the title is the one of the chapter: use “chapter”)", scene.title));
+            }
+            Some(scene.title == change.before)
+        }
+        "chapter" => {
+            let chapter = chapter_of(chapters, &change.file)?;
+            if chapter.part {
+                return Err("the title of a part cannot be proposed yet".into());
+            }
+            let heading = chapter.heading.as_deref().ok_or_else(|| format!("“{}” has no title", chapter.filename))?;
+            // (the heading carries the number: “Chapitre 3 – La mer”; the interface checks the exact title when the proposal is accepted)
+            Some(heading.trim_end().ends_with(change.before.as_str()))
+        }
+        _ => project_title.map(|t| t == change.before),
+    };
+    match same {
+        Some(true) => Ok(()),
+        Some(false) => Err(format!("the title is not “{}” in the file (copy it exactly, without its number)", change.before)),
+        None => Err("the novel has no title in project.yaml".into()),
+    }
+}
+
+/// How many times the passage (with the words around it) is found in the scene the proposal names.
+fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, String> {
+    let scene = scene_named(chapters, change)?;
     let needle = plain_text(&change.around_before) + &plain_text(&change.before) + &plain_text(&change.around_after);
     if needle.is_empty() {
         return Ok(0);
@@ -575,6 +646,11 @@ fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, S
 
 /// The problems of a draft, one line each; empty when it can be deposited.
 pub fn check_draft(draft: &str, chapters: &[ChapterText]) -> Result<Vec<ChangeOut>, Vec<String>> {
+    check_draft_for(draft, chapters, None)
+}
+
+/// The same, knowing the title of the novel (`project.yaml`), which a proposal can be about.
+pub fn check_draft_for(draft: &str, chapters: &[ChapterText], project_title: Option<&str>) -> Result<Vec<ChangeOut>, Vec<String>> {
     let value: Value = serde_yaml::from_str(draft).map_err(|e| vec![format!("the draft is not valid YAML ({e})")])?;
     let Some(list) = value.get("changes").and_then(Value::as_sequence) else {
         return Err(vec!["“changes” is missing: the draft must hold the list of changes".into()]);
@@ -591,6 +667,13 @@ pub fn check_draft(draft: &str, chapters: &[ChapterText]) -> Result<Vec<ChangeOu
                 let label = format!("change {} ({})", change.id, i + 1);
                 if out.iter().any(|c| c.id == change.id) {
                     problems.push(format!("{label}: the id “{}” is used twice", change.id));
+                }
+                if change.title.is_some() {
+                    if let Err(e) = check_title(chapters, &change, project_title) {
+                        problems.push(format!("{label}: {e}"));
+                    }
+                    out.push(change);
+                    continue;
                 }
                 match find_in_text(chapters, &change) {
                     Err(e) => problems.push(format!("{label}: {e}")),
@@ -777,6 +860,12 @@ fn cmd_unlock(a: &Args) -> i32 {
     }
 }
 
+/// The title of the novel, in `resources/project.yaml`.
+fn project_title(root: &Path) -> Option<String> {
+    let meta: Value = serde_yaml::from_str(&project::read_meta(root)?).ok()?;
+    meta.get("title")?.as_str().map(str::to_owned).filter(|t| !t.is_empty())
+}
+
 fn cmd_propose(a: &Args) -> i32 {
     let root = match project_root(a.positional.first()) {
         Ok(r) => r,
@@ -797,7 +886,7 @@ fn cmd_propose(a: &Args) -> i32 {
         Ok(_) => return fail("no chapter (.md) in this folder: is it really a PersonalVision project?"),
         Err(e) => return fail(e.message),
     };
-    let changes = match check_draft(&draft, &chapters) {
+    let changes = match check_draft_for(&draft, &chapters, project_title(&root).as_deref()) {
         Ok(c) => c,
         Err(problems) => {
             println!("Nothing was deposited: {} problem{} to fix in the draft.", problems.len(), if problems.len() == 1 { "" } else { "s" });
@@ -1067,13 +1156,13 @@ Ce que la mer rend, la mer le reprend.
 ## -1- Une
 
 Texte.
-") },
+"), ..Default::default() },
             ChapterText { filename: "02-avant-propos.md".into(), scenes: parse_scenes("# Avant-propos
 
 <!-- sceneless -->
 
 Il y avait une fote ici.
-") },
+"), ..Default::default() },
         ];
         let about = |file: &str, scene: &str, before: &str, around: &str| ChangeOut {
             id: "c1".into(),
@@ -1084,6 +1173,7 @@ Il y avait une fote ici.
             after: "x".into(),
             around_after: String::new(),
             why: String::new(),
+            title: None,
         };
         assert_eq!(find_in_text(&chapters, &about("01-un.md", "[epigraph]", "rend", "Ce que la mer ")).unwrap(), 1);
         assert_eq!(find_in_text(&chapters, &about("01-un.md", "[Epigraph 1]", "rend", "Ce que la mer ")).unwrap(), 1);
@@ -1091,6 +1181,55 @@ Il y avait une fote ici.
         // (the epigraph is not in the scene that follows it, nor the other way round)
         assert!(find_in_text(&chapters, &about("01-un.md", "-1- Une", "rend", "Ce que la mer ")).unwrap() == 0);
         assert!(find_in_text(&chapters, &about("01-un.md", "[text]", "x", "y")).is_err());
+    }
+
+    #[test]
+    fn a_proposal_can_be_about_a_title_that_is_there() {
+        let dir = project();
+        let chapters = read_chapters(dir.path()).unwrap();
+        let on = |scene: &str, kind: &str, before: &str, after: &str| {
+            format!("changes:\n  - id: t1\n    file: 02-la-traversee.md\n    scene: \"{scene}\"\n    title: {kind}\n    before: \"{before}\"\n    after: \"{after}\"\n")
+        };
+        // the title of a scene (the number is not part of it), of the chapter (the number neither) and of the novel
+        let scene = check_draft_for(&on("-3- La tempête", "scene", "La tempête", "L’orage"), &chapters, None).unwrap();
+        assert_eq!(scene[0].title.as_deref(), Some("scene"));
+        assert!(check_draft_for(&on("[chapter]", "chapter", "La traversée", "Le passage"), &chapters, None).is_ok());
+        assert!(check_draft_for(&on("[project]", "project", "Le Grand Large", "La Haute Mer"), &chapters, Some("Le Grand Large")).is_ok());
+        // (the batch that is deposited keeps the kind of title)
+        assert!(serde_yaml::to_string(&scene).unwrap().contains("title: scene"));
+
+        let wrong = |draft: String, with: Option<&str>| check_draft_for(&draft, &chapters, with).unwrap_err()[0].clone();
+        assert!(wrong(on("-3- La tempête", "scene", "L’orage", "x"), None).contains("is not “L’orage”"));
+        assert!(wrong(on("[chapter]", "chapter", "Le port", "x"), None).contains("is not “Le port”"));
+        assert!(wrong(on("[project]", "project", "Le Grand Large", "x"), None).contains("no title"));
+        assert!(wrong(on("[project]", "project", "Autre", "x"), Some("Le Grand Large")).contains("is not “Autre”"));
+        // an empty title is not given a text, a title is not emptied, and it is on one line
+        assert!(wrong(on("-3- La tempête", "scene", "…", "x"), None).contains("empty"));
+        assert!(wrong(on("-3- La tempête", "scene", "La tempête", ""), None).contains("cannot be empty"));
+        assert!(wrong(on("-3- La tempête", "scene", "La tempête", "a\\nb"), None).contains("one line"));
+        // the same title: nothing to propose; a title with the number of the scene alone: several scenes are called so
+        assert!(wrong(on("-3- La tempête", "scene", "La tempête", "La tempête"), None).contains("are the same"));
+        assert!(wrong(on("La tempête", "scene", "La tempête", "x"), None).contains("several scenes"));
+        assert!(wrong(on("-3- La tempête", "title", "La tempête", "x"), None).contains("must be scene, chapter or project"));
+    }
+
+    #[test]
+    fn the_title_of_a_part_or_of_an_epigraph_is_not_proposed() {
+        let chapters = vec![
+            ChapterText { filename: "01-partie.md".into(), heading: Some("Partie 1 – Les Hauts-Plateaux".into()), part: true, ..Default::default() },
+            ChapterText { filename: "02-un.md".into(), heading: Some("Chapitre 1 – Un".into()), scenes: parse_scenes("# Chapitre 1 – Un\n\n<!-- epigraph -->\n\nCitation.\n"), ..Default::default() },
+        ];
+        let on = |file: &str, scene: &str, kind: &str, before: &str| format!("changes:\n  - id: t1\n    file: {file}\n    scene: \"{scene}\"\n    title: {kind}\n    before: \"{before}\"\n    after: \"x\"\n");
+        assert!(check_draft_for(&on("01-partie.md", "[chapter]", "chapter", "Les Hauts-Plateaux"), &chapters, None).unwrap_err()[0].contains("part"));
+        assert!(check_draft_for(&on("02-un.md", "[epigraph]", "scene", "[epigraph]"), &chapters, None).unwrap_err()[0].contains("no title of its own"));
+        assert!(check_draft_for(&on("02-un.md", "[chapter]", "chapter", "Un"), &chapters, None).is_ok());
+    }
+
+    #[test]
+    fn the_heading_of_a_chapter_and_the_marker_of_a_part_are_read() {
+        assert_eq!(chapter_heading("# Chapitre 2 – La traversée\n\n## -3- X\n"), (Some("Chapitre 2 – La traversée".into()), false));
+        assert_eq!(chapter_heading("# Partie 1 – Un titre\n\n<!-- part -->\n"), (Some("Partie 1 – Un titre".into()), true));
+        assert_eq!(chapter_heading("<!-- raw -->\n\nDu texte.\n"), (None, false));
     }
 
     #[test]

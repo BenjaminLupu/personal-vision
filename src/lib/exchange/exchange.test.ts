@@ -297,3 +297,49 @@ describe("the moment when a change of a chapter was not made through the proposa
     expect(claudeWindowOpen(lock, 0, after(1000))).toBe(false);
   });
 });
+
+describe("the proposals about titles, as Claude deposits them", () => {
+  const BATCH_TITLES = `version: 1
+session: a1f3
+by: Claude
+created: 2026-10-03T14:05:40+02:00
+request: "Propose de meilleurs titres"
+changes:
+  - id: t1
+    file: 02-la-traversee.md
+    scene: "-3- La tempête"
+    before: "La tempête"
+    after: "L’orage"
+    why: "x"
+    title: scene
+  - id: t2
+    file: 02-la-traversee.md
+    scene: "[chapter]"
+    before: "La traversée"
+    after: "Le passage"
+    why: "x"
+    title: chapter
+  - id: t3
+    file: 01-arrivee.md
+    scene: "[project]"
+    before: "Le Grand Large"
+    after: "La Haute Mer"
+    why: "x"
+    title: project
+`;
+
+  it("are read, and placed on the title they are about", () => {
+    const parsed = parseBatch("t.yaml", BATCH_TITLES);
+    if (!parsed.ok) throw new Error(parsed.error);
+    const [scene, chapter, project] = parsed.batch.changes;
+    expect(scene.title).toBe("scene");
+    // (the file of the chapter was numbered 02- when it was proposed: it is found again by its name)
+    const named = [{ ...chapters[0] }, { ...chapters[1], name: "La traversée" }];
+    expect(locate(named, scene, { projectTitle: "Le Grand Large" })).toMatchObject({ ok: true, place: { sceneId: "s3", title: "scene" } });
+    expect(locate(named, chapter, { projectTitle: "Le Grand Large" })).toMatchObject({ ok: true, place: { sceneId: "s2", title: "chapter" } });
+    expect(locate(named, project, { projectTitle: "Le Grand Large" })).toMatchObject({ ok: true, place: { sceneId: "s1", title: "project" } });
+    // a title that has changed since the proposal is obsolete
+    expect(locate(named, project, { projectTitle: "Autre" })).toMatchObject({ ok: false });
+    expect(locate([{ ...named[0] }, { ...named[1], name: "Autre" }], chapter, {})).toMatchObject({ ok: false });
+  });
+});

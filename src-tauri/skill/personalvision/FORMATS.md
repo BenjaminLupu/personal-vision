@@ -82,8 +82,35 @@ Validation rules (a batch that breaks one is refused as a whole by PersonalVisio
 - `before` and `after` different. An addition (`before` empty) needs `around_before` or `around_after`.
 - The text of a footnote is found like the text of the scene it belongs to (a passage must be found exactly once in the scene, its notes included). A field never holds a footnote call (`[^label]`), and `before` must not cover one.
 - No field contains an empty line (a proposal stays within one paragraph). Each field is at most 2000 characters long.
+- A **title** (`title: scene`, `chapter` or `project`; see below): `before` is the current title (it must be exactly the one in the file, without its number: for a scene `La tempête` for `## -4- La tempête`; for a chapter `La traversée` for `# Chapitre 2 – La traversée`; for the novel the `title` of `project.yaml`), `after` the new one, on one line and not empty; `before` is not empty or `…`; no `around_before` or `around_after`. The title of a part cannot be proposed yet.
 - `around_before`, `before` and `around_after` are the text as it reads (any `*`, and any tag `<sup>`, `<span class="scream">`, `<small>` or their closing tags, is ignored when looking for the place); for the proposal to be taken into account, their sequence must be found **exactly once** in the scene, otherwise it is marked obsolete.
 - At most 500 changes per batch.
+
+A change of a **title** has a `title` key (`scene`, `chapter`, `project`) and no words around:
+
+```yaml
+  - id: c4                              # the title of a scene
+    file: 02-la-traversee.md
+    scene: "-4- La tempête"
+    title: scene
+    before: "La tempête"
+    after: "L’orage"
+    why: "Le mot « tempête » est déjà dans le titre du chapitre."
+  - id: c5                              # the title of the chapter of `file`
+    file: 02-la-traversee.md
+    scene: "[chapter]"
+    title: chapter
+    before: "La traversée"
+    after: "Le passage"
+    why: "…"
+  - id: c6                              # the title of the novel (`file`: any chapter)
+    file: 01-le-depart.md
+    scene: "[project]"
+    title: project
+    before: "Le Grand Large"
+    after: "La Haute Mer"
+    why: "…"
+```
 
 ## The draft (for the `propose` command)
 

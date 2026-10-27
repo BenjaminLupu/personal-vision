@@ -439,6 +439,8 @@ Claude is the AI assistant from Anthropic. PersonalVision does not contain it, h
 
 **What Claude reads:** your chapters, notes, and your **comments** (it treats them as opinions, not orders; it never writes, answers or closes them; if you want it to act on a comment, you say so, and it makes a proposal that quotes the comment). Spelling and grammar are not built into PersonalVision: you ask Claude for them and get proposals to accept.
 
+**Titles.** Claude can also propose to change the **title of a scene, of a chapter or of the novel** ("propose better titles for chapter 2"): the proposal is shown on the title, in the Changes tab, and you accept or refuse it like the others. During a general proofreading (spelling, grammar, conjugation, typography) it also corrects a fault in a title, but it does not rewrite titles for style unless you ask. It does not touch a title that is empty ("…") nor, for now, the title of a part. After this change, save the skill again from the Claude tab and import it again in Claude Desktop.
+
 **If something unexpected writes into a chapter while Claude works** (for example another program), PersonalVision notices and shows a warning banner with **Restore the previous text** and **Keep the changes**.
 
 ### 5.4 Propose changes: revising your own text
