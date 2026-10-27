@@ -165,7 +165,7 @@ Here are the first two, which you will use most:
 
 ![The Formatting tab](images/tab-formatting.png)
 
-*Figure 8 — The Formatting tab: the Bold, Italic, Superscript, Scream and Lower the voice buttons, then the Special characters palette (capitals with accents, Ç, œ and Œ, dashes and guillemets) with a reminder of the keyboard rules, then the Structure buttons: asterism (\*), footnote (¹), bulleted list, "Sc" (start a scene here), "Ch₁" (start a numbered chapter here), "Ch" (insert an unnumbered chapter), "Tx" (insert a text without scenes), "Pt" (insert a part before the chapter), "Epigraph" (quotation marks), and "Add a raw text" (dotted square).*
+*Figure 8 — The Formatting tab: the Bold, Italic, Superscript, Scream and Lower the voice buttons, then the Special characters palette (capitals with accents, Ç, œ and Œ, dashes, guillemets and the ellipsis) with a reminder of the keyboard rules, then the Structure buttons: asterism (\*), footnote (¹), bulleted list, "Sc" (start a scene here), "Ch₁" (start a numbered chapter here), "Ch" (insert an unnumbered chapter), "Tx" (insert a text without scenes), "Pt" (insert a part before the chapter), "Epigraph" (quotation marks), and "Add a raw text" (dotted square).*
 
 The other tabs are described with their features: Find/replace in [section 3](#3-main-feature-searching-and-replacing), Comments in [section 4](#4-main-feature-comments), Changes and Claude in [section 5](#5-main-feature-revising--claude-word-reviewers-and-yourself), Notes in [2.3](#23-asterisms-raw-texts-footnotes-and-lists).
 
@@ -224,6 +224,7 @@ Book title
   - `oe*` and `ae*` give **œ** and **æ**; with a capital first letter (`Oe*`, `OE*`, `Ae*`) they give **Œ** and **Æ**;
   - `-*` gives an **en dash** (–) and `--*` an **em dash** (—);
   - `"*` gives an **opening guillemet** « followed by a no-break space, and `*"` a **closing guillemet** » preceded by a no-break space (a space typed before the star is the one used: `fin *"`). After an accented letter, type the space first (`café *"`), otherwise `é*` is read first and gives É.
+  - **three dots** typed give the **ellipsis** character (…) at the third dot; Ctrl+Z gives the three dots back. Four dots (`....`) are left as typed. The palette has a **…** button too. A Word document that you import gets its three dots written as … in the text, the titles and the footnotes.
   - **Ctrl+Z** undoes the rule and gives back what was there. A star after any other character is just a star.
   - **The ligature œ is written for you** in a short list of words (cœur, sœur, œil, œuf, œuvre, manœuvre, bœuf, nœud, vœu, chœur, mœurs, œsophage, œdème…): when the word is finished (space, punctuation or Enter), "coeur " becomes "cœur ". A word that is not in the list (coefficient, coexister, moelle…) is left alone; for one that is missing, type `oe*`. Ctrl+Z gives the two letters back.
 - **Paste is always plain text.** Whatever you paste from Word or a web page loses its formatting (bold and italic included) so that your text stays clean; several lines become several paragraphs.
@@ -758,7 +759,7 @@ PersonalVision uses the standard shortcuts of Windows for text (Ctrl+C, Ctrl+X, 
 | **Ctrl+F**                                      | Open Find/replace (selected text becomes the search)               |
 | **Enter** / **Shift+Enter** (in the Find field) | Next / previous match                                              |
 | **Ctrl+B**, **Ctrl+I**                          | Bold, italic                                                       |
-| **é\***, **oe\***, **-\***, **--\***, **"\***, **\*"** | Capital, ligature, dashes, guillemets (see [2.2](#22-writing-in-the-page)) |
+| **é\***, **oe\***, **-\***, **--\***, **"\***, **\*"**, **...** | Capital, ligature, dashes, guillemets, ellipsis (see [2.2](#22-writing-in-the-page)) |
 | **Shift+Enter** (in the text)                   | Line break inside a paragraph                                      |
 | **Ctrl+Z**, **Ctrl+Y**                          | Undo, redo (within the current scene)                              |
 | **Ctrl+Alt+M**                                  | Comment on the selection (or on the word at the cursor)            |
@@ -802,7 +803,7 @@ PersonalVision is young. What it does not do yet, or does only partly, is listed
 - You cannot **merge** two scenes or chapters, nor split one (apart from the asterism, which splits a scene). Emptying a title gives "…", not a merge.
 - A **text without scenes** holds one block of text: no scene, asterism, raw text or epigraph in it, and it cannot be turned into a chapter, nor a chapter into it. A raw text cannot be proposed on by Claude. A **part** holds nothing but its number and its title: with "Propose changes" on, its title is edited directly (no proposal), and it cannot be commented.
 - Only **bold, italic, superscript, scream and lowered voice** exist as character formatting (no subscript): no font, size, colour or paragraph style choices in the interface (the font is Times New Roman for the whole text). Quotations, images and numbered lists written by hand in a file are kept as text.
-- **Little typography assistance**: capitals with accents, œ, dashes and guillemets can be typed with `*` (see [2.2](#22-writing-in-the-page)), but there is no automatic capital at the start of a sentence and no automatic non-breaking space before "?", ":", ";" and "!". The list of words that take œ is short: write a missing one with `oe*`.
+- **Little typography assistance**: capitals with accents, œ, dashes and guillemets can be typed with `*`, and three dots become … (see [2.2](#22-writing-in-the-page)), but there is no automatic capital at the start of a sentence and no automatic non-breaking space before "?", ":", ";" and "!". The list of words that take œ is short: write a missing one with `oe*`.
 - **No regular expressions** in search.
 - **Footnotes**: a replace-all that covers a note's call removes the call and leaves the note orphaned.
 

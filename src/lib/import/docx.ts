@@ -7,6 +7,7 @@
 // other headings are text. A style based on one of these counts as it (a "Prologue" made from "Heading 2" is a scene).
 // What is not in a chapter or a scene is a raw text (B27), to be put in order afterwards.
 import { runsToMarkdown } from "$lib/editor/convert";
+import { ellipsize } from "$lib/editor/accents";
 import { DEFAULT_EPIGRAPH_STYLES, DEFAULT_PART_STYLES, DEFAULT_SCENELESS_STYLES, DEFAULT_UNNUMBERED_STYLES, DEFAULT_STYLE_MAP, canonicalStyle, type StyleMap } from "./styleMap";
 import type { ImportReport } from "./report";
 import { DEFAULT_TITLE } from "$lib/project/markdown";
@@ -83,7 +84,7 @@ export function tidyRuns(runs: DocxRun[]): DocxRun[] {
       previousEndsWithSpace = false;
       continue;
     }
-    let text = run.text.replace(/ {2,}/g, " ");
+    let text = ellipsize(run.text.replace(/ {2,}/g, " ")); // (three dots are the ellipsis character, as when they are typed)
     if (previousEndsWithSpace) text = text.replace(/^ +/, "");
     if (!text) continue;
     previousEndsWithSpace = text.endsWith(" ");

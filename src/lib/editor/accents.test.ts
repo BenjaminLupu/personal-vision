@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { history, undo } from "prosemirror-history";
 import { blocksToDoc, docToBlocks } from "./convert";
-import { closingQuoteEdit, isDelimiter, ligatureEdit, starEdit, starTransaction, typedEdit, wordTransaction } from "./accents";
+import { closingQuoteEdit, dotsTransaction, ellipsisEdit, ellipsize, isDelimiter, ligatureEdit, starEdit, starTransaction, typedEdit, wordTransaction } from "./accents";
 
 const NBSP = " ";
 
@@ -132,5 +132,34 @@ describe("in the editor", () => {
     expect(docToBlocks(undone.doc)).toEqual(["Mon coeur"]);
     const other = stateWith("Mon coefficient");
     expect(wordTransaction(other, caret(other))).toBeNull();
+  });
+
+  it("three dots become the ellipsis character, and undoing gives the three dots back", () => {
+    let state = stateWith("Il hésite...");
+    state = state.apply(dotsTransaction(state, caret(state))!);
+    expect(docToBlocks(state.doc)).toEqual(["Il hésite…"]);
+    expect(caret(state)).toBe(state.doc.content.size - 1);
+    let undone = state;
+    undo(state, (t) => (undone = state.apply(t)));
+    expect(docToBlocks(undone.doc)).toEqual(["Il hésite..."]);
+    const none = stateWith("Il hésite..");
+    expect(dotsTransaction(none, caret(none))).toBeNull();
+  });
+});
+
+describe("the ellipsis", () => {
+  it("is made by the third dot, and only by three dots that nothing joins", () => {
+    expect(ellipsisEdit("Il hésite...")).toEqual({ from: 9, to: 12, text: "…" });
+    expect(ellipsisEdit("Il hésite..")).toBeNull();
+    expect(ellipsisEdit("Il hésite....")).toBeNull(); // (a fourth dot after the three of a text that was there)
+    expect(ellipsisEdit("...")).toEqual({ from: 0, to: 3, text: "…" });
+    expect(ellipsisEdit("Et alors…..")).toBeNull();
+    expect(ellipsisEdit("Et alors….")).toBeNull();
+  });
+
+  it("is made of the three dots of a text that comes from outside, and of nothing else", () => {
+    expect(ellipsize("Il hésite... puis part...")).toBe("Il hésite… puis part…");
+    expect(ellipsize("Quoi ?...")).toBe("Quoi ?…");
+    expect(ellipsize("Quatre.... points, deux.. points, un. point")).toBe("Quatre.... points, deux.. points, un. point");
   });
 });

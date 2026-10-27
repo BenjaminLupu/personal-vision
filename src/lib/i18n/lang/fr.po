@@ -1925,8 +1925,11 @@ msgstr "Baisser la voix"
 msgid "Special characters"
 msgstr "Caractères spéciaux"
 
-msgid "From the keyboard: é* gives É, oe* gives Œ, -* gives –, --* gives —, \"* gives «, *\" gives »."
-msgstr "Au clavier : é* donne É, oe* donne Œ, -* donne –, --* donne —, \"* donne «, *\" donne »."
+msgid "From the keyboard: é* gives É, oe* gives Œ, -* gives –, --* gives —, \"* gives «, *\" gives », ... gives …."
+msgstr "Au clavier : é* donne É, oe* donne Œ, -* donne –, --* donne —, \"* donne «, *\" donne », ... donne …."
+
+msgid "Ellipsis"
+msgstr "Points de suspension"
 
 msgid "Em dash"
 msgstr "Tiret cadratin"

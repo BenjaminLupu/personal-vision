@@ -122,7 +122,8 @@
     { label: "—", text: "—", title: t("Em dash") },
     { label: "–", text: "–", title: t("En dash") },
     { label: "«", text: "«" + NBSP, title: t("Opening guillemet (and a space)") },
-    { label: "»", text: NBSP + "»", title: t("Closing guillemet (and a space)") }
+    { label: "»", text: NBSP + "»", title: t("Closing guillemet (and a space)") },
+    { label: "…", text: "…", title: t("Ellipsis") }
   ]);
   const format = (kind: "strong" | "em" | "sup" | "scream") => {
     if (!activeEditor.toggle(kind)) toast.show(t("Put the cursor in the text first."));
@@ -200,7 +201,7 @@
       >
     {/each}
   </div>
-  <div class="lock-note">{t("From the keyboard: é* gives É, oe* gives Œ, -* gives –, --* gives —, \"* gives «, *\" gives ».")}</div>
+  <div class="lock-note">{t("From the keyboard: é* gives É, oe* gives Œ, -* gives –, --* gives —, \"* gives «, *\" gives », ... gives ….")}</div>
 </div>
 <div class="panel-section">
   <div class="panel-section-label">{t("Structure")}</div>

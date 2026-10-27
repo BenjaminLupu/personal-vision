@@ -1,5 +1,11 @@
 # PersonalVision — release notes
 
+## Next build (not delivered yet)
+
+- **Three dots become the ellipsis character.** Typing `...` in the text, in a footnote or in a title gives **…** at the third dot. **Ctrl+Z** gives the three dots back. Four dots (`....`) are left alone, and so is a text that was written, pasted or proposed by Claude before: only typing triggers the rule (Find and Replace converts a book already written). There is no setting, like the other typing rules.
+- **A new button … in the Special characters of the Formatting tab** (after the guillemets), which writes the ellipsis character alone, with no space. The reminder under the buttons mentions `... gives …`.
+- **The Word import writes the ellipsis character** in place of three dots, in the text, in the titles and in the footnotes (four dots and two dots are left as they are; the tracked changes of a reviewed document are not touched). Three dots split between two runs of different formatting in Word are not converted.
+
 ## 0.4.0 — test build (24 October 2026)
 
 Fourteenth test build of the portable program, delivered as **`PersonalVision - 0.4.0.exe`** (Windows). It brings, in one step, **parts**, **epigraphs**, **unnumbered chapters**, **texts without scenes**, a new picto for the marker "where I am", and Claude's proposals in epigraphs. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.

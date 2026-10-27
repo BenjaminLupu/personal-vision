@@ -171,6 +171,13 @@ describe("the details of the text", () => {
     expect(tidyRuns([run("  un  "), run(" deux ", true), run(" ")]).map((r) => r.text)).toEqual(["un ", "deux"]);
   });
 
+  it("writes three dots as the ellipsis character, in the text and in the titles", () => {
+    expect(tidyRuns([run("Il hésite... "), run("puis part....", true)]).map((r) => r.text)).toEqual(["Il hésite… ", "puis part...."]);
+    const r = build(model([para("Quoi ?...", "heading 1"), para("Il dit... rien.")]));
+    expect(r.files[0].text).toContain("Quoi ?…");
+    expect(chapterOf(r, 0).scenes[0].paragraphs).toEqual(["Il dit… rien."]);
+  });
+
   it("escapes what means something in Markdown", () => {
     const r = build(model([para("# pas un titre"), para("2 * 3 = 6")]));
     expect(chapterOf(r, 0).scenes[0].paragraphs).toEqual(["\\# pas un titre", "2 \\* 3 = 6"]);

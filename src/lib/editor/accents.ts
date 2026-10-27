@@ -1,7 +1,7 @@
 // Capitals with accents, ligatures, dashes and guillemets, for a keyboard that hardly gives them (BACKLOG.md, B56). A lowercase accented
 // letter followed by "*" becomes its capital ("é*" gives "É"); "oe*" and "ae*" give the ligatures; "-*" gives an en dash and "--*" an
 // em dash; "\"*" gives an opening guillemet and "*\"" a closing one, each with its no-break space; and the words that are written with
-// the ligature œ get it when they are finished ("coeur " gives "cœur "). The rules are pure functions of the text before the cursor,
+// the ligature œ get it when they are finished ("coeur " gives "cœur "); and three dots typed become the ellipsis character. The rules are pure functions of the text before the cursor,
 // so the editors of the text and the fields of the titles use the same ones.
 import { Plugin, type EditorState, type Transaction } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
@@ -72,6 +72,18 @@ const WORD_CHAR = /[\p{L}\p{M}]/u;
 /** A character that ends a word when it is typed: neither a letter nor a digit. */
 export const isDelimiter = (typed: string) => typed.length === 1 && !/[\p{L}\p{M}\p{N}_]/u.test(typed);
 
+/** Three dots, and no more than three: "...." is left alone (the first three are not taken for an ellipsis, the fourth one is a dot). */
+const THREE_DOTS = /(?<!\.)\.{3}(?!\.)/g;
+
+/** The text with its three dots written as the ellipsis character (for the text that comes from outside, a Word document). */
+export const ellipsize = (text: string) => text.replace(THREE_DOTS, "…");
+
+/** What the third dot does: the text of the line up to the cursor, with that dot in it, ends with three dots that nothing joins. */
+export function ellipsisEdit(before: string): Edit | null {
+  const n = before.length;
+  return /(?<!\.)\.{3}$/.test(before) ? { from: n - 3, to: n, text: "…" } : null;
+}
+
 /** The ligature that the word right before the cursor takes, if it is one of the words of the list. */
 export function ligatureEdit(before: string): Edit | null {
   let start = before.length;
@@ -113,6 +125,15 @@ export function wordTransaction(state: EditorState, pos: number): Transaction | 
   return closeHistory(tr);
 }
 
+/** The three dots that end at `pos` are rewritten as the ellipsis character (a group of its own in the history: undoing gives the dots back). */
+export function dotsTransaction(state: EditorState, pos: number): Transaction | null {
+  const line = lineBefore(state, pos);
+  const edit = line && ellipsisEdit(line.text);
+  if (!line || !edit) return null;
+  const tr = state.tr.replaceWith(line.base + edit.from, pos, schema.text(edit.text, state.doc.resolve(pos).marks()));
+  return closeHistory(tr);
+}
+
 /** The typing rules, for the editors of the text and of the notes. */
 export function accentsPlugin(): Plugin {
   return new Plugin({
@@ -124,6 +145,15 @@ export function accentsPlugin(): Plugin {
           if (!tr) return false;
           view.dispatch(tr.scrollIntoView());
           return true;
+        }
+        if (text === ".") {
+          const line = lineBefore(view.state, from);
+          if (line && ellipsisEdit(line.text + ".")) {
+            view.dispatch(view.state.tr.insertText(text, from, to)); // the third dot goes in…
+            const dots = dotsTransaction(view.state, from + 1); // …then the three dots become one character
+            if (dots) view.dispatch(dots);
+            return true;
+          }
         }
         if (!isDelimiter(text) || !wordTransaction(view.state, from)) return false;
         view.dispatch(view.state.tr.insertText(text, from, to)); // the character goes in as usual…
