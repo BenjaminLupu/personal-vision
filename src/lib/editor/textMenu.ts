@@ -7,6 +7,9 @@ import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { commentsPanel } from "$lib/stores/commentsPanel.svelte";
 import { contextMenu, type MenuEntry } from "$lib/stores/contextMenu.svelte";
 import { exchange } from "$lib/stores/exchange.svelte";
+import { notesPane, type NoteRef } from "$lib/stores/notesPane.svelte";
+import { NodeSelection } from "prosemirror-state";
+import { schema } from "$lib/editor/schema";
 import { search } from "$lib/stores/search.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { commentSelection } from "$lib/comments/compose";
@@ -33,6 +36,41 @@ async function pasteIn() {
   }
 }
 
+/** The calls of notes that the menu offers to delete: the one that is selected, or the ones right before and right after the cursor
+ * (a right click on a call puts the cursor next to it; the key of the menu works from where the cursor is). */
+function callsAtCursor(target: EventTarget | null): { ref: NoteRef; n: number }[] {
+  // a right click on a call does not move the cursor (the call is not editable text): the call under the pointer is the one
+  const call = target instanceof Element ? target.closest<HTMLElement>(".fn-ref") : null;
+  const owner = call && activeEditor.sceneOfElement(call);
+  if (call && owner) {
+    const ref = { sceneId: owner, label: call.dataset.label ?? "" };
+    const n = notesPane.numberOf(ref);
+    return n ? [{ ref, n }] : [];
+  }
+  const view = activeEditor.view;
+  const sceneId = view && activeEditor.sceneIdOf(view);
+  if (!view || !sceneId || !(target instanceof Node && view.dom.contains(target))) return []; // (the cursor is where the click is)
+  const sel = view.state.selection;
+  const nodes = sel instanceof NodeSelection ? [sel.node] : sel.empty ? [sel.$from.nodeBefore, sel.$from.nodeAfter] : [];
+  const found: { ref: NoteRef; n: number }[] = [];
+  for (const node of nodes) {
+    if (node?.type !== schema.nodes.footnote_ref) continue;
+    const ref = { sceneId, label: node.attrs.label as string };
+    const n = notesPane.numberOf(ref);
+    if (n && !found.some((f) => f.ref.label === ref.label)) found.push({ ref, n });
+  }
+  return found;
+}
+
+/** Deletes a note with its call, as the bin of the tab of the notes does: asked first when the note has some text. */
+async function removeNote(ref: NoteRef, n: number) {
+  const hasText = !!notesPane.noteOf(ref)?.paragraphs.some((p) => p.trim() !== "");
+  if (hasText && !(await api.confirmDelete(t("Delete the note {n}?\n\nIts text will be lost.", { n }), t("Delete the note")))) return;
+  if (notesPane.open?.sceneId === ref.sceneId && notesPane.open.label === ref.label) notesPane.close();
+  notesPane.hideBubble();
+  activeEditor.deleteNote(ref.sceneId, ref.label);
+}
+
 export function textMenu(e: MouseEvent) {
   e.preventDefault();
   const find: MenuEntry = { label: t("Find"), shortcut: "Ctrl+F", action: () => search.open() };
@@ -45,6 +83,7 @@ export function textMenu(e: MouseEvent) {
   const mine = !!activeEditor.view && activeEditor.view.dom.contains(e.target as Node);
   const selected = mine && activeEditor.hasSelection;
   const commented = commentsPanel.shownAt(e.target);
+  const calls = callsAtCursor(e.target);
   const items: MenuEntry[] = [
     { label: t("Cut"), shortcut: "Ctrl+X", disabled: !selected || exchange.locked, action: () => void copyOut(true) },
     { label: t("Copy"), shortcut: "Ctrl+C", disabled: !selected, action: () => void copyOut(false) },
@@ -59,6 +98,12 @@ export function textMenu(e: MouseEvent) {
               commentsPanel.reveal(commented);
             }
           } satisfies MenuEntry
+        ]
+      : []),
+    ...(calls.length
+      ? [
+          { sep: true } as MenuEntry,
+          ...calls.map(({ ref, n }): MenuEntry => ({ label: t("Delete the note {n}", { n }), danger: true, disabled: exchange.locked, action: () => void removeNote(ref, n) }))
         ]
       : []),
     { sep: true },

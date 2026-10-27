@@ -264,6 +264,9 @@ msgstr "Supprimer la scène vide « {title} » ?"
 msgid "Delete the note"
 msgstr "Supprimer la note"
 
+msgid "Delete the note {n}"
+msgstr "Supprimer la note {n}"
+
 msgid "Delete the note {n}?\n\nIts text will be lost."
 msgstr "Supprimer la note {n} ?\n\nSon texte sera perdu."
 

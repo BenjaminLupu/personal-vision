@@ -118,8 +118,8 @@
       toggleNotesTab();
       return;
     }
-    if (e.key === "F5" || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "r")) {
-      // F5, Ctrl+R: the browser would reload the window, and what is not saved would be lost
+    if (import.meta.env.PROD && (e.key === "F5" || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "r"))) {
+      // F5, Ctrl+R: the browser would reload the window, and what is not saved would be lost (in development they stay, to see a change)
       e.preventDefault();
       return;
     }
