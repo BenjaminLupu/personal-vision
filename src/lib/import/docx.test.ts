@@ -178,6 +178,17 @@ describe("the details of the text", () => {
     expect(chapterOf(r, 0).scenes[0].paragraphs).toEqual(["Il dit… rien."]);
   });
 
+  it("gives a no-break space to the guillemets and to the dash of a line of dialogue", () => {
+    const nb = " ";
+    const text = (runs: ReturnType<typeof run>[]) => tidyRuns(runs).map((r) => r.text).join("");
+    expect(text([run("Il dit « Bonjour » puis « non ».")])).toBe(`Il dit «${nb}Bonjour${nb}» puis «${nb}non${nb}».`);
+    expect(text([run("— Bonjour, dit-il — et il partit.")])).toBe(`—${nb}Bonjour, dit-il — et il partit.`); // (only the dash that opens the paragraph)
+    expect(text([run("«Bonjour»")])).toBe("«Bonjour»"); // (no space: nothing is added)
+    expect(text([run("Il dit «"), run(" Bonjour", true), run(" »")])).toBe(`Il dit «${nb}Bonjour${nb}»`);
+    expect(text([run("—"), run(" Bonjour", true)])).toBe(`—${nb}Bonjour`);
+    expect(text([run("Un mot — un autre")])).toBe("Un mot — un autre");
+  });
+
   it("escapes what means something in Markdown", () => {
     const r = build(model([para("# pas un titre"), para("2 * 3 = 6")]));
     expect(chapterOf(r, 0).scenes[0].paragraphs).toEqual(["\\# pas un titre", "2 \\* 3 = 6"]);

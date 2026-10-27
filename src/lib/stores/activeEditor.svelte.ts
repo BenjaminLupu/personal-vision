@@ -251,15 +251,24 @@ class ActiveEditor {
     comments.drop(comments.idsInNote(sceneId, label)); // (the passages of the note go with it)
     document.deleteNote(sceneId, label);
   }
-  /** Writes a character at the cursor, in the text used last or, when a title has the focus, in the title (the palette of accented letters). */
-  insertText(text: string): boolean {
+  /** Writes a character at the cursor, in the text used last or, when a title has the focus, in the title (the palette of accented letters).
+   * At the start of a paragraph (or of the title) `atStart` is written instead, when it is given (the em dash takes its space there). */
+  insertText(text: string, atStart = text): boolean {
     const focused = window.document.activeElement;
     if (focused instanceof HTMLElement && focused.classList.contains("title-text") && focused.isContentEditable) {
-      return window.document.execCommand("insertText", false, text); // (`document` is the store of the project here)
+      const sel = window.getSelection();
+      let first = false;
+      if (sel && sel.rangeCount) {
+        const head = sel.getRangeAt(0).cloneRange();
+        head.selectNodeContents(focused);
+        head.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+        first = head.toString() === "";
+      }
+      return window.document.execCommand("insertText", false, first ? atStart : text); // (`document` is the store of the project here)
     }
     const view = this.view;
     if (!view) return false;
-    view.dispatch(view.state.tr.insertText(text).scrollIntoView());
+    view.dispatch(view.state.tr.insertText(view.state.selection.$from.parentOffset === 0 ? atStart : text).scrollIntoView());
     view.focus();
     this.refresh(view.state);
     return true;

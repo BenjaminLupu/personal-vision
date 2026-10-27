@@ -6,7 +6,7 @@
   import { activeEditor } from "$lib/stores/activeEditor.svelte";
   import { setTitleRanges, rangeIn, offsetOf, type TitleRanges } from "$lib/editor/titleHighlights";
   import type { TitleKind } from "$lib/comments/anchor";
-  import { typedEdit, ligatureEdit, ellipsisEdit, isDelimiter } from "$lib/editor/accents";
+  import { typedEdit, ligatureEdit, ellipsisEdit, absorbsSpace, isDelimiter } from "$lib/editor/accents";
   // A chapter or scene title: one line of plain text, edited in place. Empty
   // means "…", the default title (GUIDE.md, decision 84). Enter ends the edit
   // and calls `onenter`, which takes the cursor on into the text below.
@@ -151,6 +151,8 @@
       if (!edit) return;
       e.preventDefault();
       replaceRange(edit.from, at.start, edit.text);
+    } else if (absorbsSpace(before, e.data)) {
+      e.preventDefault(); // (no second space after the one of a guillemet or of a dash of dialogue)
     } else if (e.data === "." && ellipsisEdit(before + ".")) {
       // the third dot goes in, then the three dots become one character (two steps, so that undoing gives the dots back)
       e.preventDefault();

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { history, undo } from "prosemirror-history";
 import { blocksToDoc, docToBlocks } from "./convert";
-import { closingQuoteEdit, dotsTransaction, ellipsisEdit, ellipsize, isDelimiter, ligatureEdit, starEdit, starTransaction, typedEdit, wordTransaction } from "./accents";
+import { absorbsSpace, closingQuoteEdit, dotsTransaction, ellipsisEdit, ellipsize, isDelimiter, ligatureEdit, starEdit, starTransaction, typedEdit, wordTransaction } from "./accents";
 
 const NBSP = " ";
 
@@ -66,8 +66,20 @@ describe("the dashes and the guillemets", () => {
   it("make an en dash of \"-*\" and an em dash of \"--*\"", () => {
     expect(starEdit("un mot-")).toEqual({ from: 6, to: 7, text: "–" });
     expect(starEdit("un mot--")).toEqual({ from: 6, to: 8, text: "—" });
-    expect(starEdit("--")?.text).toBe("—");
     expect(starEdit("un mot ")).toBeNull();
+  });
+
+  it("give the em dash of a line of dialogue, at the start of the paragraph, its no-break space", () => {
+    expect(starEdit("--")).toEqual({ from: 0, to: 2, text: "—" + NBSP });
+    expect(starEdit(" --")?.text).toBe("—"); // (not at the start)
+  });
+
+  it("do not write the space that is typed by habit after the dash of dialogue or after an opening guillemet", () => {
+    expect(absorbsSpace("—" + NBSP, " ")).toBe(true);
+    expect(absorbsSpace("Il dit «" + NBSP, " ")).toBe(true);
+    expect(absorbsSpace("Il dit — " + NBSP, " ")).toBe(false);
+    expect(absorbsSpace("Un mot" + NBSP, " ")).toBe(false);
+    expect(absorbsSpace("—" + NBSP, "a")).toBe(false);
   });
 
   it("make an opening guillemet and its space of '\"*'", () => {

@@ -116,14 +116,14 @@
 
   // The palette of the accented letters (BACKLOG.md, B56): the capitals that a keyboard hardly gives, and the ligature in both cases. A click writes one.
   const NBSP = "\u00a0";
-  const LETTERS = ["À", "Â", "Ä", "É", "È", "Ê", "Ë", "Î", "Ï", "Ô", "Ö", "Ù", "Û", "Ü", "Ÿ", "Ç", "œ", "Œ"].map((c) => ({ label: c, text: c, title: c }));
-  // the dashes and the guillemets (with their no-break space, as typed with "*")
+  const LETTERS = ["À", "Â", "Ä", "É", "È", "Ê", "Ë", "Î", "Ï", "Ô", "Ö", "Ù", "Û", "Ü", "Ÿ", "Ç", "œ", "Œ"].map((c) => ({ label: c, text: c, atStart: c, title: c }));
+  // the dashes and the guillemets (with their no-break space, as typed with "*"; the em dash takes its space at the start of a paragraph only)
   const marks = $derived([
-    { label: "—", text: "—", title: t("Em dash") },
-    { label: "–", text: "–", title: t("En dash") },
-    { label: "«", text: "«" + NBSP, title: t("Opening guillemet (and a space)") },
-    { label: "»", text: NBSP + "»", title: t("Closing guillemet (and a space)") },
-    { label: "…", text: "…", title: t("Ellipsis") }
+    { label: "—", text: "—", atStart: "—" + NBSP, title: t("Em dash") },
+    { label: "–", text: "–", atStart: "–", title: t("En dash") },
+    { label: "«", text: "«" + NBSP, atStart: "«" + NBSP, title: t("Opening guillemet (and a space)") },
+    { label: "»", text: NBSP + "»", atStart: NBSP + "»", title: t("Closing guillemet (and a space)") },
+    { label: "…", text: "…", atStart: "…", title: t("Ellipsis") }
   ]);
   const format = (kind: "strong" | "em" | "sup" | "scream") => {
     if (!activeEditor.toggle(kind)) toast.show(t("Put the cursor in the text first."));
@@ -196,7 +196,7 @@
         disabled={exchange.locked}
         onmousedown={keepFocus}
         onclick={() => {
-          if (!activeEditor.insertText(mark.text)) toast.show(t("Put the cursor in the text first."));
+          if (!activeEditor.insertText(mark.text, mark.atStart)) toast.show(t("Put the cursor in the text first."));
         }}>{mark.label}</button
       >
     {/each}

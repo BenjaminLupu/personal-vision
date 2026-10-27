@@ -23,6 +23,8 @@ const SPACE = /[ \u00a0\u202f]/;
 export function starEdit(before: string): Edit | null {
   const n = before.length;
   const last = before.slice(-1);
+  // (the em dash of a line of dialogue, at the start of the paragraph, takes its no-break space)
+  if (before === "--") return { from: 0, to: 2, text: "—" + NBSP };
   if (before.endsWith("--")) return { from: n - 2, to: n, text: "—" };
   if (last === "-") return { from: n - 1, to: n, text: "–" };
   if (last === '"') return { from: n - 1, to: n, text: "«" + NBSP };
@@ -35,6 +37,10 @@ export function starEdit(before: string): Edit | null {
   if (/^[aA][eE]$/.test(two)) return { from: n - 2, to: n, text: two[0] === "A" ? "Æ" : "æ" };
   return null;
 }
+
+/** A space typed right after the no-break space that the rules gave to an opening guillemet or to the dash of a line of dialogue is not
+ * written: it would be a second one (the habit of typing a space after them). */
+export const absorbsSpace = (before: string, typed: string) => typed === " " && (before === "—" + NBSP || before.endsWith("«" + NBSP));
 
 /** What a typed `"` does after this text: after a "*", the pair is a closing guillemet, with a no-break space before it (a space that was
  * typed before the star is the one that is used). */
@@ -145,6 +151,10 @@ export function accentsPlugin(): Plugin {
           if (!tr) return false;
           view.dispatch(tr.scrollIntoView());
           return true;
+        }
+        if (text === " ") {
+          const line = lineBefore(view.state, from);
+          if (line && absorbsSpace(line.text, text)) return true;
         }
         if (text === ".") {
           const line = lineBefore(view.state, from);

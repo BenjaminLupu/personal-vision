@@ -95,7 +95,32 @@ export function tidyRuns(runs: DocxRun[]): DocxRun[] {
     last.text = last.text.replace(/ +$/, "");
     if (!last.text) out.pop();
   }
-  return out;
+  return noBreakSpaces(out);
+}
+
+const NBSP = " ";
+
+/** The ordinary space after an opening guillemet, before a closing one, and after the em dash that opens a paragraph (a line of dialogue)
+ * becomes a no-break space, as the rules of typing do; a guillemet or a dash with no space is left as it is. The runs are those of one
+ * paragraph; a guillemet and its space may be in two runs. */
+function noBreakSpaces(runs: DocxRun[]): DocxRun[] {
+  let before: DocxRun | null = null; // the run just before, when it is plain text
+  runs.forEach((run, i) => {
+    if (run.note) {
+      before = null;
+      return;
+    }
+    let text = run.text.replace(/« /g, "«" + NBSP).replace(/ »/g, NBSP + "»");
+    if (i === 0) text = text.replace(/^— /, "—" + NBSP);
+    if (before) {
+      if (before.text.endsWith("«") && text.startsWith(" ")) text = NBSP + text.slice(1);
+      if (before.text.endsWith(" ") && text.startsWith("»")) before.text = before.text.slice(0, -1) + NBSP;
+      if (i === 1 && before.text === "—" && text.startsWith(" ")) text = NBSP + text.slice(1);
+    }
+    run.text = text;
+    before = run;
+  });
+  return runs;
 }
 
 const plainOf = (runs: DocxRun[]) => tidyRuns(runs).map((r) => r.text).join("");
