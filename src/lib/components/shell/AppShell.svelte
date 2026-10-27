@@ -118,11 +118,23 @@
       toggleNotesTab();
       return;
     }
+    if (e.key === "F5" || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "r")) {
+      // F5, Ctrl+R: the browser would reload the window, and what is not saved would be lost
+      e.preventDefault();
+      return;
+    }
     // Tab is dedicated to the side panels, everywhere — in the text and in the
     // fields too: it never moves the focus from one element to the next.
     if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault();
     toggleBothPanels();
+  }}
+  oncontextmenu={(e) => {
+    // The menus of the application are made where they are wanted (the page, the notes, the navigation) and prevent the default one. Anywhere
+    // else a right click does nothing: the menu of the browser (Reload, Save as, Print…) means nothing here. In a field of text it stays (Cut, Copy, Paste).
+    if (e.defaultPrevented) return;
+    if (e.target instanceof Element && e.target.closest("input, textarea")) return;
+    e.preventDefault();
   }}
   onpointermove={moveResize}
   onpointerup={stopResize}

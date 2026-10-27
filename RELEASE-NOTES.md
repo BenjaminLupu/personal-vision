@@ -2,6 +2,8 @@
 
 ## Next build (not delivered yet)
 
+- **No more menu of the browser.** A right click on a blank part of the window (the head of the navigation panel, the blank of the tabs, the title bar and its eye, the status bar, the button Counters…) used to open the menu of the web engine of Windows (Reload, Save as, Print…), which means nothing in the program. It now does nothing. The menus of the program (the page, the notes, the chapters and the scenes, the blank of the navigation) are unchanged, and **in a field of text** (the search, the replacement, the settings, a comment being written) the menu of Windows stays, with Cut, Copy and Paste.
+- **F5 and Ctrl+R no longer reload the window**, which would have lost what is not saved. Ctrl+Alt+R (go to the marker) is unchanged.
 - **Three dots become the ellipsis character.** Typing `...` in the text, in a footnote or in a title gives **…** at the third dot. **Ctrl+Z** gives the three dots back. Four dots (`....`) are left alone, and so is a text that was written, pasted or proposed by Claude before: only typing triggers the rule (Find and Replace converts a book already written). There is no setting, like the other typing rules.
 - **A new button … in the Special characters of the Formatting tab** (after the guillemets), which writes the ellipsis character alone, with no space. The reminder under the buttons mentions `... gives …`.
 - **The Word import writes the ellipsis character** in place of three dots, in the text, in the titles and in the footnotes (four dots and two dots are left as they are; the tracked changes of a reviewed document are not touched). Three dots split between two runs of different formatting in Word are not converted.

@@ -231,6 +231,7 @@ Book title
 - **Undo (Ctrl+Z / Ctrl+Y) works scene by scene**: it undoes the typing of the scene where your cursor is, and only that. Structural operations (moving, deleting scenes and chapters…) cannot be undone with Ctrl+Z (see [2.4](#24-organising-the-book-from-the-navigation-panel) for how deleted text is kept).
 - **A selection stays inside one scene.** Ctrl+A selects the current scene only.
 - **Spell checking** uses the checker of Windows and its installed languages, underlining misspelled words in red. It can be turned off in the Project tab ([9.2](#92-project-options-the-project-tab)).
+- **Right-clicking a blank part of the window** (a title bar, the status bar, the blank of a tab…) does nothing; in a field of text (the search, the settings…) the usual Cut, Copy and Paste menu appears. F5 and Ctrl+R do not reload the window.
 - **The right-click menu** in the text offers Cut, Copy, Paste, Comment (Ctrl+Alt+M), Open the comment (on a commented passage) and Find.
 - **An empty paragraph** is allowed, as a way to mark a short ellipsis between two paragraphs. Only one empty paragraph at a time is kept (several in a row become one), and an empty paragraph at the very start or end of a scene is removed. It counts for no characters and is exported to Word as a real empty paragraph.
 - **PersonalVision does not change your typography on its own.** Dashes, quotation marks and non-breaking spaces are what you type or paste, apart from the typing rules above, which act only when you type `*` or finish one of the words that take œ.
