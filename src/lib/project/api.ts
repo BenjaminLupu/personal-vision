@@ -7,6 +7,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { ask, message, open, save } from "@tauri-apps/plugin-dialog";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import type { DocxModel } from "$lib/import/docx";
+import type { Lookup } from "$lib/dictionary/model";
 
 export type FileState = "local" | "online-only";
 export type ChapterFile = { filename: string; state: FileState };
@@ -75,6 +76,8 @@ export const exportDocx = (path: string, model: unknown) => invoke<void>("export
 export const readComments = () => invoke<string | null>("read_comments");
 export const writeComments = (text: string) => invoke<void>("write_comments", { text });
 export const readBookmark = () => invoke<string | null>("read_bookmark");
+/** The French dictionary of the Dictionary tab: the lemmas that a word is a form of, with their forms and synonyms, or the words near it. */
+export const dictionaryLookup = (word: string) => invoke<Lookup>("dictionary_lookup", { word });
 export const writeBookmark = (text: string) => invoke<void>("write_bookmark", { text });
 
 /** The Word template of the project: its styles and the text of the file of the roles (null: no template). */

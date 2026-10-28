@@ -1,4 +1,5 @@
 mod cli;
+mod dictionary;
 mod docx;
 mod error;
 mod exchange;
@@ -253,6 +254,12 @@ fn read_comments(state: State<AppState>) -> Result<Option<String>, AppError> {
     Ok(project::read_resource(&open.root, "comments.yaml"))
 }
 
+/// The French dictionary of the Dictionary tab (it is read from the program the first time, which takes a moment: not on the main thread).
+#[tauri::command]
+async fn dictionary_lookup(word: String) -> Result<dictionary::Lookup, AppError> {
+    tauri::async_runtime::spawn_blocking(move || dictionary::look_up(&word)).await.map_err(|e| AppError::new("dictionary", e.to_string()))?
+}
+
 /// The marker "where I am" (BACKLOG.md, B45): the text of `resources/bookmark.yaml`, when it is there.
 #[tauri::command]
 fn read_bookmark(state: State<AppState>) -> Result<Option<String>, AppError> {
@@ -352,7 +359,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, set_chapters_readonly, export_template, read_comments, write_comments, read_bookmark, write_bookmark, choose_export_template, remove_export_template, write_export_styles, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, read_text_file, open_project_folder, open_document, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, set_chapters_readonly, export_template, read_comments, write_comments, read_bookmark, write_bookmark, dictionary_lookup, choose_export_template, remove_export_template, write_export_styles, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, read_text_file, open_project_folder, open_document, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

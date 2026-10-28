@@ -13,6 +13,8 @@ import { schema } from "$lib/editor/schema";
 import { search } from "$lib/stores/search.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { commentSelection } from "$lib/comments/compose";
+import { wordAt } from "$lib/comments/wordAt";
+import { dictionary } from "$lib/stores/dictionary.svelte";
 import * as api from "$lib/project/api";
 
 async function copyOut(cut: boolean) {
@@ -71,6 +73,20 @@ async function removeNote(ref: NoteRef, n: number) {
   activeEditor.deleteNote(ref.sceneId, ref.label);
 }
 
+/** The word to look up: the selection when there is one (its first line), else the word under the pointer. */
+function wordToLookUp(e: MouseEvent, selected: boolean): string {
+  if (selected) {
+    const line = activeEditor.selectionText().trim().split(/\r?\n/)[0] ?? "";
+    return line.length <= 60 ? line : "";
+  }
+  const range = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+  const node = range?.startContainer;
+  if (!range || !node || node.nodeType !== Node.TEXT_NODE) return "";
+  const text = node.textContent ?? "";
+  const span = wordAt(text, range.startOffset);
+  return span ? text.slice(span.start, span.end) : "";
+}
+
 export function textMenu(e: MouseEvent) {
   e.preventDefault();
   const find: MenuEntry = { label: t("Find"), shortcut: "Ctrl+F", action: () => search.open() };
@@ -84,6 +100,7 @@ export function textMenu(e: MouseEvent) {
   const selected = mine && activeEditor.hasSelection;
   const commented = commentsPanel.shownAt(e.target);
   const calls = callsAtCursor(e.target);
+  const word = wordToLookUp(e, selected);
   const items: MenuEntry[] = [
     { label: t("Cut"), shortcut: "Ctrl+X", disabled: !selected || exchange.locked, action: () => void copyOut(true) },
     { label: t("Copy"), shortcut: "Ctrl+C", disabled: !selected, action: () => void copyOut(false) },
@@ -106,6 +123,7 @@ export function textMenu(e: MouseEvent) {
           ...calls.map(({ ref, n }): MenuEntry => ({ label: t("Delete the note {n}", { n }), danger: true, disabled: exchange.locked, action: () => void removeNote(ref, n) }))
         ]
       : []),
+    ...(word ? [{ sep: true } as MenuEntry, { label: t("Look up in the dictionary"), action: () => dictionary.open(word) } as MenuEntry] : []),
     { sep: true },
     find
   ];

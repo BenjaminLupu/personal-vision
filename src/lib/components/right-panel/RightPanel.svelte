@@ -5,6 +5,7 @@
   import ProjectTab from "./ProjectTab.svelte";
   import FormatTab from "./FormatTab.svelte";
   import SearchTab from "./SearchTab.svelte";
+  import DictionaryTab from "./DictionaryTab.svelte";
   import ChangesTab from "./ChangesTab.svelte";
   import CommentsTab from "./CommentsTab.svelte";
   import NotesTab from "./NotesTab.svelte";
@@ -40,6 +41,8 @@
       <FormatTab />
     {:else if rightTabs.active === "search"}
       <SearchTab />
+    {:else if rightTabs.active === "dictionary"}
+      <DictionaryTab />
     {:else if rightTabs.active === "changes"}
       <ChangesTab />
     {:else if rightTabs.active === "comments"}

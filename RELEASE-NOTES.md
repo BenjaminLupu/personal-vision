@@ -2,6 +2,17 @@
 
 ## Next build (not delivered yet)
 
+- **A French dictionary, with no network.** A new tab, **Dictionary** (the book with an A, after Find/replace). Type a word (or right-click a word of the text, then **Look up in the dictionary**): the tab gives the **lemma** the word is a form of ("mangeaient" → "manger", with what form it is: indicative imperfect, 3rd person plural), **how common** it is, all its **forms** (by gender and number for a noun or an adjective, the **tables of conjugation** for a verb), its **synonyms** (a click on one looks it up), and, when the word is not there, **"Did you mean"** with the nearest words ("ecole" → "école"). The words looked up are kept in a list. The data (about 515,000 forms and 37,000 groups of synonyms) is in the program, so the program grows by about 5 MB; it is read the first time a word is looked up. **French only**: there is no definition, and no English dictionary yet. The data is that of Grammalecte (Dicollecte, licence MPL 2.0) and the thesaurus of Frédéric Labbé (LGPL 2.1 or later), credited at the foot of the tab.
+- **Claude can use it.** The command `--cli word <word>… [--forms] [--synonyms]` tells whether a word is in the dictionary, what it is a form of and how common it is, and, for a word that is not there, the words near it; the skill tells Claude to use it for a **doubtful word** or for the **rare tenses**, not for every word, and that a word that is not there (a name of the novel, a made-up word) is not a mistake by itself. **The skill has changed once more**: save it again from the Claude tab and import it again in Claude Desktop.
+- **The beat of the marker's arrow is calmer**: it no longer changes size; it **fades out and back once, quickly** (nothing at all with "reduce animations" on in Windows).
+- **The marker on a title no longer moves the title** (the arrow was leaving a space before it) and is **at the height of the title**, in the middle of its first line, for a scene as for a chapter or a part.
+
+## 0.4.5 — test build (27 October 2026)
+
+Fifteenth test build of the portable program, delivered as **`PersonalVision - 0.4.5.exe`** (Windows). It brings small improvements in typing (the ellipsis, no-break spaces), in the menus, in the footnotes, in the work with Claude (**titles** can be proposed) and in the marker "where I am" (on a title, a beat of its arrow, a right click). What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.4.0
+
 - **The marker "where I am" can be on a title.** A double click in the left margin at the height of the **title of a scene, of a chapter (unnumbered chapters and texts without scenes too) or of a part** puts the marker there: the same arrow, in the margin beside the title; in the navigation, the arrow at the left of the row of the scene, or a small arrow after the name of the chapter or of the part. There is still one marker at a time, in the text or on a title. It follows the title when you rename the scene or the chapter, and goes if the title is deleted. Going to it puts the cursor at the start of the title. In `bookmark.yaml`: a `title` key (`scene` or `chapter`); an older program does not read a marker on a title.
 - **The arrow of the margin beats once** when the page has come to the marker (the button of the navigation, Ctrl+Alt+R, the menu, the arrows of the navigation, and when the project opens), to draw the eye: it grows and glows for a moment.
 - **A right click on the marker offers Delete**: on the arrow of the margin (in the text or on a title), on the arrow button of the head of the navigation and on the arrows of its rows. A double click on the arrow of the margin still takes it off.
@@ -14,6 +25,14 @@
 - **Three dots become the ellipsis character.** Typing `...` in the text, in a footnote or in a title gives **…** at the third dot. **Ctrl+Z** gives the three dots back. Four dots (`....`) are left alone, and so is a text that was written, pasted or proposed by Claude before: only typing triggers the rule (Find and Replace converts a book already written). There is no setting, like the other typing rules.
 - **A new button … in the Special characters of the Formatting tab** (after the guillemets), which writes the ellipsis character alone, with no space. The reminder under the buttons mentions `... gives …`.
 - **The Word import writes the ellipsis character** in place of three dots, in the text, in the titles and in the footnotes (four dots and two dots are left as they are; the tracked changes of a reviewed document are not touched). Three dots split between two runs of different formatting in Word are not converted.
+
+### Good to know
+
+- **Nothing changes in the files of a project** that you do not touch: a project made or used with 0.4.0 opens as it is. The only new thing a file can hold is the marker "where I am" on a title (`title:` in `resources/bookmark.yaml`); an older program does not read it and loses that marker.
+- **The skill has changed** since 0.4.0 (proposals about titles): save it again from the Claude tab and import it again in Claude Desktop. The program must be this one for the command that checks Claude's drafts to accept a title (an older program refuses such a draft).
+- **F5 and Ctrl+R are blocked** in this program (in development they reload the window).
+- A macOS build is made by hand on GitHub (see `docs/INSTALL-MAC.md`): none has been made for 0.4.5 yet.
+- The limits listed under 0.1.1 to 0.4.0 still apply, except those that were lifted.
 
 ## 0.4.0 — test build (24 October 2026)
 

@@ -49,6 +49,7 @@ Commands (the project folder is always the first argument). The commands print t
 | `PV --cli propose <project> <draft.yaml> --session ID` | Checks the draft against the real text and, **if everything is right**, deposits the batch. Otherwise lists the problems and deposits nothing. |
 | `PV --cli unlock <project>` | Lifts the lock. |
 | `PV --cli check <project>` | Summary of the project (chapters, scenes, batches waiting). |
+| `PV --cli word <word>… [--forms] [--synonyms]` | Looks words up in the **French dictionary** of the program (see "The French dictionary"). No project, no lock. |
 
 Exit codes: `0` done; `1` impossible (error message); `2` draft to correct (the problems are listed: fix them and run again); **`3` the author has taken back control: stop at once**, depositing nothing.
 
@@ -84,6 +85,15 @@ A proposal replaces a short passage (`before`) with another (`after`), inside **
 - **Footnotes.** A footnote is part of the scene it is called in: its text, at the end of the scene as `[^label]: text`, can be proofread like any other paragraph, with the same fields (`scene` is the scene that calls the note). Read the notes with the scene. **Never** put a call (`[^label]`) or the start of a definition (`[^label]:`) in `around_before`, `before`, `after` or `around_after`: they are not text. Never add, delete or move a note or its call, and keep the passage to replace on one side of a call (the words around it may cross one, because a call is not text). The passage (with the words around it) must be found **once in the scene, its notes included**: widen the words around it if the same words are also in a note.
 - Put every text between **double quotes** in the YAML and escape `\` and `"`.
 - Ids `c1`, `c2`… unique within the batch. At most 500 changes per batch.
+
+## The French dictionary
+
+The program holds a French dictionary (the forms of the words with their lemma and their frequency, and a thesaurus). **Use it for a doubtful word, not for every word**: before proposing to correct a word you are not sure of (a rare form, a possible typo, a neologism), and to check the exact forms of a verb in the tenses where a mistake is easy (simple past, imperfect subjunctive, irregular verbs).
+
+- `PV --cli word <word>…` says whether each word is in the dictionary, which lemma it is a form of, what form it is (`indicative imperfect 3pl`…) and how common it is (frequency 0, very rare, to 9, very common). Several words can be given. `--forms` adds all the forms of its lemmas (to check a conjugation), `--synonyms` the synonyms. For a word that is not in the dictionary, it gives the words near it.
+- It needs no project folder and no lock: it reads and writes nothing. It speaks of French only.
+- **"Not in the dictionary" is not a mistake by itself**: a name of a character or a place, a made-up word of the novel, a foreign word, a word spelled to render a way of speaking, are not there. Judge from the context, and propose a correction only when the word is really wrong. When it is there with a frequency of 0 or 1, the word is very rare but exists. The dictionary checks words, not agreements in a sentence.
+- Never tell the author that the dictionary "confirmed" an opinion of style: it is a check of spelling and of forms.
 
 ## The comments
 

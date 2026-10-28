@@ -112,6 +112,17 @@ A change of a **title** has a `title` key (`scene`, `chapter`, `project`) and no
     why: "…"
 ```
 
+## The dictionary (the `word` command)
+
+```
+PV --cli word mangeaient
+mangeaient: in the dictionary
+  lemma manger (frequency 6 of 9: 0 very rare, 9 very common)
+    mangeaient = verb indicative imperfect 3pl
+```
+
+Tags of the forms: `verb`, `noun`, `adjective`, `adverb`, `proper noun`, `pronoun`, `grammatical word` (preposition, determiner, conjunction…), `masculine`, `feminine`, `singular` (`sg`), `plural` (`pl`), the persons `1sg 2sg 3sg 1pl 2pl 3pl`, and for a verb `infinitive`, `present participle`, `past participle`, `indicative present`, `indicative imperfect`, `indicative simple past`, `indicative future`, `conditional present`, `subjunctive present`, `subjunctive imperfect`, `imperative present`. A form that serves two tenses or two persons lists them all (`indicative present subjunctive present 1sg 3sg`). A form may carry a note: `[rectified spelling of 1990]` or `[rare or tolerated spelling]`. A word that is not there prints `not in the dictionary` and, when it finds some, `near:` and the words that are near it.
+
 ## The draft (for the `propose` command)
 
 The same format as the batch, but only `request` and `changes`; the command adds the version, the session, the date and the file name.

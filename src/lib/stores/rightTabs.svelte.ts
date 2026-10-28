@@ -2,10 +2,10 @@ import { panels } from "./panels.svelte";
 import { t } from "$lib/i18n";
 import type { IconName } from "$lib/components/Icon.svelte";
 
-export type TabName = "project" | "format" | "search" | "changes" | "comments" | "notes" | "claude";
+export type TabName = "project" | "format" | "search" | "dictionary" | "changes" | "comments" | "notes" | "claude";
 
 /** The tabs, in the order of the column of icons. */
-export const TAB_NAMES: TabName[] = ["project", "format", "search", "changes", "comments", "notes", "claude"];
+export const TAB_NAMES: TabName[] = ["project", "format", "search", "dictionary", "changes", "comments", "notes", "claude"];
 
 /** The name of a tab, in the language of the interface. */
 export function tabTitle(name: TabName): string {
@@ -16,6 +16,8 @@ export function tabTitle(name: TabName): string {
       return t("Formatting");
     case "search":
       return t("Find/replace");
+    case "dictionary":
+      return t("Dictionary");
     case "changes":
       return t("Changes");
     case "comments":
@@ -27,11 +29,11 @@ export function tabTitle(name: TabName): string {
   }
 }
 
-export const TAB_ICONS: Record<TabName, IconName> = { project: "book", format: "format", search: "search", changes: "diff", comments: "comment", notes: "note", claude: "spark" };
+export const TAB_ICONS: Record<TabName, IconName> = { project: "book", format: "format", search: "search", dictionary: "dictionary", changes: "diff", comments: "comment", notes: "note", claude: "spark" };
 
 class RightTabsStore {
   active = $state<TabName>("project");
-  visible = $state<Record<TabName, boolean>>({ project: true, format: true, search: true, changes: true, comments: true, notes: true, claude: true });
+  visible = $state<Record<TabName, boolean>>({ project: true, format: true, search: true, dictionary: true, changes: true, comments: true, notes: true, claude: true });
 
   get activeTitle() {
     return tabTitle(this.active);

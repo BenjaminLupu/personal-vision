@@ -918,6 +918,23 @@ fn comment_counts(root: &Path) -> Option<(usize, usize)> {
     Some((list.len() - closed, closed))
 }
 
+/// `word <word>… [--forms] [--synonyms]`: the French dictionary of the program, for a doubtful word (no project, no lock: nothing is read or written).
+fn cmd_word(args: &[String]) -> i32 {
+    let forms = args.iter().any(|a| a == "--forms");
+    let synonyms = args.iter().any(|a| a == "--synonyms");
+    let words: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
+    if words.is_empty() {
+        return fail("give the word to look up: word <word>… [--forms] [--synonyms]");
+    }
+    for word in words {
+        match crate::dictionary::report(word, forms, synonyms) {
+            Ok(text) => print!("{text}"),
+            Err(e) => return fail(e.message),
+        }
+    }
+    0
+}
+
 fn cmd_check(a: &Args) -> i32 {
     let root = match project_root(a.positional.first()) {
         Ok(r) => r,
@@ -955,7 +972,8 @@ const USAGE: &str = "Usage: personal-vision --cli <command> <project folder> [op
   ack <project> <session>                                   reads the acknowledgement (code 3: the author has taken back control)
   propose <project> <draft.yaml> --session ID               checks the draft and deposits the batch (code 2: problems listed)
   unlock <project>                                          lifts the lock
-  check <project>                                           summary of the project";
+  check <project>                                           summary of the project
+  word <word>… [--forms] [--synonyms]                       looks words up in the French dictionary of the program (no project needed)";
 
 /// Runs a command; the exit code of the process.
 pub fn run(args: &[String]) -> i32 {
@@ -970,6 +988,7 @@ pub fn run(args: &[String]) -> i32 {
         "unlock" => cmd_unlock(&a),
         "propose" => cmd_propose(&a),
         "check" => cmd_check(&a),
+        "word" => cmd_word(rest),
         _ => {
             println!("{USAGE}");
             1

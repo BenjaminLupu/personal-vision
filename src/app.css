@@ -505,21 +505,19 @@ textarea {
   }
 }
 
-/* the marker "where I am" (B45): the arrow of the margin beats once when the page has come to it, to draw the eye */
+/* the marker "where I am" (B45): the arrow of the margin fades out and back once, quickly, when the page has come to it, to draw the eye
+   (its size and its place do not change) */
 @keyframes bm-flash {
   0%,
   100% {
-    transform: scale(1);
-    filter: none;
+    opacity: 1;
   }
-  35% {
-    transform: scale(2.2);
-    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--marker-hover) 75%, transparent));
+  40% {
+    opacity: 0.08;
   }
 }
 .editor .bm-dot.bm-flash {
-  transform-origin: center;
-  animation: bm-flash 0.7s ease-in-out 1;
+  animation: bm-flash 0.45s ease-in-out 1;
 }
 @media (prefers-reduced-motion: reduce) {
   .editor .bm-dot.bm-flash {

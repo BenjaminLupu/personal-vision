@@ -19,6 +19,7 @@
   import Lock from "@lucide/svelte/icons/lock";
   import FileCheck from "@lucide/svelte/icons/file-check";
   import BookOpen from "@lucide/svelte/icons/book-open";
+  import BookA from "@lucide/svelte/icons/book-a";
   import Dot from "@lucide/svelte/icons/dot";
   import Trash from "@lucide/svelte/icons/trash-2";
   import SquareDashed from "@lucide/svelte/icons/square-dashed";
@@ -57,6 +58,7 @@
     lock: Lock,
     diff: FileCheck,
     book: BookOpen,
+    dictionary: BookA,
     dot: Dot,
     trash: Trash,
     raw: SquareDashed,

@@ -25,8 +25,11 @@
 </span>
 
 <style>
+  /* out of the flow of the line: the title does not move (an inline anchor leaves a space before the number or the title) */
   .bm-anchor {
-    display: inline-block;
+    position: absolute;
+    left: 0;
+    top: 0;
     width: 0;
     height: 0;
     text-indent: 0;
@@ -34,13 +37,14 @@
   .bm-dot {
     position: absolute;
     left: -53px;
-    top: calc(0.6em - 9px); /* the middle of the first line of the title */
+    /* the middle of the first line of the title: a scene is in the font of the text, whose line is much taller than its letters (1 em or so), a chapter
+       or a part has 1.2 (the first value, 0.6 em, is for an engine that does not know the unit "lh") */
+    top: calc(0.6em - 9px);
+    top: calc(0.5lh - 9px);
     width: 18px;
     height: 18px;
     color: var(--marker-hover); /* the strong blue, as in the text and in the navigation */
     cursor: pointer;
-    font-size: 16px;
-    font-weight: 400;
   }
   .bm-dot :global(svg) {
     display: block;

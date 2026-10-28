@@ -53,7 +53,7 @@ You can also start the program with a project folder (for example by dragging th
 | **3**  | **Theme and window buttons**     | Switch between light and dark theme; minimise, maximise, close.                                                                       |
 | **4**  | **Navigation panel** (left)      | The structure of your book: title, chapters, scenes. Click to jump.                                                                   |
 | **5**  | **The page** (centre)            | Your whole book as one continuous sheet of paper.                                                                                     |
-| **6**  | **Tab column**                   | Seven tabs: Project, Formatting, Find/replace, Changes, Comments, Notes, Claude.                                                      |
+| **6**  | **Tab column**                   | Eight tabs: Project, Formatting, Find/replace, Dictionary, Changes, Comments, Notes, Claude.                                                      |
 | **7**  | **Tab content** (right panel)    | The tools of the selected tab.                                                                                                        |
 | **8**  | **Counts**                       | Number of characters (including spaces) and/or of words in the whole book, as the project chooses.                                                                            |
 | **9**  | **Reading zoom**                 | Make the page larger or smaller on your screen.                                                                                       |
@@ -145,13 +145,14 @@ A few more things to know about the page:
 
 ### 1.6 The tabs panel
 
-The right panel has a column of seven icons. Each opens a tab; only one is visible at a time. The name of the open tab and a cross to close it are at the top of the panel (closing the last tab hides the panel; **Menu › Tabs** brings tabs back).
+The right panel has a column of eight icons. Each opens a tab; only one is visible at a time. The name of the open tab and a cross to close it are at the top of the panel (closing the last tab hides the panel; **Menu › Tabs** brings tabs back).
 
 | Icon           | Tab              | What it is for                                                                                                                                           |
 | -------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Open book      | **Project**      | Settings of the current project: language, spell checking, chapters, Word template.                                                                      |
 | **T**          | **Formatting**   | Bold, italic, and the structure buttons (asterism, footnote, bullet list, new scene/chapter, unnumbered chapter, text without scenes, part, epigraph, raw text).                                                  |
 | Magnifier      | **Find/replace** | Search and replace across the whole book.                                                                                                                |
+| Book with an A | **Dictionary**   | The French dictionary, with no network: the forms of a word, its conjugation, its synonyms ([8.4](#84-the-french-dictionary)).                          |
 | Annotated page | **Changes**      | Proposed changes from Claude, from a Word reviewer, and from yourself — and the **Propose changes** switch. A dot on the icon says that this mode is on. |
 | Speech bubble  | **Comments**     | Read, write and answer comments.                                                                                                                         |
 | **N¹**         | **Notes**        | Read and edit footnotes.                                                                                                                                 |
@@ -232,7 +233,7 @@ Book title
 - **A selection stays inside one scene.** Ctrl+A selects the current scene only.
 - **Spell checking** uses the checker of Windows and its installed languages, underlining misspelled words in red. It can be turned off in the Project tab ([9.2](#92-project-options-the-project-tab)).
 - **Right-clicking a blank part of the window** (a title bar, the status bar, the blank of a tab…) does nothing; in a field of text (the search, the settings…) the usual Cut, Copy and Paste menu appears. F5 and Ctrl+R do not reload the window (in the program, not in development).
-- **The right-click menu** in the text offers Cut, Copy, Paste, Comment (Ctrl+Alt+M), Open the comment (on a commented passage), **Delete the note N** (when you right-click the number of a footnote, or when it is selected or right next to the cursor: the call and the note go, after a confirmation if the note has some text) and Find.
+- **The right-click menu** in the text offers Cut, Copy, Paste, Comment (Ctrl+Alt+M), Open the comment (on a commented passage), **Look up in the dictionary** ([8.4](#84-the-french-dictionary)), **Delete the note N** (when you right-click the number of a footnote, or when it is selected or right next to the cursor: the call and the note go, after a confirmation if the note has some text) and Find.
 - **An empty paragraph** is allowed, as a way to mark a short ellipsis between two paragraphs. Only one empty paragraph at a time is kept (several in a row become one), and an empty paragraph at the very start or end of a scene is removed. It counts for no characters and is exported to Word as a real empty paragraph.
 - **PersonalVision does not change your typography on its own.** Dashes, quotation marks and non-breaking spaces are what you type or paste, apart from the typing rules above, which act only when you type `*` or finish one of the words that take œ.
 
@@ -608,7 +609,7 @@ A double-click in the **left margin** of the page, beside a line, drops a small 
 - **It follows the text** as you write, and disappears if the character it sits on is erased (it comes back with Ctrl+Z). On a title, it follows the title when you rename it, and goes if the title is deleted.
 - **It is also shown in the navigation panel**, on the left of the row of the scene (or the raw text) that holds it, where the dot of the scene that has the cursor is: the arrow is **brown** while the cursor is in that scene (the dot is then not drawn), strong blue otherwise; click it to go there. While there is a marker, an **arrow button** also appears in the header of the panel, right after the word NAVIGATION.
 - **Ctrl+Alt+R**, **Menu › Go to the marker** and these two arrows take the page to it; the navigation scrolls to its row too (centred, when the row was out of view).
-- **The project opens at the marker** the next time you open it, when it has one. Each time the page comes to the marker (a command, or the opening of the project), its arrow in the margin **beats once** to draw the eye. On a title, the cursor goes to the start of the title.
+- **The project opens at the marker** the next time you open it, when it has one. Each time the page comes to the marker (a command, or the opening of the project), its arrow in the margin **fades out and back once**, quickly, to draw the eye. On a title, the cursor goes to the start of the title.
 - It cannot be placed on text that is only a proposal (accept or refuse that first).
 - It is stored in `resources/bookmark.yaml` in the project.
 
@@ -617,6 +618,20 @@ A double-click in the **left margin** of the page, beside a line, drops a small 
 - **Spell checking** — see [9.2](#92-project-options-the-project-tab).
 - **Recent projects** — the five last projects, remembered on this computer.
 - **Window and panels** — the window opens maximised; panel widths and zoom are remembered.
+
+### 8.4 The French dictionary
+
+The **Dictionary** tab (the book with an A) is a French dictionary that is **in the program**: it works with no network. Type a word in its field and press Enter, or **right-click a word in the text** (or select one) and choose **Look up in the dictionary**.
+
+- **What it says about a word**: the **lemma** it is a form of ("mangeaient" is a form of "manger"), what form it is ("verb · indicative imperfect · 3rd person plural"), and **how common** it is (very common, common, not very common, rare). A word can be a form of several lemmas ("est": the verb "être", the noun "est"): each has its own card.
+- **The forms**: for a noun or an adjective, grouped by gender and number ("masculine singular: beau, bel"); for a verb, the **conjugation** (infinitive, participles, indicative, conditional, subjunctive, imperative), with the subjects ("j’aime", "que tu aimes").
+- **The synonyms**, by kind of word: a click on one looks it up.
+- **A word that is not there** gives "“…” is not in the dictionary" and **"Did you mean"**: the nearest words, the most common first ("ecole" gives "école"). Click one to look it up.
+- **The list of the words looked up** is kept below, for the session; **Clear** empties it.
+- **Spellings**: the dictionary accepts the classical spelling and the rectified spelling of 1990; a form of the rectified spelling is noted.
+- **What it does not do**: it gives **no definition**, it has no English dictionary yet, and the names of your characters or the made-up words of the novel are not in it. It checks words, not the agreements in a sentence. It does not underline anything in the text: spell checking is still the one of Windows ([9.2](#92-project-options-the-project-tab)).
+- **For Claude**: it can look a word up too (the command `word`, see [11](#11-details-how-claude-and-personalvision-exchange-files)), to check a doubtful word or the forms of a verb in a rare tense.
+- **Credits**: the data is that of Grammalecte (Dicollecte, licence MPL 2.0) and the thesaurus of Frédéric Labbé (LGPL 2.1 or later); they are written at the foot of the tab.
 
 ---
 
@@ -736,14 +751,15 @@ A stale lock (Claude interrupted, computer switched off) is ignored once its exp
 **The command line.** The skill uses a command built into the program, when it can find it, so that Claude does not have to write these files by hand and learns of a mistake in a draft before you see it:
 
 ```
-"PersonalVision - 0.4.0.exe" --cli lock    <project> --task "…" [--session ID] [--minutes 10]
-"PersonalVision - 0.4.0.exe" --cli ack     <project> <session>
-"PersonalVision - 0.4.0.exe" --cli propose <project> <draft.yaml> --session ID
-"PersonalVision - 0.4.0.exe" --cli unlock  <project>
-"PersonalVision - 0.4.0.exe" --cli check   <project>
+"PersonalVision - 0.4.5.exe" --cli lock    <project> --task "…" [--session ID] [--minutes 10]
+"PersonalVision - 0.4.5.exe" --cli ack     <project> <session>
+"PersonalVision - 0.4.5.exe" --cli propose <project> <draft.yaml> --session ID
+"PersonalVision - 0.4.5.exe" --cli unlock  <project>
+"PersonalVision - 0.4.5.exe" --cli check   <project>
+"PersonalVision - 0.4.5.exe" --cli word    <word>… [--forms] [--synonyms]
 ```
 
-- **lock** puts (or extends) the lock; **ack** reads whether you took back control; **propose** checks a draft of proposals against the real text and deposits it only if it is correct; **unlock** lifts the lock; **check** prints a summary of the project (scenes per chapter, open and closed comments, whether a lock is set, and how many groups of proposals are waiting).
+- **lock** puts (or extends) the lock; **ack** reads whether you took back control; **propose** checks a draft of proposals against the real text and deposits it only if it is correct; **unlock** lifts the lock; **check** prints a summary of the project (scenes per chapter, open and closed comments, whether a lock is set, and how many groups of proposals are waiting); **word** looks words up in the French dictionary of the program ([8.4](#84-the-french-dictionary)), with no project and no lock.
 - Exit codes: `0` done · `1` could not be done · `2` the draft has problems (listed, nothing deposited) · `3` you took back control (Claude must stop).
 - No window opens and no extra software (Python, Node…) is needed. You will rarely run these yourself; `check` is handy to see what Claude sees.
 
@@ -782,7 +798,7 @@ On some keyboards Ctrl+Alt is the same as AltGr, which may interfere with these 
 | Click in the navigation panel                               | Jump to a chapter, scene, or the book title               |
 | Right-click in the navigation panel                         | Insert, rename, cut, copy, paste, delete, turn into…      |
 | Drag in the navigation panel                                | Move a scene or a chapter                                 |
-| Right-click in the text                                     | Cut, Copy, Paste, Comment, Open the comment, Delete the note, Find |
+| Right-click in the text                                     | Cut, Copy, Paste, Comment, Open the comment, Look up in the dictionary, Delete the note, Find |
 | Click in the margin beside a line                           | Cursor at the start (left) or the end (right) of the line |
 | **Double-click in the left margin**                         | Put the "where I am" marker (in the text or on a title)   |
 | Double-click the marker (or right-click › Delete)           | Remove it                                                 |
@@ -838,7 +854,7 @@ PersonalVision is young. What it does not do yet, or does only partly, is listed
 - The **theme choice is not remembered** between sessions.
 - Programs are **not signed**: Windows may show a warning the first time you run the file. This guide describes the Windows build. A **macOS build** (Apple-silicon Macs only, also unsigned) exists for 0.2.0, not yet for 0.4.0: see [INSTALL-MAC.md](INSTALL-MAC.md); on a Mac, read Ctrl as Cmd.
 - The interface exists in **English and French**; the English has not been proofread by a native speaker. The language of the *text* can be English or French only.
-- **Spell checking** depends on the languages installed in Windows.
+- **Spell checking** depends on the languages installed in Windows. The **French dictionary** ([8.4](#84-the-french-dictionary)) is only for looking words up: it underlines nothing, has no definitions, and has no English counterpart yet.
 - There is **no built-in help and no "About" window** — this guide is the documentation.
 - Version 0.4.0 has been tried by hand on projects of a few chapters and on real manuscripts; a very long novel with several hundred pending proposals has not been tried.
 

@@ -2112,3 +2112,198 @@ msgstr "Cacher les compteurs des parties"
 
 msgid "Show the parts' counts"
 msgstr "Montrer les compteurs des parties"
+
+msgid "verb"
+msgstr "verbe"
+
+msgid "noun"
+msgstr "nom"
+
+msgid "adjective"
+msgstr "adjectif"
+
+msgid "adverb"
+msgstr "adverbe"
+
+msgid "proper noun"
+msgstr "nom propre"
+
+msgid "pronoun"
+msgstr "pronom"
+
+msgid "preposition"
+msgstr "préposition"
+
+msgid "conjunction"
+msgstr "conjonction"
+
+msgid "determiner"
+msgstr "déterminant"
+
+msgid "grammatical word"
+msgstr "mot grammatical"
+
+msgid "masculine"
+msgstr "masculin"
+
+msgid "feminine"
+msgstr "féminin"
+
+msgid "masculine or feminine"
+msgstr "masculin ou féminin"
+
+msgid "singular"
+msgstr "singulier"
+
+msgid "plural"
+msgstr "pluriel"
+
+msgid "1st person singular"
+msgstr "1re personne du singulier"
+
+msgid "2nd person singular"
+msgstr "2e personne du singulier"
+
+msgid "3rd person singular"
+msgstr "3e personne du singulier"
+
+msgid "1st person plural"
+msgstr "1re personne du pluriel"
+
+msgid "2nd person plural"
+msgstr "2e personne du pluriel"
+
+msgid "3rd person plural"
+msgstr "3e personne du pluriel"
+
+msgid "infinitive"
+msgstr "infinitif"
+
+msgid "present participle"
+msgstr "participe présent"
+
+msgid "past participle"
+msgstr "participe passé"
+
+msgid "indicative present"
+msgstr "indicatif présent"
+
+msgid "indicative imperfect"
+msgstr "indicatif imparfait"
+
+msgid "indicative simple past"
+msgstr "indicatif passé simple"
+
+msgid "indicative future"
+msgstr "indicatif futur"
+
+msgid "conditional present"
+msgstr "conditionnel présent"
+
+msgid "subjunctive present"
+msgstr "subjonctif présent"
+
+msgid "subjunctive imperfect"
+msgstr "subjonctif imparfait"
+
+msgid "imperative present"
+msgstr "impératif présent"
+
+msgid "invariable"
+msgstr "invariable"
+
+msgid "very common"
+msgstr "très courant"
+
+msgid "common"
+msgstr "courant"
+
+msgid "not very common"
+msgstr "peu courant"
+
+msgid "rare"
+msgstr "rare"
+
+msgid "rectified spelling (1990)"
+msgstr "orthographe rectifiée (1990)"
+
+msgid "rare or tolerated spelling"
+msgstr "graphie rare ou tolérée"
+
+msgid "Indicative"
+msgstr "Indicatif"
+
+msgid "Conditional"
+msgstr "Conditionnel"
+
+msgid "Subjunctive"
+msgstr "Subjonctif"
+
+msgid "Imperative"
+msgstr "Impératif"
+
+msgid "Present"
+msgstr "Présent"
+
+msgid "Imperfect"
+msgstr "Imparfait"
+
+msgid "Simple past"
+msgstr "Passé simple"
+
+msgid "Future"
+msgstr "Futur"
+
+msgid "Dictionary"
+msgstr "Dictionnaire"
+
+msgid "French dictionary"
+msgstr "Dictionnaire français"
+
+msgid "Word to look up"
+msgstr "Mot à chercher"
+
+msgid "A word"
+msgstr "Un mot"
+
+msgid "Look up"
+msgstr "Chercher"
+
+msgid "Looking up…"
+msgstr "Recherche…"
+
+msgid "The dictionary is in the program: it works with no network. Right-click a word of the text, then “Look up in the dictionary”."
+msgstr "Le dictionnaire est dans le programme : il marche sans réseau. Fais un clic droit sur un mot du texte, puis « Chercher dans le dictionnaire »."
+
+msgid "“{word}” is not in the dictionary."
+msgstr "« {word} » n’est pas dans le dictionnaire."
+
+msgid "Did you mean"
+msgstr "Vous vouliez dire"
+
+msgid "Synonyms"
+msgstr "Synonymes"
+
+msgid "Conjugation"
+msgstr "Conjugaison"
+
+msgid "Infinitive"
+msgstr "Infinitif"
+
+msgid "Present participle"
+msgstr "Participe présent"
+
+msgid "Past participle"
+msgstr "Participe passé"
+
+msgid "Forms"
+msgstr "Formes"
+
+msgid "Looked up"
+msgstr "Mots cherchés"
+
+msgid "French data: Dicollecte (Grammalecte), licence MPL 2.0. Synonyms: thesaurus by Frédéric Labbé, licence LGPL 2.1 or later."
+msgstr "Données françaises : Dicollecte (Grammalecte), licence MPL 2.0. Synonymes : thésaurus de Frédéric Labbé, licence LGPL 2.1 ou ultérieure."
+
+msgid "Look up in the dictionary"
+msgstr "Chercher dans le dictionnaire"
