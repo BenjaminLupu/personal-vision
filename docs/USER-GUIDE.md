@@ -751,12 +751,12 @@ A stale lock (Claude interrupted, computer switched off) is ignored once its exp
 **The command line.** The skill uses a command built into the program, when it can find it, so that Claude does not have to write these files by hand and learns of a mistake in a draft before you see it:
 
 ```
-"PersonalVision - 0.4.5.exe" --cli lock    <project> --task "…" [--session ID] [--minutes 10]
-"PersonalVision - 0.4.5.exe" --cli ack     <project> <session>
-"PersonalVision - 0.4.5.exe" --cli propose <project> <draft.yaml> --session ID
-"PersonalVision - 0.4.5.exe" --cli unlock  <project>
-"PersonalVision - 0.4.5.exe" --cli check   <project>
-"PersonalVision - 0.4.5.exe" --cli word    <word>… [--forms] [--synonyms]
+"PersonalVision - 0.5.0.exe" --cli lock    <project> --task "…" [--session ID] [--minutes 10]
+"PersonalVision - 0.5.0.exe" --cli ack     <project> <session>
+"PersonalVision - 0.5.0.exe" --cli propose <project> <draft.yaml> --session ID
+"PersonalVision - 0.5.0.exe" --cli unlock  <project>
+"PersonalVision - 0.5.0.exe" --cli check   <project>
+"PersonalVision - 0.5.0.exe" --cli word    <word>… [--forms] [--synonyms]
 ```
 
 - **lock** puts (or extends) the lock; **ack** reads whether you took back control; **propose** checks a draft of proposals against the real text and deposits it only if it is correct; **unlock** lifts the lock; **check** prints a summary of the project (scenes per chapter, open and closed comments, whether a lock is set, and how many groups of proposals are waiting); **word** looks words up in the French dictionary of the program ([8.4](#84-the-french-dictionary)), with no project and no lock.

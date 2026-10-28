@@ -1,11 +1,23 @@
 # PersonalVision — release notes
 
-## Next build (not delivered yet)
+## 0.5.0 — test build (28 October 2026)
+
+Sixteenth test build of the portable program, delivered as **`PersonalVision - 0.5.0.exe`** (Windows). Its news is the **French dictionary**, which works with no network, for you (a tab, and the menu of the text) and for Claude (a command), with two touches to the marker "where I am". What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.4.5
 
 - **A French dictionary, with no network.** A new tab, **Dictionary** (the book with an A, after Find/replace). Type a word (or right-click a word of the text, then **Look up in the dictionary**): the tab gives the **lemma** the word is a form of ("mangeaient" → "manger", with what form it is: indicative imperfect, 3rd person plural), **how common** it is, all its **forms** (by gender and number for a noun or an adjective, the **tables of conjugation** for a verb), its **synonyms** (a click on one looks it up), and, when the word is not there, **"Did you mean"** with the nearest words ("ecole" → "école"). The words looked up are kept in a list. The data (about 515,000 forms and 37,000 groups of synonyms) is in the program, so the program grows by about 5 MB; it is read the first time a word is looked up. **French only**: there is no definition, and no English dictionary yet. The data is that of Grammalecte (Dicollecte, licence MPL 2.0) and the thesaurus of Frédéric Labbé (LGPL 2.1 or later), credited at the foot of the tab.
 - **Claude can use it.** The command `--cli word <word>… [--forms] [--synonyms]` tells whether a word is in the dictionary, what it is a form of and how common it is, and, for a word that is not there, the words near it; the skill tells Claude to use it for a **doubtful word** or for the **rare tenses**, not for every word, and that a word that is not there (a name of the novel, a made-up word) is not a mistake by itself. **The skill has changed once more**: save it again from the Claude tab and import it again in Claude Desktop.
 - **The beat of the marker's arrow is calmer**: it no longer changes size; it **fades out and back once, quickly** (nothing at all with "reduce animations" on in Windows).
 - **The marker on a title no longer moves the title** (the arrow was leaving a space before it) and is **at the height of the title**, in the middle of its first line, for a scene as for a chapter or a part.
+
+### Good to know
+
+- **The program is about 5 MB bigger** (the data of the dictionary is inside it). The dictionary is read the first time a word is looked up, which takes a moment.
+- **Nothing changes in the files of a project** that you do not touch: a project made or used with 0.4.5 opens as it is.
+- **The skill has changed** since 0.4.5 (the French dictionary, the command `word`): save it again from the Claude tab and import it again in Claude Desktop. The command only exists in this program: an older one does not know it.
+- A macOS build is made by hand on GitHub (see `docs/INSTALL-MAC.md`): none has been made for 0.5.0 yet.
+- The limits listed under 0.1.1 to 0.4.5 still apply, except those that were lifted.
 
 ## 0.4.5 — test build (27 October 2026)
 
