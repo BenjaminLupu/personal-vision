@@ -1,6 +1,6 @@
 # PersonalVision — User Guide
 
-**Version described: 0.4.0 (test build, Windows).**
+**Version described: 0.5.0 (test build, Windows).**
 
 PersonalVision is a light, portable writing program for long texts. This is an experiment to build writing software that aligns with how I currently use Word, OneDrive, and Claude.
 
@@ -30,7 +30,7 @@ PersonalVision is a light, portable writing program for long texts. This is an e
 
 ### 1.1 Starting PersonalVision
 
-- **There is nothing to install.** PersonalVision is a single file, `PersonalVision - 0.4.0.exe`. Put it anywhere (a folder, a USB stick, OneDrive) and double-click it. It needs the "WebView2" component of Windows, which is built into Windows 11 (on an old Windows 10, it may have to be added from Microsoft's website).
+- **There is nothing to install.** PersonalVision is a single file, `PersonalVision - 0.5.0.exe`. Put it anywhere (a folder, a USB stick, OneDrive) and double-click it. It needs the "WebView2" component of Windows, which is built into Windows 11 (on an old Windows 10, it may have to be added from Microsoft's website).
 - **It never needs the internet.** It has no account, no sign-in, and sends nothing anywhere. (Claude Desktop, the assistant you can use alongside it, is a separate program with its own connection; see [section 5.3](#53-working-with-claude).)
 - **A project is a folder.** The first time you start the program, nothing is open:
 
@@ -87,7 +87,7 @@ PersonalVision draws its own title bar. From left to right:
 | **Tabs**                          | Show or hide each tab of the right panel individually (the way to bring back a tab you closed).                                |
 | **Go to the marker** (Ctrl+Alt+R) | Takes the page to your "where I am" marker ([section 8.2](#82-the-marker-where-i-am)). Grey if you have no marker.             |
 | **Settings**                      | Your name and the language of the interface ([section 9.1](#91-settings-this-computer)).                                       |
-| *Version 0.4.0*                   | At the foot of the menu.                                                                                                       |
+| *Version 0.5.0*                   | At the foot of the menu.                                                                                                       |
 
 The menu closes by itself shortly after the pointer leaves it, or when you press Esc or click elsewhere.
 
@@ -623,6 +623,10 @@ A double-click in the **left margin** of the page, beside a line, drops a small 
 
 The **Dictionary** tab (the book with an A) is a French dictionary that is **in the program**: it works with no network. Type a word in its field and press Enter, or **right-click a word in the text** (or select one) and choose **Look up in the dictionary**.
 
+![The Dictionary tab, after a look-up of "mangeaient"](images/tab-dictionary.png)
+
+*Figure 23 — The Dictionary tab: the lemma ("manger") and what kind of word it is, the form that was typed ("mangeaient": verb, indicative imperfect, 3rd person plural), then the synonyms, and below them the tables **Conjugation** and **Forms**, which open on a click.*
+
 - **What it says about a word**: the **lemma** it is a form of ("mangeaient" is a form of "manger"), what form it is ("verb · indicative imperfect · 3rd person plural"), and **how common** it is (very common, common, not very common, rare). A word can be a form of several lemmas ("est": the verb "être", the noun "est"): each has its own card.
 - **The forms**: for a noun or an adjective, grouped by gender and number ("masculine singular: beau, bel"); for a verb, the **conjugation** (infinitive, participles, indicative, conditional, subjunctive, imperative), with the subjects ("j’aime", "que tu aimes").
 - **The synonyms**, by kind of word: a click on one looks it up.
@@ -643,7 +647,7 @@ The **Dictionary** tab (the book with an A) is a French dictionary that is **in 
 
 ![The Settings window](images/settings-dialog.png)
 
-*Figure 23 — Settings: your name, and the language of the interface.*
+*Figure 24 — Settings: your name, and the language of the interface.*
 
 - **Author** — your name. It is written in the properties of the Word files you export, and it signs your comments and your proposals ("*Name* (PersonalVision)"). If it is empty when you write a first comment, you are asked for it.
 - **Interface language** — **English** or **Français**; the change is immediate. At the very first launch, PersonalVision uses French if your system's first language is French, English otherwise.
