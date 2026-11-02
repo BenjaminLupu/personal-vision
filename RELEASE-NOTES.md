@@ -16,7 +16,7 @@ Sixteenth test build of the portable program, delivered as **`PersonalVision - 0
 - **The program is about 5 MB bigger** (the data of the dictionary is inside it). The dictionary is read the first time a word is looked up, which takes a moment.
 - **Nothing changes in the files of a project** that you do not touch: a project made or used with 0.4.5 opens as it is.
 - **The skill has changed** since 0.4.5 (the French dictionary, the command `word`): save it again from the Claude tab and import it again in Claude Desktop. The command only exists in this program: an older one does not know it.
-- A macOS build is made by hand on GitHub (see `docs/INSTALL-MAC.md`): none has been made for 0.5.0 yet.
+- A macOS build is made by hand on GitHub (see `docs/INSTALL-MAC.md`): one was made for 0.5.0 on 30 October 2026 (`PersonalVision - 0.5.0 (Mac).dmg`).
 - The limits listed under 0.1.1 to 0.4.5 still apply, except those that were lifted.
 
 ## 0.4.5 — test build (27 October 2026)

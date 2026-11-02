@@ -1,6 +1,6 @@
 # Installing PersonalVision on a Mac
 
-**Version 0.2.0** — for Macs with an Apple chip (M1, M2, M3…). It does **not** run on Intel Macs.
+**Version 0.5.0** — for Macs with an Apple chip (M1, M2, M3…). It does **not** run on Intel Macs.
 
 The application is **not signed by Apple**, so macOS asks for your permission the first time. Nothing else needs to be installed, and the program never needs the internet.
 
@@ -8,12 +8,12 @@ The application is **not signed by Apple**, so macOS asks for your permission th
 
 | File | What it is |
 |---|---|
-| `PersonalVision - 0.2.0 (Mac).dmg` | The installer: a disk image that contains the application. **Use this one.** |
-| `PersonalVision - 0.2.0 (Mac).zip` | The same application, zipped, if you prefer not to use the disk image. |
+| `PersonalVision - 0.5.0 (Mac).dmg` | The installer: a disk image that contains the application. **Use this one.** |
+| `PersonalVision - 0.5.0 (Mac).zip` | The same application, zipped, if you prefer not to use the disk image. |
 
 ## Install
 
-1. Double-click **`PersonalVision - 0.2.0 (Mac).dmg`**. A window opens with the PersonalVision icon.
+1. Double-click **`PersonalVision - 0.5.0 (Mac).dmg`**. A window opens with the PersonalVision icon.
 2. **Drag PersonalVision onto the Applications folder** (shown in the same window).
 3. Eject the disk image (right-click it on the desktop or in the Finder sidebar › Eject).
 
