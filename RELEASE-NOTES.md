@@ -1,11 +1,22 @@
 # PersonalVision — release notes
 
-## Next build (not delivered yet)
+## 0.5.1 — test build (13 November 2026)
+
+Seventeenth test build of the portable program, delivered as **`PersonalVision - 0.5.1.exe`** (Windows). Its news is the **new Word import window**, which lists the styles of the document and lets you give each one a role, with two small changes on the recent projects and one fix of the layout. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.5.0
 
 - **The Word import lists the styles of the document and lets you give each one a role.** Once the Word document is chosen, the import window reads it and shows **every paragraph style it uses**, with the number of paragraphs, and a menu: **Plain text**, **Title of the book**, **Part**, **Chapter**, **Chapter title (line of its own)**, **Unnumbered chapter**, **Text without scenes**, **Scene**, **Epigraph**. The roles are **guessed** from the names Word gives its own styles (Title, Heading 1, Heading 2…) and from common French and English names (Chapitre, Scène, Partie, Prologue, Préface, Épigraphe…); a style that could not be guessed is listed first, marked **to check**. If no style is a chapter or a scene, the window warns that the text will be imported as one raw text. **This replaces the file of correspondence (YAML)**, which is gone: nothing to write by hand, and no file to find again. The roles chosen are used for this import only. A paragraph of asterisks alone (`*` or `***`) is still an asterism whatever its style: there is no role for it.
 - **The import window is simpler.** The case **Keep the tracked changes as proposals** is gone: a document with tracked changes always gives the text **before** the changes, each change waiting as a proposal in the Changes tab. The **Import** button is **greyed** until the document has been read and the project folder is chosen. The window scrolls when the screen is small.
 - **Remove a project from the recent projects.** A small cross at the right of each recent project (on the empty window and in the eye menu) removes it from the list; the project itself is not touched. The block **Recent projects** is always shown: with nothing in the list it says **No recent project**.
 - **Fixed: the right panel was cut off** (and the buttons of the title bar pushed out of the window) when the text had a very wide line, for instance after an export. The main area now never grows wider than the window.
+
+### Good to know
+
+- **The file of correspondence of the import is gone**: if you used one, give the roles in the list of styles of the import window instead (they are not remembered for the next import).
+- **Nothing changes in the files of a project** that you do not touch: a project made or used with 0.5.0 opens as it is. The skill has not changed since 0.5.0.
+- There is no macOS build of 0.5.1 (the last one is that of 0.5.0).
+- The limits listed under 0.1.1 to 0.5.0 still apply, except those that were lifted.
 
 ## 0.5.0 — test build (28 October 2026)
 
