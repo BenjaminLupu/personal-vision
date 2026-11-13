@@ -22,7 +22,8 @@ fn zip_bytes() -> Result<Vec<u8>, zip::result::ZipError> {
     for (name, text) in FILES {
         // forward slashes, as the zip format wants (Claude unzips it on another system)
         zip.start_file(format!("{FOLDER}/{name}"), options)?;
-        zip.write_all(text.as_bytes())?;
+        // the files may have been checked out with Windows line endings (Git's autocrlf): the skill always goes out with plain ones
+        zip.write_all(text.replace("\r\n", "\n").as_bytes())?;
     }
     Ok(zip.finish()?.into_inner())
 }
@@ -54,6 +55,7 @@ mod tests {
         let mut skill = String::new();
         zip.by_name("personalvision/SKILL.md").unwrap().read_to_string(&mut skill).unwrap();
         assert!(skill.starts_with("---\nname: personalvision\n"), "Claude reads the name from the first lines");
+        assert!(!skill.contains('\r'), "the skill goes out with plain line endings, whatever the checkout");
     }
 
     #[test]

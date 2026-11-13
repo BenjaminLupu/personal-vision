@@ -858,16 +858,6 @@ fn read_notes(xml: &str, styles: &Styles, prefix: &str, into: &mut HashMap<Strin
     }
 }
 
-/// Reads a small UTF-8 text file (a file of correspondence of styles, B29): no more than a megabyte, without its byte order mark.
-pub fn read_text_file(path: &Path) -> Result<String, AppError> {
-    let bytes = std::fs::read(path)?;
-    if bytes.len() > 1_000_000 {
-        return Err(AppError::new("too-big", "This file is too big to be a file of correspondence of styles."));
-    }
-    let text = String::from_utf8(bytes).map_err(|_| AppError::new("not-utf8", "This file is not a UTF-8 text file."))?;
-    Ok(text.strip_prefix('\u{feff}').map(str::to_string).unwrap_or(text))
-}
-
 /// Reads a `.docx`: its paragraphs, their styles and their text (the tracked changes accepted).
 pub fn read_docx(path: &Path) -> Result<DocxModel, AppError> {
     read_docx_with(path, false)
@@ -1204,15 +1194,5 @@ Deux lignes", true));
         let path = dir.path().join("x.docx");
         std::fs::write(&path, "pas un zip").unwrap();
         assert_eq!(read_docx(&path).unwrap_err().code, "not-docx");
-    }
-
-    #[test]
-    fn a_file_of_correspondence_is_read_without_its_byte_order_mark_and_only_as_utf8() {
-        let dir = tempdir().unwrap();
-        let path = dir.path().join("styles.yaml");
-        std::fs::write(&path, "\u{feff}chapter: [\"Titre 2\"]\n").unwrap();
-        assert_eq!(read_text_file(&path).unwrap(), "chapter: [\"Titre 2\"]\n");
-        std::fs::write(&path, [0xff, 0xfe, 0x41]).unwrap();
-        assert_eq!(read_text_file(&path).unwrap_err().code, "not-utf8");
     }
 }

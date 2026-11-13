@@ -124,12 +124,6 @@ async fn import_docx_revisions(path: String) -> Result<import::DocxModel, AppErr
     import::read_docx_revisions(std::path::Path::new(&path))
 }
 
-/// Reads a small text file chosen by the author (a file of correspondence for an import, B29).
-#[tauri::command]
-fn read_text_file(path: String) -> Result<String, AppError> {
-    import::read_text_file(std::path::Path::new(&path))
-}
-
 /// Creates the first chapter of a new project in an empty folder (the interface then opens it).
 #[tauri::command]
 fn create_project(path: String, filename: String, text: String, meta: Option<String>, styles: Option<String>, more: Option<Vec<ChapterOut>>, report: Option<String>) -> Result<(), AppError> {
@@ -359,7 +353,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, set_chapters_readonly, export_template, read_comments, write_comments, read_bookmark, write_bookmark, dictionary_lookup, choose_export_template, remove_export_template, write_export_styles, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, read_text_file, open_project_folder, open_document, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, set_chapters_readonly, export_template, read_comments, write_comments, read_bookmark, write_bookmark, dictionary_lookup, choose_export_template, remove_export_template, write_export_styles, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, open_project_folder, open_document, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
