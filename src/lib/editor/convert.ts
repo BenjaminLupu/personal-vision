@@ -124,7 +124,7 @@ function serializeSegs(segs: Seg[]): string {
     .join("");
 }
 
-function serializeInline(node: PMNode): string {
+export function serializeInline(node: PMNode): string {
   const segs: Seg[] = [];
   node.forEach((child) => {
     if (child.type === schema.nodes.hard_break) segs.push({ text: "\n", strong: false, em: false });

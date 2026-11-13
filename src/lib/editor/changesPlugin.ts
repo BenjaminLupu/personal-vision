@@ -3,7 +3,8 @@
 // exchange store on every transaction, so the editor only has to be told (a transaction with the "changes"
 // meta) when the proposals change. Nothing here touches the text.
 import { Plugin } from "prosemirror-state";
-import { Decoration, DecorationSet } from "prosemirror-view";
+import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
+import { makeEditable } from "./proposalEditor";
 import { leafTextOf, positionIn, textblocks } from "./positions";
 import { exchange } from "$lib/stores/exchange.svelte";
 import { revise } from "$lib/stores/revise.svelte";
@@ -93,9 +94,42 @@ function wrap(tag: "em" | "strong" | "sup", child: Node): HTMLElement {
   return el;
 }
 
+/** What frees the editor that a green text may hold (by the element of the widget). */
+const editors = new WeakMap<Node, { destroy: () => void }>();
+
+/** The green text can be corrected in the page: a click on it turns it into an editor (see `proposalEditor.ts`). */
+function editable(root: HTMLElement, key: string, markdown: string, paragraphs: boolean, outer: EditorView): HTMLElement {
+  editors.set(root, makeEditable(root, { key, markdown, paragraphs, outer }));
+  return root;
+}
+
+/** The events inside the editor of a green text are not the editor of the scene's, and what the browser does there is not its typing. */
+const widgetSpec = {
+  stopEvent: (e: Event) => !!(e.target as Element | null)?.closest?.(".chg-editor"),
+  ignoreSelection: true,
+  destroy: (node: Node) => {
+    editors.get(node)?.destroy();
+    editors.delete(node);
+  }
+};
+
+/** The marks "current" and "under the pointer" of the green texts that are drawn (they are not part of what identifies a widget: it keeps its editor). */
+function frame(view: EditorView) {
+  const current = exchange.current?.key;
+  for (const el of view.dom.querySelectorAll<HTMLElement>(".chg-ins[data-chg], .chg-ins-block[data-chg]")) {
+    if (el.classList.contains("call-new")) continue;
+    el.classList.toggle("chg-current", el.dataset.chg === current);
+    el.classList.toggle("hot", el.dataset.chg === exchange.hotKey);
+  }
+}
+
 /** `noteLabel`: the editor is the one of a footnote (B11), which shows the proposals about that note and no others. */
 export function changesPlugin(sceneId: string, noteLabel?: string): Plugin {
   return new Plugin({
+    view: (view) => {
+      frame(view);
+      return { update: () => frame(view) };
+    },
     props: {
       decorations(state) {
         // (with the mode "Propose changes" on, the revisions of the author are in the text itself: the revision plugin draws them)
@@ -129,10 +163,12 @@ export function changesPlugin(sceneId: string, noteLabel?: string): Plugin {
             // (typing not yet reported to the document: wait, as for a passage)
             if (shown.length !== gone.length || shown.some((b, i) => b.node.textBetween(0, b.node.content.size, "\n", leafTextOf) !== blockText(gone[i]))) continue;
             for (const b of shown) decorations.push(Decoration.node(b.offset, b.offset + b.node.nodeSize, { class: "chg-del" + classes0, "data-chg": key }));
-            if (change.after) {
+            if (change.after || key === exchange.editingKey) {
               const last = shown[shown.length - 1] ?? blocks[place!.block - 1];
               const at = last ? last.offset + last.node.nodeSize : (blocks[place!.block]?.offset ?? state.doc.content.size);
-              decorations.push(Decoration.widget(at, () => insertedParagraphs(change.after, key, classes0), { side: 1, key: `insb:${key}:${classes0}:${change.after}` }));
+              decorations.push(
+                Decoration.widget(at, (view) => editable(insertedParagraphs(change.after, key, classes0), key, change.after, true, view), { ...widgetSpec, side: 1, key: `insb:${key}:${exchange.editRev}` })
+              );
             }
             continue;
           }
@@ -162,7 +198,9 @@ export function changesPlugin(sceneId: string, noteLabel?: string): Plugin {
           const to = block.offset + 1 + positionIn(block.node, place!.end, true);
           const classes = (key === currentKey ? " chg-current" : "") + (key === hotKey ? " hot" : "");
           if (to > from) decorations.push(Decoration.inline(from, to, { class: "chg-del" + classes, "data-chg": key }));
-          if (change.after) decorations.push(Decoration.widget(to, () => insertion(change.after, key, classes), { side: 1, key: `ins:${key}:${classes}:${change.after}` }));
+          if (change.after || key === exchange.editingKey) {
+            decorations.push(Decoration.widget(to, (view) => editable(insertion(change.after, key, classes), key, change.after, false, view), { ...widgetSpec, side: 1, key: `ins:${key}:${exchange.editRev}` }));
+          }
         }
         return decorations.length ? DecorationSet.create(state.doc, decorations) : null;
       }

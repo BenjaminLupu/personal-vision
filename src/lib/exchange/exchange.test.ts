@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CLAUDE_GRACE_MS, claudeWindowOpen, decisionKey, lockHeld, parseAck, parseBatch, parseDecisions, parseHandled, parseLock, serializeAck, serializeDecisions } from "./format";
+import { CLAUDE_GRACE_MS, claudeWindowOpen, decisionKey, lockHeld, parseAck, parseBatch, parseDecisions, parseEdits, parseHandled, parseLock, serializeAck, serializeDecisions } from "./format";
+import { keepEdits, setEdit, withEdit } from "./edits";
 import { applyChange, findScene, locate, parseSceneLabel, replaceRange } from "./locate";
 
 const NOW = Date.parse("2026-10-03T14:05:00+02:00");
@@ -119,6 +120,45 @@ describe("the decisions", () => {
     expect(parseDecisions("decided:\n  a/c1: peut-être\n  a/c2: accepted\n")).toEqual({ "a/c2": "accepted" });
     expect(parseDecisions(null)).toEqual({});
     expect(parseDecisions("décidé: oui\n")).toEqual({});
+  });
+});
+
+describe("the corrections of the proposed text", () => {
+  it("are written with the decisions and read back, and the decisions are the same without them", () => {
+    const edits = { "lot/c1": "une bête qu’on arrache au sommeil", "lot/c3": "" };
+    const text = serializeDecisions({ "lot/c2": "accepted" }, [], edits);
+    expect(parseEdits(text)).toEqual(edits);
+    expect(parseDecisions(text)).toEqual({ "lot/c2": "accepted" });
+    expect(parseEdits(serializeDecisions({ "lot/c2": "accepted" }))).toEqual({});
+    expect(serializeDecisions({}, [], {})).not.toContain("edits");
+  });
+
+  it("are read forgivingly: only texts, only in a map", () => {
+    expect(parseEdits(null)).toEqual({});
+    expect(parseEdits("edits: 3\n")).toEqual({});
+    expect(parseEdits("edits:\n  - a\n")).toEqual({});
+    expect(parseEdits("edits:\n  a/c1: bonjour\n  a/c2: 12\n  a/c3: null\n")).toEqual({ "a/c1": "bonjour" });
+  });
+
+  it("replace the proposed text of a change and nothing else", () => {
+    const change = BATCH_CHANGES[0];
+    expect(withEdit(change, "autre").after).toBe("autre");
+    expect(withEdit(change, "autre").before).toBe(change.before);
+    expect(withEdit(change, "").after).toBe(""); // (a correction can take the whole text away)
+    expect(withEdit(change, undefined)).toBe(change);
+  });
+
+  it("are set, replaced, and forgotten when the text is the proposed one again", () => {
+    let edits = setEdit({}, "a/c1", "mieux", "bien");
+    expect(edits).toEqual({ "a/c1": "mieux" });
+    edits = setEdit(edits, "a/c1", "encore mieux", "bien");
+    expect(edits).toEqual({ "a/c1": "encore mieux" });
+    expect(setEdit(edits, "a/c1", "bien", "bien")).toEqual({});
+    expect(edits).toEqual({ "a/c1": "encore mieux" }); // (the object it was given is not changed)
+  });
+
+  it("are kept only for the proposals that are still waiting", () => {
+    expect(keepEdits({ "a/c1": "x", "a/c2": "y" }, ["a/c2", "b/c9"])).toEqual({ "a/c2": "y" });
   });
 });
 

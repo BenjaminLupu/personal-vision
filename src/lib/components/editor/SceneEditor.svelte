@@ -127,10 +127,12 @@
     editor?.setProps({ attributes: { spellcheck: on ? "true" : "false" } });
   });
 
-  // Claude is working on the text: it can be read, not typed in.
+  // Claude is working on the text: it can be read, not typed in. And while a green text of a proposal has the focus (it is corrected in
+  // a small editor of its own, inside this one), this editor does not own the selection: it would put it back in its own text.
   $effect(() => {
     void exchange.locked;
-    editor?.setProps({ editable: () => !exchange.locked });
+    void exchange.editingKey;
+    editor?.setProps({ editable: () => !exchange.locked && exchange.editingKey === null });
   });
 
   onMount(() => {
@@ -169,7 +171,7 @@
         ]
       }),
       attributes: { spellcheck: doc.spellcheck ? "true" : "false" }, // in the language that the page declares for the text (`lang` of the paper)
-      editable: () => !exchange.locked,
+      editable: () => !exchange.locked && exchange.editingKey === null,
       dispatchTransaction(tr) {
         const next = view.state.apply(tr);
         view.updateState(next);

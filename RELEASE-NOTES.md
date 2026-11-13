@@ -13,6 +13,7 @@ Not delivered yet. What is already in the code since 0.5.1:
 - **The Project tab is split into Parts, Chapters and Scenes** (in that order), instead of one long Chapters section.
 - **The tab of the comments**: with no comment at all, its picto is no longer green (the green tick stays for "all comments have been dealt with").
 - **Ctrl+N** creates a project, and the eye menu says so.
+- **The green text of a proposal can be corrected.** Click on it in the page: it becomes a small editor (typing rules and the Formatting tab work there), for a passage, whole paragraphs or a title. **Accept** writes your corrected text. The Changes tab says "Text corrected by you." with **Restore the proposed text**. The correction is kept with the decisions (`edits:` in `resources/revisions/decisions.yaml`); the file of Claude is not touched. The text of a footnote added by a proposal cannot be corrected in the page.
 - **The skill zip** is always written with plain line endings, whatever the way Git wrote the files on the computer that built the program. The unused command that read a text file (it served the old file of correspondence of the import) is gone from the program.
 
 ## 0.5.1 — test build (13 November 2026)

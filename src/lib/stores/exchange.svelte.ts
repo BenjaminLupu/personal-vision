@@ -12,6 +12,7 @@ import {
   parseAck,
   parseBatch,
   parseDecisions,
+  parseEdits,
   parseHandled,
   parseLock,
   serializeAck,
@@ -24,6 +25,7 @@ import {
   type Decisions,
   type Lock
 } from "$lib/exchange/format";
+import { keepEdits, setEdit, withEdit } from "$lib/exchange/edits";
 import { activeEditor } from "./activeEditor.svelte";
 import { comments } from "./comments.svelte";
 import { plainText } from "$lib/project/inline";
@@ -34,7 +36,12 @@ import { toast } from "./toast.svelte";
 export type PendingChange = {
   key: string;
   batch: string;
+  /** The change as the author sees it: its `after` is the author's correction when there is one. */
   change: Change;
+  /** The text the proposal brought (before any correction). */
+  proposed: string;
+  /** The author corrected the proposed text. */
+  edited: boolean;
   chapterId: string | null;
   place: Place | null;
   reason: string;
@@ -53,6 +60,15 @@ class ExchangeStore {
   batches = $state<Batch[]>([]);
   refused = $state<{ name: string; error: string }[]>([]);
   decisions = $state<Decisions>({});
+  /** The corrections the author made to the text of proposals not decided yet, by key (see `edits.ts`); kept in the file of the decisions. */
+  edits = $state<Record<string, string>>({});
+  /** Reports to the store the correction that is being typed in the page, right away (set by the editor of the green text that has it). */
+  editFlusher: (() => void) | null = null;
+  /** The proposal whose green text is being corrected in the page: its text is shown even when the correction empties it. */
+  editingKey = $state<string | null>(null);
+  /** Counts the changes of the corrections that did not come from the editor of the page (a restored text, a file read again): the page draws the green text again. */
+  editRev = $state(0);
+  private editTimer: ReturnType<typeof setTimeout> | undefined;
   /** The clock the lock is judged by: it ticks while a lock exists, so one that runs out is noticed. */
   now = $state(Date.now());
   /** The last stretch of work that ended, for the notification and the Claude tab. */
@@ -112,17 +128,18 @@ class ExchangeStore {
         const key = decisionKey(batch.name, change.id);
         if (this.decisions[key]) continue;
         const found = locate(doc.chapters, change, { projectTitle: doc.projectTitle });
+        const edit = this.edits[key];
         if (found.ok) {
           const { place } = found;
           // the notes of a scene come after its text, in the order of the notes
           const noteAt = place.note ? (doc.findScene(place.sceneId)?.notes ?? []).findIndex((n) => n.label === place.note) : -1;
           out.push({
-            key, batch: batch.name, change, place, reason: "",
+            key, batch: batch.name, change: withEdit(change, edit), proposed: change.after, edited: edit !== undefined, place, reason: "",
             chapterId: doc.chapterOf(place.sceneId)?.id ?? null,
             sort: [order.get(place.sceneId) ?? 0, place.note ? 1_000_000 + Math.max(noteAt, 0) * 1000 + place.block : place.block, place.start]
           });
         } else {
-          out.push({ key, batch: batch.name, change, place: null, reason: found.reason, chapterId: null, sort: [Infinity, 0, 0] });
+          out.push({ key, batch: batch.name, change: withEdit(change, edit), proposed: change.after, edited: edit !== undefined, place: null, reason: found.reason, chapterId: null, sort: [Infinity, 0, 0] });
         }
       }
     }
@@ -174,6 +191,14 @@ class ExchangeStore {
     this.lock = parseLock(files.lock);
     this.ack = parseAck(files.ack);
     this.decisions = parseDecisions(files.decisions);
+    if (this.editTimer === undefined) {
+      // (a correction not written yet is newer than the file)
+      const read = parseEdits(files.decisions);
+      if (JSON.stringify(read) !== JSON.stringify(this.edits)) {
+        this.edits = read;
+        this.editRev++;
+      }
+    }
     this.wordHandled = new Set(parseHandled(files.decisions));
     const batches: Batch[] = [];
     const refused: { name: string; error: string }[] = [];
@@ -360,6 +385,8 @@ class ExchangeStore {
 
   /** Frees the chapter files before the project (or the window) is closed: none is left read-only. */
   async release() {
+    this.editFlusher?.();
+    await this.writeEdits();
     await this.flushFiles();
     if (this.protectedFiles !== true || !api.inTauri() || !doc.project) return;
     this.protectedFiles = false;
@@ -385,12 +412,47 @@ class ExchangeStore {
     }
   }
 
+  /** The author corrected the proposed text (the green text of the page) of a proposal: it replaces it when the proposal is accepted. */
+  setEdit(key: string, text: string) {
+    const item = this.all.find((c) => c.key === key);
+    if (!item || this.locked) return;
+    const next = setEdit(this.edits, key, text, item.proposed);
+    if (next[key] === this.edits[key]) return; // (nothing changed: both without a correction, or the same one)
+    this.edits = next;
+    this.scheduleEditsWrite();
+  }
+  /** The proposed text comes back, the correction is forgotten. */
+  restoreEdit(key: string) {
+    if (!(key in this.edits)) return;
+    const { [key]: _gone, ...rest } = this.edits;
+    this.edits = rest;
+    this.editRev++; // (the page shows the proposed text again)
+    this.scheduleEditsWrite();
+  }
+  private scheduleEditsWrite() {
+    clearTimeout(this.editTimer);
+    this.editTimer = setTimeout(() => void this.writeEdits(), 400);
+  }
+  /** Writes the corrections with the decisions (also before a decision, a save, or the closing of the project). */
+  async writeEdits() {
+    if (this.editTimer === undefined) return;
+    clearTimeout(this.editTimer);
+    this.editTimer = undefined;
+    if (!api.inTauri() || !doc.project) return;
+    try {
+      await api.writeExchange("decisions.yaml", serializeDecisions(this.decisions, this.wordHandled, this.edits));
+    } catch (e) {
+      toast.show(api.describeError(e));
+    }
+  }
+
   /** Validate (accept) or refuse proposals; they are decided in reading order, each one placed again after the one before. */
   async decide(keys: string[], decision: Decision) {
     if (this.locked) {
       toast.show(t("Claude is still working on the text: accept or refuse afterwards."));
       return;
     }
+    this.editFlusher?.(); // (a correction being typed counts: it is what is accepted)
     activeEditor.flushAll();
     let skipped = 0;
     const mineScenes = new Set<string>();
@@ -452,6 +514,7 @@ class ExchangeStore {
       // keep the panel where it is: on the next one, not back at the first
       if (this.currentKey === key) this.currentKey = null;
       this.decisions = { ...this.decisions, [key]: decision };
+      if (key in this.edits) this.edits = keepEdits(this.edits, Object.keys(this.edits).filter((k) => k !== key)); // (a decided proposal needs no correction)
     }
     await this.persist();
     if (mineScenes.size) this.onDecided?.(mineScenes);
@@ -465,6 +528,8 @@ class ExchangeStore {
 
   /** Writes the decisions, and moves the batches that are fully decided to the archive. */
   private async persist() {
+    clearTimeout(this.editTimer); // (the corrections are written with them)
+    this.editTimer = undefined;
     try {
       const done = this.batches.filter((b) => b.changes.every((c) => this.decisions[decisionKey(b.name, c.id)]));
       if (done.length) await this.flushFiles(); // (the batch is archived as it is in memory)
@@ -474,7 +539,7 @@ class ExchangeStore {
         this.decisions = Object.fromEntries(Object.entries(this.decisions).filter(([k]) => !k.startsWith(stem)));
       }
       if (done.length) this.batches = this.batches.filter((b) => !done.includes(b));
-      await api.writeExchange("decisions.yaml", serializeDecisions(this.decisions, this.wordHandled));
+      await api.writeExchange("decisions.yaml", serializeDecisions(this.decisions, this.wordHandled, this.edits));
     } catch (e) {
       toast.show(api.describeError(e));
     }
@@ -491,6 +556,10 @@ class ExchangeStore {
     this.batches = [];
     this.refused = [];
     this.decisions = {};
+    clearTimeout(this.editTimer);
+    this.editTimer = undefined;
+    this.edits = {};
+    this.editFlusher = null;
     this.ending = null;
     this.currentKey = null;
     this.arrival = null;

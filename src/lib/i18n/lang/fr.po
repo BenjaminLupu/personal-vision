@@ -2310,3 +2310,12 @@ msgstr "Parties"
 
 msgid "Scenes"
 msgstr "Scènes"
+
+msgid "Proposed title"
+msgstr "Titre proposé"
+
+msgid "Text corrected by you."
+msgstr "Texte corrigé par vous."
+
+msgid "Restore the proposed text"
+msgstr "Rétablir le texte proposé"

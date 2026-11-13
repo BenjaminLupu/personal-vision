@@ -40,7 +40,8 @@
   });
   $effect(() => {
     void exchange.locked;
-    editor?.setProps({ editable: () => !exchange.locked });
+    void exchange.editingKey; // (while a green text is corrected inside this editor, it does not own the selection)
+    editor?.setProps({ editable: () => !exchange.locked && exchange.editingKey === null });
   });
   // The occurrences of the search in this note are highlighted, like those of a scene.
   $effect(() => {
@@ -119,7 +120,7 @@
         ]
       }),
       attributes: { spellcheck: doc.spellcheck ? "true" : "false" },
-      editable: () => !exchange.locked,
+      editable: () => !exchange.locked && exchange.editingKey === null,
       dispatchTransaction(tr) {
         view.updateState(view.state.apply(tr));
         if (view.hasFocus()) activeEditor.refresh(view.state); // (the Bold and Italic buttons follow the cursor)

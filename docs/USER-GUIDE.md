@@ -397,6 +397,8 @@ PersonalVision has one idea for revision, borrowed from "Track Changes": **nothi
 
 *Figure 16 — Hovering a proposed change in the page.*
 
+**Correcting the green text.** The proposed text is not always quite right: **click on it** (in the page) and it becomes a small editor, with the cursor where you clicked. Type your correction; the typing rules (`à*`, `oe*`…) and the **Formatting** tab (bold, italic, superscript…) work there. It works for a word or a passage, for whole proposed paragraphs (**Enter** starts a new paragraph) and for a proposed title (**Enter** or **Esc** ends the correction). Nothing to confirm: **Accept** writes **your** text into the book. The Changes tab then says "Text corrected by you." and offers **Restore the proposed text**. Your correction is kept with your decisions (in `resources/revisions/decisions.yaml`), so it survives closing the project; the file of Claude is never touched. If you erase the whole green text, accepting the proposal simply removes the passage. For a footnote call added by a proposal, the text of the note cannot be corrected in the page: accept it, then correct the note.
+
 In the navigation panel, a **blue pill** counts the pending changes of each scene (turn it on in the Counters menu).
 
 The proposals can touch the text of scenes, the text of footnotes, scene/chapter/book titles, and the calls of footnotes (a footnote added or removed).

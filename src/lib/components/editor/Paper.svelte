@@ -28,6 +28,7 @@
   import ChangeGutter from "./ChangeGutter.svelte";
   import ChangePopover from "./ChangePopover.svelte";
   import EditableTitle from "./EditableTitle.svelte";
+  import TitleProposal from "./TitleProposal.svelte";
 
   /** Enter in a title: the cursor goes to the start of the scene's text — or, for
    * a chapter, of its first scene. */
@@ -56,6 +57,7 @@
    * at the start while it is empty — the faint invitation is not text — else where the click was,
    * or at the end when it was beside the words. */
   function titleClick(e: MouseEvent) {
+    if (e.target instanceof Element && e.target.closest(".title-new")) return; // (the green title is corrected where it stands)
     const span = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(".title-text");
     if (!span) return;
     const empty = (span.textContent ?? "") === "";
@@ -239,7 +241,7 @@
     {#if doc.project && !doc.hasUnmountedBefore}
       {@const pt = exchange.titleChange("project", "")}
       <div class="project-title" class:chg-title={!!pt} data-chg={pt?.key} id="project-title" role="presentation" onclick={titleClick}>
-        {#key revise.titleStamp("project", "")}<EditableTitle value={doc.projectTitle} placeholder={t("Project title")} allowEmpty readonly={exchange.locked} onchange={(v) => revise.setTitle("project", "", v)} kind="project" sceneId={doc.chapters.find((c) => !c.unloaded && c.scenes.length)?.scenes[0]?.id} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />{/key}{#if pt}<span class="chg-ins title-new">{pt.change.after}</span>{/if}
+        {#key revise.titleStamp("project", "")}<EditableTitle value={doc.projectTitle} placeholder={t("Project title")} allowEmpty readonly={exchange.locked} onchange={(v) => revise.setTitle("project", "", v)} kind="project" sceneId={doc.chapters.find((c) => !c.unloaded && c.scenes.length)?.scenes[0]?.id} onenter={() => enterText(doc.chapters.find((c) => !c.unloaded)?.scenes[0]?.id)} />{/key}{#if pt}<TitleProposal item={pt} />{/if}
       </div>
     {/if}
     {#each mountedChapters as c, ci (c.id)}
@@ -274,7 +276,7 @@
             kind="chapter"
             sceneId={c.scenes[0]?.id}
             onenter={() => enterText(c.scenes[0]?.id)}
-          />{/key}{#if tc}<span class="chg-ins title-new">{tc.change.after}</span>{/if}
+          />{/key}{#if tc}<TitleProposal item={tc} />{/if}
         {:else}
           <!-- the titles are hidden (option of the project): only the number; the titles stay in the files -->
           <span class="prefix">{doc.chapterLabel(c.id)}</span>
@@ -332,7 +334,7 @@
             kind="scene"
             sceneId={s.id}
             onenter={() => enterText(s.id)}
-          />{/key}{#if tc}<span class="chg-ins title-new">{tc.change.after}</span>{/if}
+          />{/key}{#if tc}<TitleProposal item={tc} />{/if}
           {#if doc.sceneCounter && (doc.countSigns || doc.countWords)}
             <!-- the counts of the scene (option of the project): small and grey, not part of the title -->
             <span class="chapter-signs" contenteditable="false">{counts(() => doc.signsOfScene(s), () => wordsOfScene(s))}</span>
@@ -361,11 +363,6 @@
     color: var(--del-text);
     text-decoration: line-through;
     text-decoration-thickness: 1px;
-  }
-  .title-new {
-    color: var(--ins-text);
-    margin-left: 0.45em;
-    font-weight: inherit;
   }
   .empty-state {
     min-height: 100%;

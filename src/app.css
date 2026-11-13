@@ -382,6 +382,27 @@ textarea {
   line-height: 0;
   vertical-align: super;
 }
+/* The green text of a proposal can be corrected in the page (a click turns it into a small editor, see proposalEditor.ts): the editor
+   takes the look of the text it replaces, in line for a passage, as paragraphs for whole paragraphs. */
+.chg-ins:not(.call-new):not(.title-new),
+.chg-ins-block {
+  cursor: text;
+}
+.chg-ins.editing .chg-editor,
+.chg-ins.editing .ProseMirror,
+.chg-ins.editing .ProseMirror p {
+  display: inline;
+  margin: 0;
+  text-indent: 0;
+}
+.chg-ins.editing .ProseMirror,
+.chg-ins-block.editing .ProseMirror {
+  outline: none;
+}
+.chg-ins-block.editing .ProseMirror p {
+  margin: 0;
+  text-indent: 1.5em;
+}
 .ProseMirror .cmt-on {
   text-decoration: underline dotted;
   text-decoration-color: color-mix(in srgb, var(--warn) 65%, transparent);

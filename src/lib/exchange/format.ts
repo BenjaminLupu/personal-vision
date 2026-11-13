@@ -178,9 +178,21 @@ export function parseHandled(text: string | null | undefined): string[] {
   return o && Array.isArray(o.word) ? o.word.filter((x): x is string => typeof x === "string") : [];
 }
 
-export const serializeDecisions = (decisions: Decisions, handled: Iterable<string> = []): string => {
+/**
+ * The corrections the author made to the proposed text of proposals that are not decided yet (the text in green, corrected in the page),
+ * by key: the text that replaces the `after` of the proposal. The file of the batch is not touched.
+ */
+export function parseEdits(text: string | null | undefined): Record<string, string> {
+  const o = read(text);
+  const edits = o && typeof o.edits === "object" && o.edits && !Array.isArray(o.edits) ? (o.edits as Record<string, unknown>) : {};
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(edits)) if (typeof value === "string") out[key] = value;
+  return out;
+}
+
+export const serializeDecisions = (decisions: Decisions, handled: Iterable<string> = [], edits: Record<string, string> = {}): string => {
   const word = [...handled];
-  return stringify({ version: 1, decided: decisions, ...(word.length ? { word } : {}) });
+  return stringify({ version: 1, decided: decisions, ...(word.length ? { word } : {}), ...(Object.keys(edits).length ? { edits } : {}) });
 };
 
 /** A batch as the file that holds it (written by the application itself, for the tracked changes of a Word document). */

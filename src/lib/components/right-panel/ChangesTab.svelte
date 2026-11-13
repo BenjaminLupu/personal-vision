@@ -116,6 +116,13 @@
       <div class="side">{t("After")}</div>
       <div class="txt after" class:none={!current.change.after}>{current.change.call === "add" ? paragraphsText(current.change.after) : current.change.after ? (current.change.paragraphs ? paragraphsText(current.change.after) : current.change.title ? current.change.after : text(current.change.after)) : t("(removed)")}</div>
     </div>
+    {#if current.edited}
+      <!-- (the green text was corrected in the page: it is what will be written) -->
+      <div class="why">
+        {t("Text corrected by you.")}
+        <button class="link" disabled={locked} onclick={() => exchange.restoreEdit(current.key)}>{t("Restore the proposed text")}</button>
+      </div>
+    {/if}
     {#if current.change.why}<div class="why">{t("Reason: {why}", { why: current.change.why })}</div>{/if}
     <div class="round-actions">
       <button class="round-btn accept" title={t("Accept this change")} aria-label={t("Accept")} disabled={locked} onclick={() => void decide("accepted")}>
