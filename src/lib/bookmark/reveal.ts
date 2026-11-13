@@ -1,23 +1,19 @@
 // Takes the page to the marker "where I am" (BACKLOG.md, B45): mounts its chapter, puts the cursor at the point and the line in the
 // middle of the screen (or, for a marker on a title, the cursor at the start of the title). Used by the shortcut, the menu, the target of
-// the navigation and of its header, and when the project is opened. Reaching it makes the arrow of the margin beat once (when the project opens too).
+// the navigation and of its header, and when the project is opened. Reaching it makes a ring open around the arrow of the margin (when the project opens too).
 import { tick } from "svelte";
 import { TextSelection } from "prosemirror-state";
 import { doc } from "$lib/stores/document.svelte";
 import { activeEditor } from "$lib/stores/activeEditor.svelte";
 import { bookmark, type TitleSpot } from "$lib/stores/bookmark.svelte";
 import { positionOf } from "$lib/editor/revisionPlugin";
+import { attention } from "$lib/attention";
 
 let seq = 0;
 
-/** The arrow of the margin beats once, to draw the eye (the class is taken off when the beat is over). */
+/** A ring opens around the arrow of the margin, to draw the eye (the signal of attention.ts). */
 export function flashBookmark() {
-  const dot = document.querySelector<HTMLElement>(".editor .bm-dot");
-  if (!dot) return;
-  dot.classList.remove("bm-flash");
-  void dot.offsetWidth; // (the beat starts again if it was going)
-  dot.classList.add("bm-flash");
-  dot.addEventListener("animationend", () => dot.classList.remove("bm-flash"), { once: true });
+  attention(document.querySelector<HTMLElement>(".editor .bm-dot"));
 }
 
 /** The navigation goes to the row of the marker too: the reading mark is set there, as a click in the navigation does. When the row is not in

@@ -258,34 +258,33 @@
     background: transparent;
     line-height: 0;
     color: var(--warn);
+    --attn: var(--warn);
     cursor: pointer;
     user-select: none;
   }
-  /* the target of the tab of the comments: the bubble pulses a little */
-  @keyframes cmt-title-pulse {
-    0%,
-    100% {
-      background: transparent;
-    }
-    45% {
-      background: color-mix(in srgb, var(--warn) 32%, transparent);
-    }
+  /* the target of the tab of the comments: the ring of the signal of attention (app.css, lib/attention.ts) */
+  .cmt-bubble:global(.attn) {
+    animation: attn-ring 0.5s ease-out 1;
   }
-  .cmt-bubble:global(.cmt-pulse) {
-    animation: cmt-title-pulse 0.75s ease-in-out 2;
+  @media (prefers-reduced-motion: reduce) {
+    .cmt-bubble:global(.attn) {
+      animation: none;
+      background: color-mix(in srgb, var(--attn) 28%, transparent);
+    }
   }
   .cmt-bubble:hover,
   .cmt-bubble.hot,
   .cmt-bubble.current {
-    background: color-mix(in srgb, var(--warn) 20%, transparent);
+    background: color-mix(in srgb, var(--warn) var(--tint), transparent);
   }
   .cmt-bubble.done {
     color: var(--faint);
+    --attn: var(--faint);
   }
   .cmt-bubble.done:hover,
   .cmt-bubble.done.hot,
   .cmt-bubble.done.current {
-    background: color-mix(in srgb, var(--faint) 24%, transparent);
+    background: color-mix(in srgb, var(--faint) var(--tint), transparent);
   }
   .title-text {
     outline: none;

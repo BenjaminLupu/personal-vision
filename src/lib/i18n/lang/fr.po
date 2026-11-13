@@ -472,9 +472,6 @@ msgstr "Compteurs"
 msgid "Search results"
 msgstr "Résultats de recherche"
 
-msgid "Notes"
-msgstr "Notes"
-
 msgid "note"
 msgid_plural "notes"
 msgstr[0] "note"
@@ -2289,3 +2286,27 @@ msgstr "Données françaises : Dicollecte (Grammalecte), licence MPL 2.0. Synony
 
 msgid "Look up in the dictionary"
 msgstr "Chercher dans le dictionnaire"
+
+msgid "Project settings"
+msgstr "Réglages du projet"
+
+msgid "Text formatting"
+msgstr "Mise en forme du texte"
+
+msgid "Definitions and synonyms"
+msgstr "Définitions et synonymes"
+
+msgid "Changes to review"
+msgstr "Modification à revoir"
+
+msgid "Footnotes"
+msgstr "Notes de bas de page"
+
+msgid "Download the Claude skill"
+msgstr "Télécharger le skill Claude"
+
+msgid "Parts"
+msgstr "Parties"
+
+msgid "Scenes"
+msgstr "Scènes"

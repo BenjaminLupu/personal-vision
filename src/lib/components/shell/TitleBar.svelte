@@ -6,7 +6,7 @@
   import { mainMenu } from "$lib/stores/mainMenu.svelte";
   import { contextMenu } from "$lib/stores/contextMenu.svelte";
   import { doc } from "$lib/stores/document.svelte";
-  import { openProjectFromDialog } from "$lib/project/session";
+  import { newProject, openProjectFromDialog } from "$lib/project/session";
   import { save } from "$lib/stores/save.svelte";
   import { exchange } from "$lib/stores/exchange.svelte";
   import { onMount } from "svelte";
@@ -59,6 +59,9 @@
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") {
       e.preventDefault();
       openProjectFromDialog();
+    } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "n") {
+      e.preventDefault(); // (Ctrl+Alt+N is the tab of the notes)
+      void newProject();
     }
   }}
 />

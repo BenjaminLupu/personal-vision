@@ -1,5 +1,20 @@
 # PersonalVision — release notes
 
+## Next build
+
+Not delivered yet. What is already in the code since 0.5.1:
+
+- **One signal of attention.** Wherever the application points at something in the text — the target button of a **footnote**, of a **comment** (in the text or on a title), the **marker** "where I am" — the same thing happens: a **ring of the colour of the target** (purple for a note, orange for a comment, blue for the marker) spreads out from it once, in half a second, instead of three different pulses. Pressing again restarts it. With "reduce animations" on in Windows, the ring becomes a short soft tint. The tint of a comment or a note under the pointer is the same for both.
+- **The side panels remember how you left them.** Which panels are **open**, which tabs of the right panel are **shown**, and which one is **in front** come back as they were at the next launch (they are kept on the computer, like the width of the panels). A tab a later version adds takes its default; if every tab had been hidden, the default ones come back.
+- **The Claude tab is hidden at first**, with the **Claude symbol** as its icon and, as its tooltip, "Download the Claude skill". **Menu › Tabs › Claude** shows it.
+- **New tooltips on the tabs**: Project settings, Text formatting, Definitions and synonyms, Changes to review, Comments, Footnotes.
+- **The tab "Notes" is now "Footnotes"** (Notes de bas de page) everywhere in the interface.
+- **The typing rules work in the comments**: `à*` gives À, `oe*` gives œ, "coeur " gives "cœur", three dots give …, in a new comment, a reply and a comment being edited (they already worked in the footnotes and the titles).
+- **The Project tab is split into Parts, Chapters and Scenes** (in that order), instead of one long Chapters section.
+- **The tab of the comments**: with no comment at all, its picto is no longer green (the green tick stays for "all comments have been dealt with").
+- **Ctrl+N** creates a project, and the eye menu says so.
+- **The skill zip** is always written with plain line endings, whatever the way Git wrote the files on the computer that built the program. The unused command that read a text file (it served the old file of correspondence of the import) is gone from the program.
+
 ## 0.5.1 — test build (13 November 2026)
 
 Seventeenth test build of the portable program, delivered as **`PersonalVision - 0.5.1.exe`** (Windows). Its news is the **new Word import window**, which lists the styles of the document and lets you give each one a role, with two small changes on the recent projects and one fix of the layout. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { attention } from "$lib/attention";
   import { t, tn } from "$lib/i18n";
   // The footnotes (B11), one at a time, as the comments and the changes are: the text of the note that is open, editable as text; a counter
   // and arrows to go from one to the next; the target, which takes the page back to the call of the note (out of the screen); and the bin.
@@ -53,14 +54,9 @@
     return scene.kind === "body" ? head.replace(/ · $/, "") || t("Text without scenes") : scene.kind === "raw" ? head + t("Raw text") : scene.kind === "epigraph" ? head + t("Epigraph") : head + t("scene {n} “{title}”", { n: doc.sceneNumber(scene.id), title: scene.title });
   });
 
-  /** The violet bubble of a call pulses a little, to draw the eye to it (the target button). */
+  /** A ring opens around the violet bubble of a call, to draw the eye to it (the target button). */
   function pulse(target: NoteRef) {
-    const el = activeEditor.callElement(target.sceneId, target.label);
-    if (!el) return;
-    el.classList.remove("fn-pulse");
-    void (el as HTMLElement).offsetWidth; // (so that the animation starts again when the target is pressed twice)
-    el.classList.add("fn-pulse");
-    setTimeout(() => el.classList.remove("fn-pulse"), 1600);
+    attention(activeEditor.callElement(target.sceneId, target.label));
   }
 
   /** Takes the page to the call of a note; `open`: the note becomes the open one (the arrows). */
@@ -136,7 +132,7 @@
 </script>
 
 <div class="panel-section">
-  <div class="panel-section-label">{t("Notes")}</div>
+  <div class="panel-section-label">{t("Footnotes")}</div>
   <div class="center-actions">
     <button class="btn" title={t("Put the call of a new note at the cursor")} disabled={exchange.locked} onclick={() => createNote()}>{t("New")}</button>
   </div>

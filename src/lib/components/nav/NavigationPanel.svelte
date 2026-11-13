@@ -365,7 +365,7 @@
         contextMenu.items = counterItems();
       }
     });
-    return [entry("notes", t("Notes")), entry("changes", t("Changes")), entry("comments", t("Comments")), entry("search", t("Search results"))];
+    return [entry("notes", t("Footnotes")), entry("changes", t("Changes")), entry("comments", t("Comments")), entry("search", t("Search results"))];
   }
   function countersMenu(e: MouseEvent) {
     e.stopPropagation();

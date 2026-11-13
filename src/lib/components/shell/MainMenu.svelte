@@ -106,7 +106,7 @@
       onclick={() => {
         mainMenu.close();
         void newProject();
-      }}>{t("New")}</button
+      }}>{t("New")}<span class="kbd">Ctrl+N</span></button
     >
     <button
       class="item"

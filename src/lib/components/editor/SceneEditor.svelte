@@ -342,6 +342,7 @@
     height: 18px;
     margin-top: -0.7em;
     color: var(--marker-hover); /* the strong blue, as in the navigation (no change under the pointer) */
+    --attn: var(--marker-hover);
     cursor: pointer;
   }
   .scene-editor :global(.bm-dot svg) {
@@ -359,6 +360,7 @@
     user-select: none;
     position: relative;
     isolation: isolate;
+    --attn: var(--note);
   }
   /* the tint is a round bubble around the number, not the whole zone to hit */
   .scene-editor :global(.fn-ref::after) {
@@ -374,7 +376,7 @@
   }
   .scene-editor :global(.fn-ref:hover::after),
   .scene-editor :global(.fn-ref.fn-active::after) {
-    background: color-mix(in srgb, var(--note) 16%, transparent);
+    background: color-mix(in srgb, var(--note) var(--tint), transparent);
   }
   .scene-editor :global(.fn-ref::before) {
     content: attr(data-n);
@@ -388,7 +390,7 @@
     outline: none;
   }
   .scene-editor :global(.ProseMirror-focused .fn-ref.ProseMirror-selectednode::after) {
-    background: color-mix(in srgb, var(--note) 24%, transparent);
+    background: color-mix(in srgb, var(--note) var(--tint), transparent);
   }
   /* a list of bullets (B34): its items are closer to each other than paragraphs are, and have no first-line indent */
   .scene-editor :global(.ProseMirror ul) {

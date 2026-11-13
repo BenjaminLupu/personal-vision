@@ -4,6 +4,8 @@
 // placeholder — GUIDE.md leaves open whether it belongs in preferences.yaml
 // or a per-device state file.
 
+import { LAYOUT_KEYS, readOpen, recall, remember, writeOpen } from "./layoutMemory";
+
 type Side = "left" | "right";
 
 class PanelsStore {
@@ -14,6 +16,8 @@ class PanelsStore {
   readonly limits = { left: [200, 460, 264] as const, right: [260, 620, 330] as const };
 
   constructor() {
+    this.leftOpen = readOpen(recall(LAYOUT_KEYS.left), true);
+    this.rightOpen = readOpen(recall(LAYOUT_KEYS.right), true);
     try {
       const l = localStorage.getItem("pv-w-left");
       if (l) this.leftWidth = +l;
@@ -42,6 +46,7 @@ class PanelsStore {
   set(side: Side, open: boolean) {
     if (side === "left") this.leftOpen = open;
     else this.rightOpen = open;
+    this.save();
   }
 
   get anyOpen() {
@@ -51,6 +56,13 @@ class PanelsStore {
     const open = !this.anyOpen;
     this.leftOpen = open;
     this.rightOpen = open;
+    this.save();
+  }
+
+  /** Which panels are open is remembered from one launch to the next, like their widths. */
+  private save() {
+    remember(LAYOUT_KEYS.left, writeOpen(this.leftOpen));
+    remember(LAYOUT_KEYS.right, writeOpen(this.rightOpen));
   }
 }
 

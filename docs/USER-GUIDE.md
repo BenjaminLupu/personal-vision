@@ -53,7 +53,7 @@ You can also start the program with a project folder (for example by dragging th
 | **3**  | **Theme and window buttons**     | Switch between light and dark theme; minimise, maximise, close.                                                                       |
 | **4**  | **Navigation panel** (left)      | The structure of your book: title, chapters, scenes. Click to jump.                                                                   |
 | **5**  | **The page** (centre)            | Your whole book as one continuous sheet of paper.                                                                                     |
-| **6**  | **Tab column**                   | Eight tabs: Project, Formatting, Find/replace, Dictionary, Changes, Comments, Notes, Claude.                                                      |
+| **6**  | **Tab column**                   | Up to eight tabs: Project, Formatting, Find/replace, Dictionary, Changes, Comments, Footnotes and Claude (this last one is hidden at first: see [1.6](#16-the-tabs-panel)). Rest the pointer on an icon for what it is for.                                                      |
 | **7**  | **Tab content** (right panel)    | The tools of the selected tab.                                                                                                        |
 | **8**  | **Counts**                       | Number of characters (including spaces) and/or of words in the whole book, as the project chooses.                                                                            |
 | **9**  | **Reading zoom**                 | Make the page larger or smaller on your screen.                                                                                       |
@@ -77,7 +77,7 @@ PersonalVision draws its own title bar. From left to right:
 | Entry                             | What it does                                                                                                                   |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | **Save** (Ctrl+S)                 | Saves immediately (PersonalVision also saves by itself; see [section 7](#7-details-saving-onedrive-and-several-computers)).    |
-| **New**                           | Creates a project in an *empty* folder you pick. A folder that already contains anything is refused.                           |
+| **New** (Ctrl+N)                  | Creates a project in an *empty* folder you pick. A folder that already contains anything is refused.                           |
 | **Open** (Ctrl+O)                 | Opens an existing project folder. The project that was open is saved first.                                                    |
 | **Recent projects**               | The last five projects, with their location; the cross at the right of a project removes it from the list (the project is not deleted). A project whose folder no longer exists is removed from the list, with a message. |
 | **Import (.docx)**                | Creates a new project from a Word document ([section 6.3](#63-importing-a-word-document)).                                     |
@@ -145,7 +145,7 @@ A few more things to know about the page:
 
 ### 1.6 The tabs panel
 
-The right panel has a column of eight icons. Each opens a tab; only one is visible at a time. The name of the open tab and a cross to close it are at the top of the panel (closing the last tab hides the panel; **Menu › Tabs** brings tabs back).
+The right panel has a column of up to eight icons. Each opens a tab; only one is visible at a time. Rest the pointer on an icon to see what its tab is for. The name of the open tab and a cross to close it are at the top of the panel (closing the last tab hides the panel; **Menu › Tabs** brings tabs back). The **Claude** tab is hidden the first time: show it with **Menu › Tabs › Claude**. PersonalVision remembers, from one launch to the next, which tabs are shown, which one is in front and whether each side panel is open.
 
 | Icon           | Tab              | What it is for                                                                                                                                           |
 | -------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -155,8 +155,8 @@ The right panel has a column of eight icons. Each opens a tab; only one is visib
 | Book with an A | **Dictionary**   | The French dictionary, with no network: the forms of a word, its conjugation, its synonyms ([8.4](#84-the-french-dictionary)).                          |
 | Annotated page | **Changes**      | Proposed changes from Claude, from a Word reviewer, and from yourself — and the **Propose changes** switch. A dot on the icon says that this mode is on. |
 | Speech bubble  | **Comments**     | Read, write and answer comments.                                                                                                                         |
-| **N¹**         | **Notes**        | Read and edit footnotes.                                                                                                                                 |
-| Sparkle        | **Claude**       | Everything about working with Claude Desktop.                                                                                                            |
+| **N¹**         | **Footnotes**    | Read and edit footnotes.                                                                                                                                 |
+| Claude symbol  | **Claude**       | The skill to give to Claude Desktop, and what Claude is doing. Hidden at first: **menu › Tabs › Claude** shows it.                                                                                                            |
 
 Here are the first two, which you will use most:
 
@@ -168,7 +168,7 @@ Here are the first two, which you will use most:
 
 *Figure 8 — The Formatting tab: the Bold, Italic, Superscript, Scream and Lower the voice buttons, then the Special characters palette (capitals with accents, Ç, œ and Œ, dashes, guillemets and the ellipsis) with a reminder of the keyboard rules, then the Structure buttons: asterism (\*), footnote (¹), bulleted list, "Sc" (start a scene here), "Ch₁" (start a numbered chapter here), "Ch" (insert an unnumbered chapter), "Tx" (insert a text without scenes), "Pt" (insert a part before the chapter), "Epigraph" (quotation marks), and "Add a raw text" (dotted square).*
 
-The other tabs are described with their features: Find/replace in [section 3](#3-main-feature-searching-and-replacing), Comments in [section 4](#4-main-feature-comments), Changes and Claude in [section 5](#5-main-feature-revising--claude-word-reviewers-and-yourself), Notes in [2.3](#23-asterisms-raw-texts-footnotes-and-lists).
+The other tabs are described with their features: Find/replace in [section 3](#3-main-feature-searching-and-replacing), Comments in [section 4](#4-main-feature-comments), Changes and Claude in [section 5](#5-main-feature-revising--claude-word-reviewers-and-yourself), Footnotes in [2.3](#23-asterisms-raw-texts-footnotes-and-lists).
 
 ### 1.7 The status bar, zoom, panels and theme
 
@@ -227,6 +227,7 @@ Book title
   - `"*` gives an **opening guillemet** « followed by a no-break space, and `*"` a **closing guillemet** » preceded by a no-break space (a space typed before the star is the one used: `fin *"`). After an accented letter, type the space first (`café *"`), otherwise `é*` is read first and gives É. The space that you type by habit right after « or after the dash of a line of dialogue is not written (it would be a second one).
   - **three dots** typed give the **ellipsis** character (…) at the third dot; Ctrl+Z gives the three dots back. Four dots (`....`) are left as typed. The palette has a **…** button too. A Word document that you import gets its three dots written as … in the text, the titles and the footnotes, and its spaces after «, before » and after the dash that opens a paragraph written as no-break spaces.
   - **Ctrl+Z** undoes the rule and gives back what was there. A star after any other character is just a star.
+  - These rules work in the **titles**, in the **footnotes** and in the boxes of the **comments** (a new comment, a reply, a comment being edited), not only in the text.
   - **The ligature œ is written for you** in a short list of words (cœur, sœur, œil, œuf, œuvre, manœuvre, bœuf, nœud, vœu, chœur, mœurs, œsophage, œdème…): when the word is finished (space, punctuation or Enter), "coeur " becomes "cœur ". A word that is not in the list (coefficient, coexister, moelle…) is left alone; for one that is missing, type `oe*`. Ctrl+Z gives the two letters back.
 - **Paste is always plain text.** Whatever you paste from Word or a web page loses its formatting (bold and italic included) so that your text stays clean; several lines become several paragraphs.
 - **Undo (Ctrl+Z / Ctrl+Y) works scene by scene**: it undoes the typing of the scene where your cursor is, and only that. Structural operations (moving, deleting scenes and chapters…) cannot be undone with Ctrl+Z (see [2.4](#24-organising-the-book-from-the-navigation-panel) for how deleted text is kept).
@@ -249,7 +250,7 @@ All of these live in the **Structure** section of the **Formatting** tab. They a
 - It can be cut, copied, pasted and dragged in the navigation panel like a scene. Two asterisms cannot sit side by side.
 - In Word, it is written as a lone "\*" on its own line, centred. (Importing a Word document, a paragraph made only of asterisks — `*`, `* * *`, `***` — is read as an asterism.)
 
-**Footnotes** (button **¹**, or the **Notes** tab). The call is a small purple number in the text; the number is automatic, continuous across the whole novel, and renumbered whenever notes are added, removed or moved. 
+**Footnotes** (button **¹**, or the **Footnotes** tab). The call is a small purple number in the text; the number is automatic, continuous across the whole novel, and renumbered whenever notes are added, removed or moved. 
 
 - **Rest the pointer** on the number: a round highlight appears and a small bubble shows the text of the note, with "Click to edit" underneath.
 
@@ -257,12 +258,12 @@ All of these live in the **Structure** section of the **Formatting** tab. They a
 
 *Figure 10 — The preview of a note.*
 
-- **Click** the number to open the note in the **Notes** tab (Ctrl+Alt+N does it from the keyboard; Esc brings the cursor back to the text).
-- In the **Notes** tab you see **one note at a time**: **New** (puts the call of a new note at the cursor), a counter ("3 of 90 notes"), previous/next arrows, a target button that takes the page back to the note's call, a link telling where the note is, the **note text** (editable; bold and italic; several paragraphs), and a bin.
+- **Click** the number to open the note in the **Footnotes** tab (Ctrl+Alt+N does it from the keyboard; Esc brings the cursor back to the text).
+- In the **Footnotes** tab you see **one note at a time**: **New** (puts the call of a new note at the cursor), a counter ("3 of 90 notes"), previous/next arrows, a target button that takes the page back to the note's call, a link telling where the note is, the **note text** (editable; bold and italic; several paragraphs), and a bin.
 
-![The Notes tab](images/tab-notes.png)
+![The Footnotes tab](images/tab-notes.png)
 
-*Figure 11 — The Notes tab.*
+*Figure 11 — The Footnotes tab.*
 
 - A new note is "in progress": use **Save** or **Cancel** (Cancel removes the call and the note without asking). The bin appears once the note is saved, and asks for confirmation if the note has text.
 - Deleting the call deletes the note, and vice versa (Backspace or Delete next to the call).
@@ -416,7 +417,7 @@ Claude is the AI assistant from Anthropic. PersonalVision does not contain it, h
 
 **The golden rule: Claude never writes in your chapters.** It reads the project and *proposes*; only PersonalVision changes your text, when you accept. Even a mistake in the skill cannot damage your manuscript.
 
-**One-time setup** (the **Claude** tab shows these steps):
+**One-time setup** (the **Claude** tab shows these steps; if the tab is not in the column, **Menu › Tabs › Claude** shows it):
 
 ![The Claude tab](images/tab-claude.png)
 
@@ -430,7 +431,7 @@ Claude is the AI assistant from Anthropic. PersonalVision does not contain it, h
 
 **Telling Claude which project.** PersonalVision does not tell Claude which project is open. Click **Copy the folder** in the Claude tab and paste the folder path in your request: for example *"Project folder: C:\Novels\the-salt-road — read chapter 2 again and lighten the style."* The skill works in your language: Claude answers in the language you write to it and respects the language and typography of your manuscript.
 
-**While Claude works, your text is read-only.** A blue banner appears over the page — "Claude is working on your text — *task*" — with a **Take back control** button. The title bar says "Read-only", and the Claude tab shows what Claude is doing, since when, and when the lock would expire (10 minutes at most, extended as Claude goes on). You can still read, scroll, navigate, search and zoom; you cannot type, restructure, format, replace or accept proposals. The chapter files themselves are set to read-only by Windows during that time, as a safety net. If you click **Take back control** (after a confirmation), Claude is told and stops; what it has already proposed is kept. If you close the window or open another project while Claude works, you are warned.
+**While Claude works, your text is read-only.** A blue banner appears over the page — "Claude is working on your text — *task*" — with a **Take back control** button. The title bar says "Read-only", and the Claude tab (if you have shown it) shows what Claude is doing, since when, and when the lock would expire (10 minutes at most, extended as Claude goes on). You can still read, scroll, navigate, search and zoom; you cannot type, restructure, format, replace or accept proposals. The chapter files themselves are set to read-only by Windows during that time, as a safety net. If you click **Take back control** (after a confirmation), Claude is told and stops; what it has already proposed is kept. If you close the window or open another project while Claude works, you are warned.
 
 ![The page while Claude works: banner, Read-only in the title bar, and the Claude tab](images/claude-working.png)
 
@@ -660,7 +661,7 @@ The **Dictionary** tab (the book with an A) is a French dictionary that is **in 
 
 Changes count at once; **Done**, the cross, Esc, or a click outside closes the window.
 
-Other settings of the computer are remembered silently: panel widths, zoom, the list of recent projects, the choice of counters in the navigation, the state of the "Propose changes" switch for each project. They live in the program's profile on the computer (not next to the program, not in the project). Copying the `.exe` to another computer therefore does not carry them. The theme is not remembered: it starts from your Windows setting.
+Other settings of the computer are remembered silently: panel widths, **which side panels are open**, **which tabs of the right panel are shown and which one is in front**, zoom, the list of recent projects, the choice of counters in the navigation, the state of the "Propose changes" switch for each project. They live in the program's profile on the computer (not next to the program, not in the project). Copying the `.exe` to another computer therefore does not carry them. The theme is not remembered: it starts from your Windows setting.
 
 ### 9.2 Project options (the Project tab)
 
@@ -671,12 +672,12 @@ The **Project** tab holds the settings of the current project (greyed when no pr
 | **Project folder** | path, **Open the project folder**, **Copy the path** | Shows where the project is, for Explorer or to give to Claude.                                                                                                                                                                                                                                                                                                                        |
 | **General**        | **Text language** (English / Français)               | The language of your *book*, not of the interface. It sets the correction language in Word exports, the language declared for hyphenation and word selection in the editor, and the word for a chapter without a number ("Chapter" / "Chapitre"). Changing it does not rewrite what is already in your files. A *new* project takes the language of the interface when it is created. |
 |                    | **Spell checking**                                   | On by default. Underlines misspelled words in red using the spell-checker of Windows and the languages installed there; does not check titles.                                                                                                                                                                                                                                        |
-| **Chapters**       | **No chapters**                                      | For short stories: the text is a series of scenes in one file; no chapter titles or lines in the navigation, no chapter headings in the export. Only offered when the project has exactly one chapter.                                                                                                                                                                 |
-|                    | **Chapter title**                                    | On by default: a chapter may have a title after its number. Off hides the titles ("Chapter 1", "Chapter 2"…) in the page, the navigation and the export, but keeps them untouched in the files, so turning it on again brings them back.                                                                                                                                              |
-|                    | **Count per scene**                                  | See [8.1](#81-character-counts).
-|                    | **Part title**                                       | On by default: a part may have a title after its number ("Partie 1 – Title"). Off shows "Partie 1" only, in the page, the navigation and the export; the titles stay in the files. |
-|                    | **Count per part**                                   | See [8.1](#81-character-counts).                                                                                                                        |
-|                    | **Count per chapter**                                | See [8.1](#81-character-counts).                                                                                                                                                                                                                                                                                                                                                      |
+| **Parts** | **Part title** | On by default: a part may have a title after its number ("Partie 1 – Title"). Off shows "Partie 1" only, in the page, the navigation and the export; the titles stay in the files. |
+|  | **Count per part** | See [8.1](#81-character-counts). |
+| **Chapters** | **No chapters** | For short stories: the text is a series of scenes in one file; no chapter titles or lines in the navigation, no chapter headings in the export. Only offered when the project has exactly one chapter. |
+|  | **Chapter title** | On by default: a chapter may have a title after its number. Off hides the titles ("Chapter 1", "Chapter 2"…) in the page, the navigation and the export, but keeps them untouched in the files, so turning it on again brings them back. |
+|  | **Count per chapter** | See [8.1](#81-character-counts). |
+| **Scenes** | **Count per scene** | See [8.1](#81-character-counts). |
 | **Word export**    | **Word template**                                    | See [6.2](#62-exporting-with-your-own-word-template).                                                                                                                                                                                                                                                                                                                                 |
 
 ### 9.3 The look of the headings and numbering
@@ -784,6 +785,7 @@ PersonalVision uses the standard shortcuts of Windows for text (Ctrl+C, Ctrl+X, 
 | Shortcut                                        | Action                                                             |
 | ----------------------------------------------- | ------------------------------------------------------------------ |
 | **Ctrl+S**                                      | Save now                                                           |
+| **Ctrl+N**                                      | New project                                                        |
 | **Ctrl+O**                                      | Open a project                                                     |
 | **Ctrl+F**                                      | Open Find/replace (selected text becomes the search)               |
 | **Enter** / **Shift+Enter** (in the Find field) | Next / previous match                                              |
@@ -792,7 +794,7 @@ PersonalVision uses the standard shortcuts of Windows for text (Ctrl+C, Ctrl+X, 
 | **Shift+Enter** (in the text)                   | Line break inside a paragraph                                      |
 | **Ctrl+Z**, **Ctrl+Y**                          | Undo, redo (within the current scene)                              |
 | **Ctrl+Alt+M**                                  | Comment on the selection (or on the word at the cursor)            |
-| **Ctrl+Alt+N**                                  | Open the Notes tab on the current note (again: back to the text)   |
+| **Ctrl+Alt+N**                                  | Open the Footnotes tab on the current note (again: back to the text) |
 | **Ctrl+Alt+R**                                  | Go to the marker "where I am"                                      |
 | **Tab**                                         | Fold or unfold both side panels (everywhere, even in the text)     |
 | **Ctrl+Enter** (in a comment box)               | Save the comment or the reply                                      |

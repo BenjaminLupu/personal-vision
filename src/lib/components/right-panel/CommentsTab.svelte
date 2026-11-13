@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { attention } from "$lib/attention";
+  import { accentsField } from "$lib/editor/accentsField";
   import { t, tn } from "$lib/i18n";
   // The comments of the project (BACKLOG.md, B32): one comment at a time, as in the tab of the modifications: the passage it is about,
   // who wrote it and when, its replies; a counter and arrows to go from one to the next (the page follows); round
@@ -78,15 +80,10 @@
     ui.select(c.id);
     await revealComment(c.id);
   }
-  /** The target: the page goes back to the passage of the comment (out of the screen), and its bubble pulses a little. */
+  /** The target: the page goes back to the passage of the comment (out of the screen), and a ring opens around its bubble. */
   async function backToComment(id: string) {
     await revealComment(id);
-    for (const bubble of document.querySelectorAll<HTMLElement>(`.cmt-bubble[data-comment="${CSS.escape(id)}"]`)) {
-      bubble.classList.remove("cmt-pulse");
-      void bubble.offsetWidth; // (so that the animation starts again when the target is pressed twice)
-      bubble.classList.add("cmt-pulse");
-      setTimeout(() => bubble.classList.remove("cmt-pulse"), 1600);
-    }
+    for (const bubble of document.querySelectorAll<HTMLElement>(`.cmt-bubble[data-comment="${CSS.escape(id)}"]`)) attention(bubble);
   }
   const move = (way: 1 | -1) => void go(neighbour(list, shown?.id ?? null, way));
   /** The comment that comes after this one, or before it at the end; null when it is the only one. */
@@ -223,6 +220,7 @@
       <textarea
         rows="3"
         use:focusOnMount
+        use:accentsField
         placeholder={t("Your comment…")}
         bind:value={draft}
         onkeydown={(e) => {
@@ -275,6 +273,7 @@
             aria-label={t("Reply")}
             value={reply[shown.id] ?? ""}
             use:grow={reply[shown.id] ?? ""}
+            use:accentsField
             oninput={(e) => {
               reply = { ...reply, [shown.id]: e.currentTarget.value };
               fit(e.currentTarget);
@@ -316,7 +315,7 @@
       {/if}
     </div>
     {#if editing?.id === m.id}
-      <textarea rows="3" bind:value={editing.text} onkeydown={(e) => keyEnter(e, saveEdit)}></textarea>
+      <textarea rows="3" use:accentsField bind:value={editing.text} onkeydown={(e) => keyEnter(e, saveEdit)}></textarea>
       <div class="row-actions">
         <button class="link" onclick={() => (editing = null)}>{t("Cancel")}</button>
         <button class="link" onclick={saveEdit}>{t("Save")}</button>
@@ -341,7 +340,7 @@
 {/if}
 
 {#if !shown && !ui.composing && !orphans.length}
-  <div class="empty">
+  <div class="empty" class:dealt-with={comments.list.length > 0}>
     <Icon name={comments.list.length ? "check" : "comment"} size={28} />
     <div>{comments.list.length ? t("All comments have been dealt with.") : t("No comments yet. Select a passage in the text, then “New”.")}</div>
   </div>
@@ -556,7 +555,10 @@
     padding: 18px 6px;
   }
   .empty :global(svg) {
-    color: var(--ok);
     margin-bottom: 6px;
+  }
+  /* the green tick says that everything is dealt with; with no comment at all, the picto stays neutral */
+  .empty.dealt-with :global(svg) {
+    color: var(--ok);
   }
 </style>

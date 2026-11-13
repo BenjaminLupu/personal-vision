@@ -44,6 +44,7 @@
     width: 18px;
     height: 18px;
     color: var(--marker-hover); /* the strong blue, as in the text and in the navigation */
+    --attn: var(--marker-hover);
     cursor: pointer;
   }
   .bm-dot :global(svg) {

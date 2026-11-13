@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n";
   import Icon from "$lib/components/Icon.svelte";
-  import { rightTabs, TAB_ICONS, TAB_NAMES, tabTitle } from "$lib/stores/rightTabs.svelte";
+  import { rightTabs, TAB_ICONS, TAB_NAMES, tabTitle, tabTooltip } from "$lib/stores/rightTabs.svelte";
   import ProjectTab from "./ProjectTab.svelte";
   import FormatTab from "./FormatTab.svelte";
   import SearchTab from "./SearchTab.svelte";
@@ -18,7 +18,7 @@
 <nav class="vtabs" aria-label={t("Panel tabs")}>
   {#each TAB_NAMES as n (n)}
     {#if rightTabs.visible[n]}
-      <button class="vtab" class:active={rightTabs.active === n} title={tabTitle(n)} onclick={() => rightTabs.show(n)}>
+      <button class="vtab" class:active={rightTabs.active === n} title={tabTooltip(n)} onclick={() => rightTabs.show(n)}>
         <Icon name={TAB_ICONS[n]} size={18} />
         {#if n === "claude" && exchange.locked}<span class="working"></span>{/if}
         {#if n === "changes" && revise.on}<span class="revising" title={t("The mode “Propose changes” is on")}></span>{/if}

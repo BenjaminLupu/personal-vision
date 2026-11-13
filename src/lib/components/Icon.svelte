@@ -14,7 +14,6 @@
   import Sun from "@lucide/svelte/icons/sun";
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
-  import Sparkles from "@lucide/svelte/icons/sparkles";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import Lock from "@lucide/svelte/icons/lock";
   import FileCheck from "@lucide/svelte/icons/file-check";
@@ -35,6 +34,7 @@
   import Megaphone from "@lucide/svelte/icons/megaphone";
   import VoiceLow from "@lucide/svelte/icons/volume-1";
   import NoteGlyph from "$lib/components/NoteGlyph.svelte";
+  import ClaudeGlyph from "$lib/components/ClaudeGlyph.svelte";
 
   // Single entry point for icons (see GUIDE.md, Stack technique): every other
   // component asks <Icon name="..."/> for a picto, never a library import
@@ -53,7 +53,7 @@
     sun: Sun,
     plus: Plus,
     search: Search,
-    spark: Sparkles,
+    claude: ClaudeGlyph,
     warn: TriangleAlert,
     lock: Lock,
     diff: FileCheck,

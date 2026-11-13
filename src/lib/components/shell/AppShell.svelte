@@ -43,8 +43,9 @@
     void revealChangeIfHidden(arrival.key);
   });
 
-  let dualSize: "" | "wide" | "narrow" = $state("");
-  let dualRest: "" | "wide" | "narrow" = "";
+  // (if the panels were left closed last time, the button starts in the size it has when everything is closed)
+  let dualSize: "" | "wide" | "narrow" = $state(panels.anyOpen ? "" : "wide");
+  let dualRest: "" | "wide" | "narrow" = panels.anyOpen ? "" : "wide";
 
   function toggleBothPanels() {
     panels.toggleBoth();

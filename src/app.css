@@ -409,11 +409,13 @@ textarea {
   vertical-align: baseline;
   line-height: 0;
   color: var(--warn);
+  --attn: var(--warn);
   cursor: pointer;
   user-select: none;
 }
 .ProseMirror .cmt-bubble.cmt-done {
   color: var(--faint);
+  --attn: var(--faint);
 }
 /* the round tint behind the icon, as behind the call of a note: while the pointer is on the passage, on the icon, or on the comment in the list */
 .ProseMirror .cmt-bubble::after {
@@ -427,34 +429,12 @@ textarea {
 .ProseMirror .cmt-bubble:hover::after,
 .ProseMirror .cmt-bubble.cmt-hot::after,
 .ProseMirror .cmt-bubble.cmt-current::after {
-  background: color-mix(in srgb, var(--warn) 20%, transparent);
+  background: color-mix(in srgb, var(--warn) var(--tint), transparent);
 }
 .ProseMirror .cmt-bubble.cmt-done:hover::after,
 .ProseMirror .cmt-bubble.cmt-done.cmt-hot::after,
 .ProseMirror .cmt-bubble.cmt-done.cmt-current::after {
-  background: color-mix(in srgb, var(--faint) 24%, transparent);
-}
-
-/* the target of the pane of the notes: the violet bubble of the call pulses a little, to draw the eye to it */
-@keyframes fn-call-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    background: color-mix(in srgb, var(--note) 0%, transparent);
-  }
-  45% {
-    transform: scale(1.4);
-    background: color-mix(in srgb, var(--note) 30%, transparent);
-  }
-}
-.fn-ref.fn-pulse::after {
-  animation: fn-call-pulse 0.75s ease-in-out 2;
-}
-@media (prefers-reduced-motion: reduce) {
-  .fn-ref.fn-pulse::after {
-    animation: none;
-    background: color-mix(in srgb, var(--note) 24%, transparent);
-  }
+  background: color-mix(in srgb, var(--faint) var(--tint), transparent);
 }
 
 /* The arrows "previous" and "next" of the whole application (the notes, the changes, the comments, the search): a plain icon, no frame,
@@ -524,44 +504,36 @@ textarea {
   background: var(--accent);
 }
 
-/* the target of the tab of the comments: the bubble of the comment pulses a little (the round tint behind its icon) */
-@keyframes cmt-bubble-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    background: color-mix(in srgb, var(--warn) 0%, transparent);
+/* THE SIGNAL OF ATTENTION: when the page, a pane or a button takes the author to a target (the call of a note, the bubble of a comment, the
+   marker "where I am"), a ring of the colour of the target opens around it and fades, once, in half a second. Nothing changes in size or in
+   place. One recipe for all of them: `attention()` (lib/attention.ts) puts the class `attn` on the target for the length of the ring, and
+   `--attn` is the colour of the target. With "reduce animations" on in Windows, the ring is a tint that stays for the same moment. */
+@keyframes attn-ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--attn) 80%, transparent);
   }
-  45% {
-    transform: scale(1.5);
-    background: color-mix(in srgb, var(--warn) 32%, transparent);
-  }
-}
-.ProseMirror .cmt-bubble.cmt-pulse::after {
-  animation: cmt-bubble-pulse 0.75s ease-in-out 2;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ProseMirror .cmt-bubble.cmt-pulse::after {
-    animation: none;
-    background: color-mix(in srgb, var(--warn) 26%, transparent);
+  to {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--attn) 0%, transparent);
   }
 }
-
-/* the marker "where I am" (B45): the arrow of the margin fades out and back once, quickly, when the page has come to it, to draw the eye
-   (its size and its place do not change) */
-@keyframes bm-flash {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  40% {
-    opacity: 0.08;
-  }
+.editor .fn-ref.attn::after,
+.ProseMirror .cmt-bubble.attn::after,
+.editor .bm-dot.attn::after {
+  animation: attn-ring 0.5s ease-out 1;
 }
-.editor .bm-dot.bm-flash {
-  animation: bm-flash 0.45s ease-in-out 1;
+/* the marker has no tint of its own: a round zone around its arrow carries the ring */
+.editor .bm-dot.attn::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 999px;
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .editor .bm-dot.bm-flash {
+  .editor .fn-ref.attn::after,
+  .ProseMirror .cmt-bubble.attn::after,
+  .editor .bm-dot.attn::after {
     animation: none;
+    background: color-mix(in srgb, var(--attn) 28%, transparent);
   }
 }
