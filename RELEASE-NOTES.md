@@ -1,8 +1,10 @@
 # PersonalVision — release notes
 
-## Next build
+## 0.5.2 — test build (13 November 2026)
 
-Not delivered yet. What is already in the code since 0.5.1:
+Eighteenth test build of the portable program, delivered as **`PersonalVision - 0.5.2.exe`** (Windows). Its news is that **the green text of a proposal can be corrected in the page**, with a **calmer interface** (one signal of attention, panels and tabs remembered, a Claude symbol) and the **name of the user** taken from the Settings in the comments. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.5.1
 
 - **One signal of attention.** Wherever the application points at something in the text — the target button of a **footnote**, of a **comment** (in the text or on a title), the **marker** "where I am" — the same thing happens: a **ring of the colour of the target** (purple for a note, orange for a comment, blue for the marker) spreads out from it once, in half a second, instead of three different pulses. Pressing again restarts it. With "reduce animations" on in Windows, the ring becomes a short soft tint. The tint of a comment or a note under the pointer is the same for both.
 - **The side panels remember how you left them.** Which panels are **open**, which tabs of the right panel are **shown**, and which one is **in front** come back as they were at the next launch (they are kept on the computer, like the width of the panels). A tab a later version adds takes its default; if every tab had been hidden, the default ones come back.
@@ -16,6 +18,14 @@ Not delivered yet. What is already in the code since 0.5.1:
 - **The name of a comment comes from the Settings.** The field "Your name" of a new comment is always there, filled in with the name of the Settings (which is now called **User**, not Author, and signs the comments too). Change it to sign one comment otherwise; a box **Keep this name in the Settings** (ticked when the Settings have no name) makes it your name for good.
 - **The green text of a proposal can be corrected.** Click on it in the page: it becomes a small editor (typing rules and the Formatting tab work there), for a passage, whole paragraphs or a title. **Accept** writes your corrected text. The Changes tab says "Text corrected by you." with **Restore the proposed text**. The correction is kept with the decisions (`edits:` in `resources/revisions/decisions.yaml`); the file of Claude is not touched. The text of a footnote added by a proposal cannot be corrected in the page.
 - **The skill zip** is always written with plain line endings, whatever the way Git wrote the files on the computer that built the program. The unused command that read a text file (it served the old file of correspondence of the import) is gone from the program.
+
+### Good to know
+
+- **Nothing changes in the files of a project** that you do not touch: a project made or used with 0.5.1 opens as it is. A correction of a green text is kept in `resources/revisions/decisions.yaml` (under `edits:`), which an older version simply ignores. The skill has not changed since 0.5.0.
+- The name of the user, the panels and tabs left open, and the tabs shown are kept **on the computer**, not in the project.
+- The text of a **footnote added by a proposal** cannot be corrected in the page: accept it, then correct the note.
+- There is no macOS build of 0.5.2 (the last one is that of 0.5.0).
+- The limits listed under 0.1.1 to 0.5.1 still apply, except those that were lifted.
 
 ## 0.5.1 — test build (13 November 2026)
 
