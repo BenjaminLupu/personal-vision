@@ -216,12 +216,16 @@
 <style>
   .app {
     display: grid;
+    /* one column as wide as the window, never wider: without it the column grows to the minimum width of what is inside, and a wide
+       line in the text pushes the right panel and the buttons of the title bar out of the window */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 38px 1fr 26px;
     height: 100vh;
   }
   .main {
     display: flex;
     min-height: 0;
+    min-width: 0;
     position: relative;
   }
   .center {

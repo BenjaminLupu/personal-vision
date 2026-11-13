@@ -5,10 +5,9 @@ import type { TextLanguage } from "$lib/project/meta";
 import type { RevisionReport } from "./revisions";
 import { notImported, waitingLine } from "./revisionsText";
 
-/** What the import counted. The names of the file and of the file of correspondence are put in by the session. */
+/** What the import counted. The name of the file is put in by the session. */
 export type ImportReport = {
   source: string;
-  styleMapFile: string | null;
   language: TextLanguage;
   /** The language was the document's (French or English), or the interface's. */
   languageFromDocument: boolean;
@@ -42,10 +41,6 @@ export type ImportReport = {
   numbersRemoved: number;
   /** Titles of chapters read from the line after an empty chapter paragraph (the chapter is numbered by Word). */
   titlesJoined?: number;
-  /** Styles of the file of correspondence that the document does not have. */
-  notFound: string[];
-  /** Things in the file of correspondence that were not understood. */
-  problems: string[];
 };
 
 const ROLE_NAMES = (): Record<ImportReport["styles"][number]["role"], string> => ({
@@ -100,8 +95,6 @@ function toWatch(r: ImportReport): string[] {
   if (r.counts.rawTexts) list.push(t("Text that is in no chapter or scene is in a raw text (a dashed frame): cut it with “Sc” and “Cp” in the Format tab to put it in order."));
   if (r.asterismsWithText) list.push(tn(r.asterismsWithText, "{n} paragraph in the style of the asterism has text: it is text, not an asterism.", "{n} paragraphs in the style of the asterism have text: they are text, not asterisms."));
   if (r.notesLost) list.push(tn(r.notesLost, "{n} call of a note was left out (its note is not in the document, or it was in a title).", "{n} calls of notes were left out (their notes are not in the document, or they were in titles)."));
-  if (r.notFound.length) list.push(t("Styles of the file of correspondence that the document does not have: {names}.", { names: r.notFound.map((n) => `“${n}”`).join(", ") }));
-  for (const p of r.problems) list.push(t("In the file of correspondence: {problem}.", { problem: p }));
   return list;
 }
 
@@ -137,8 +130,7 @@ export function reportSummary(r: ImportReport): string {
 /** The file kept in the project: everything the window says, and the styles of the document. */
 export function reportMarkdown(r: ImportReport): string {
   const out: string[] = [`# ${t("Import report")}`, ""];
-  out.push(t("Document: {file}", { file: r.source }) + "  ");
-  out.push(r.styleMapFile ? t("File of correspondence: {file}", { file: r.styleMapFile }) : t("No file of correspondence: the styles of Word were used."));
+  out.push(t("Document: {file}", { file: r.source }));
   out.push("", `- ${t("Language of the text: {language} ({from})", { language: r.language === "en" ? "English" : "français", from: r.languageFromDocument ? t("the language of the document") : t("the language of the interface") })}`);
   if (r.projectTitle) out.push(`- ${t("Title of the book: {title}", { title: r.projectTitle })}`);
   out.push("", `## ${t("What the project is made of")}`, "", `- ${made(r)}.`);

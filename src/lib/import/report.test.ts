@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildImport, type DocxModel, type DocxPara } from "./docx";
 import { reportMarkdown, reportSummary, type ImportReport } from "./report";
-import { parseStyleMap } from "./styleMap";
+import type { StyleMap } from "./styleMap";
 
 const run = (text: string) => ({ text, em: false, strong: false });
 const call = (note: string) => ({ text: "", em: false, strong: false, note });
@@ -25,16 +25,15 @@ const model: DocxModel = {
 };
 
 describe("the report of an import", () => {
-  const { map } = parseStyleMap('asterism: ["Séparateur"]\nscene: ["heading 2", "Titre 4"]');
+  const map: StyleMap = { title: ["title"], chapter: ["heading 1"], scene: ["heading 2", "Titre 4"], asterism: ["Séparateur"] };
   const result = buildImport(model, { interfaceLanguage: "fr", styleMap: map })!;
-  const report: ImportReport = { ...result.report, source: "livre.docx", styleMapFile: "styles.yaml", problems: ["“chapters” is not a role"] };
+  const report: ImportReport = { ...result.report, source: "livre.docx" };
 
   it("counts what was made, and what was met on the way", () => {
     expect(report.counts).toMatchObject({ chapters: 2, scenes: 2, asterisms: 1, notes: 1 }); // (what follows an asterism is a scene)
     expect(report.asterismsWithText).toBe(1);
     expect(report.numbersRemoved).toBe(1);
     expect(report.notesLost).toBe(2); // the call without note, and the one in a title
-    expect(report.notFound).toEqual(["Titre 4"]);
     expect(report.styles.find((s) => s.name === "heading 3")).toEqual({ name: "heading 3", count: 1, role: "text" });
     expect(report.styles.find((s) => s.name === "Séparateur")).toEqual({ name: "Séparateur", count: 2, role: "asterism" });
     expect(report.styles.find((s) => s.name === "Title")?.role).toBe("title");
@@ -47,8 +46,6 @@ describe("the report of an import", () => {
     expect(text).toContain("Laissé de côté : 182 commentaires, 2 tableaux, 1 image ou dessin, 3 paragraphes de listes numérotées");
     expect(text).toContain("Les modifications suivies ont été acceptées");
     expect(text).toContain("• 1 paragraphe dans le style de l’astérisme a du texte");
-    expect(text).toContain("• Styles du fichier de correspondance que le document n’a pas : “Titre 4”.");
-    expect(text).toContain("Dans le fichier de correspondance : “chapters” is not a role");
     expect(text).toContain("resources/import.md");
   });
 
@@ -56,7 +53,6 @@ describe("the report of an import", () => {
     const text = reportMarkdown(report);
     expect(text).toMatch(/^# Rapport d’import/);
     expect(text).toContain("Document : livre.docx");
-    expect(text).toContain("Fichier de correspondance : styles.yaml");
     expect(text).toContain("## Styles du document");
     expect(text).toContain("| Séparateur | 2 | astérisme |");
     expect(text).toContain("| heading 3 | 1 | texte |");
@@ -65,8 +61,7 @@ describe("the report of an import", () => {
 
   it("says nothing was left aside when it was not", () => {
     const quiet = buildImport({ ...model, ignored: { ...model.ignored, images: 0, tables: 0, list_paragraphs: 0, comments: 0, insertions: 0, deletions: 0, headers_and_footers: 0 } }, { interfaceLanguage: "fr" })!;
-    const text = reportMarkdown({ ...quiet.report, source: "a.docx", styleMapFile: null, problems: [] });
+    const text = reportMarkdown({ ...quiet.report, source: "a.docx" });
     expect(text).toContain("## Laissé de côté\n\nRien.");
-    expect(text).toContain("Pas de fichier de correspondance");
   });
 });

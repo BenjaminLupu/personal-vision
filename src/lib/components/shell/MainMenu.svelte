@@ -47,7 +47,7 @@
   let recentBtnEl: HTMLButtonElement | undefined = $state();
   let recentPos = $state({ x: 0, y: 0 });
   function openRecent() {
-    if (!recentBtnEl || !recent.paths.length) return;
+    if (!recentBtnEl) return;
     const b = recentBtnEl.getBoundingClientRect();
     recentPos = { x: b.right + 4, y: b.top };
     mainMenu.submenuOpen = false;
@@ -117,8 +117,6 @@
     >
     <button
       class="item"
-      class:disabled={!recent.paths.length}
-      disabled={!recent.paths.length}
       aria-haspopup="true"
       bind:this={recentBtnEl}
       onmouseenter={() => {
@@ -229,19 +227,34 @@
     >
       {#each recent.paths as p (p)}
         {@const s = splitPath(p)}
-        <button
-          class="item"
-          title={p}
-          onclick={() => {
-            mainMenu.close();
-            void openProject(p);
-          }}
-        >
-          <span class="recent-text">
-            <span class="recent-name">{s.name}</span>
-            {#if s.where}<span class="recent-where">{s.where}</span>{/if}
-          </span>
-        </button>
+        <div class="recent-row">
+          <button
+            class="item"
+            title={p}
+            onclick={() => {
+              mainMenu.close();
+              void openProject(p);
+            }}
+          >
+            <span class="recent-text">
+              <span class="recent-name">{s.name}</span>
+              {#if s.where}<span class="recent-where">{s.where}</span>{/if}
+            </span>
+          </button>
+          <button
+            class="recent-x"
+            title={t("Remove from the list (the project is not deleted)")}
+            aria-label={t("Remove from the list (the project is not deleted)")}
+            onclick={(e) => {
+              e.stopPropagation(); // (the menu stays open: several projects can be taken out)
+              recent.remove(p);
+            }}
+          >
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+      {:else}
+        <div class="recent-none">{t("No recent project")}</div>
       {/each}
     </div>
   {/if}

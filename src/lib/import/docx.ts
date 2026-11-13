@@ -2,8 +2,8 @@
 // names of its styles and its text — to the files of a new project. Pure: it takes the model and says what the files
 // hold; the session writes them. A new project is always made; nothing existing is touched.
 //
-// What a paragraph is comes from its style: the title of the book, a chapter, a scene, an asterism, or text. The
-// default (no file of correspondence) is Word's own: "Title", "Heading 1" is a chapter, "Heading 2" a scene, the
+// What a paragraph is comes from its style: the title of the book, a chapter, a scene, or text (an asterism is a paragraph
+// of asterisks alone). The default (no correspondence) is Word's own: "Title", "Heading 1" is a chapter, "Heading 2" a scene, the
 // other headings are text. A style based on one of these counts as it (a "Prologue" made from "Heading 2" is a scene).
 // What is not in a chapter or a scene is a raw text (B27), to be put in order afterwards.
 import { runsToMarkdown } from "$lib/editor/convert";
@@ -68,6 +68,8 @@ function roleOf(styles: string[], map: StyleMap): Role | null {
       const known = role === "part" ? DEFAULT_PART_STYLES : role === "epigraph" ? DEFAULT_EPIGRAPH_STYLES : role === "unnumbered" ? DEFAULT_UNNUMBERED_STYLES : role === "sceneless" ? DEFAULT_SCENELESS_STYLES : [];
       if ((map[role] ?? known).some((n) => norm(n) === norm(style))) return role;
     }
+    // a style that is plain text by itself: the styles it is based on do not count
+    if (map.text?.some((n) => norm(n) === norm(style))) return null;
   }
   return null;
 }
@@ -170,9 +172,7 @@ export type ImportOptions = {
 
 export type ImportResult = {
   /** What was counted, for the report (the names of the files are put in by the session). */
-  report: Omit<ImportReport, "source" | "styleMapFile" | "problems">;
-  /** Styles of the file of correspondence that the document does not have (a typing mistake, most likely). */
-  notFound: string[];
+  report: Omit<ImportReport, "source">;
   files: { filename: string; text: string }[];
   /** No chapters (a project of scenes only). */
   noChapters: boolean;
@@ -419,8 +419,6 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
   const unnumberedChapters = kept.filter((f) => !f.raw && f.unnumbered && !f.sceneless).length;
   const scenelessTexts = kept.filter((f) => !f.raw && f.sceneless).length;
   const epigraphs = kept.reduce((n, f) => n + f.scenes.filter((s) => s.kind === "epigraph").length, 0);
-  const present = new Set(model.paragraphs.flatMap((p) => p.styles.map(norm)));
-  const notFound = options.styleMap ? Object.values(options.styleMap).flat().filter((n, i, all) => !present.has(norm(n)) && all.findIndex((m) => norm(m) === norm(n)) === i) : [];
   return {
     report: {
       language,
@@ -444,10 +442,8 @@ export function buildImport(model: DocxModel, options: ImportOptions): ImportRes
       asterismsWithText,
       notesLost,
       numbersRemoved,
-      titlesJoined,
-      notFound
+      titlesJoined
     },
-    notFound,
     files: out,
     noChapters,
     meta: serializeProjectMeta({ title: projectTitle, chapterTitles: false, noChapters, language }),

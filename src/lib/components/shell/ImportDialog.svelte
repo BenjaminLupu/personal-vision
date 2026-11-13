@@ -1,23 +1,56 @@
 <script lang="ts">
-  // The window of the import (BACKLOG.md, B28 to B31): the Word document, the file of correspondence of the styles
-  // (optional) and the folder of the new project, on three lines, with the buttons Import and Cancel.
+  // The window of the import (BACKLOG.md, B28 to B31, B71): the Word document, the role of each of its styles (listed once the
+  // document is chosen) and the folder of the new project, with the buttons Import and Cancel.
   import { t } from "$lib/i18n";
-  import Icon from "$lib/components/Icon.svelte";
   import { importDialog as d } from "$lib/stores/importDialog.svelte";
   import { performImport } from "$lib/project/session";
   import { splitPath } from "$lib/project/recent";
   import * as api from "$lib/project/api";
+  import { canonicalStyle } from "$lib/import/styleMap";
+  import { ROLE_CHOICES, hasStructure, type RoleChoice } from "$lib/import/styleRoles";
 
   let firstButton: HTMLButtonElement | undefined = $state();
   $effect(() => {
     if (d.open) firstButton?.focus();
   });
 
+  /** What a role is called in the list. */
+  const roleLabel = (role: RoleChoice): string => {
+    switch (role) {
+      case "text":
+        return t("Plain text");
+      case "title":
+        return t("Title of the book");
+      case "part":
+        return t("Part");
+      case "chapter":
+        return t("Chapter");
+      case "chapter-title":
+        return t("Chapter title (line of its own)");
+      case "unnumbered":
+        return t("Unnumbered chapter");
+      case "sceneless":
+        return t("Text without scenes");
+      case "scene":
+        return t("Scene");
+      case "epigraph":
+        return t("Epigraph");
+    }
+  };
+
+  /** The name of a style as Word shows it, in the language of the window, for the styles that Word names itself. */
+  const shown = (name: string): string => {
+    const n = canonicalStyle(name);
+    const heading = /^heading ([1-9])$/.exec(n);
+    if (heading) return t("Heading {n}", { n: heading[1] });
+    return n === "title" ? t("Title") : name;
+  };
+
   async function run() {
     if (!d.ready || !d.docx || !d.folder) return;
     d.busy = true;
     d.error = null;
-    const result = await performImport({ docx: d.docx, folder: d.folder, styleMap: d.styleMap && !d.styleMapError ? d.styleMap : null, revisions: d.revisions });
+    const result = await performImport({ docx: d.docx, folder: d.folder, styleMap: d.styleMap() });
     d.busy = false;
     if ("error" in result) {
       d.error = result.error;
@@ -55,32 +88,42 @@
               <span class="none">{t("Not chosen yet")}</span>
             {/if}
           </div>
-          <button class="btn" bind:this={firstButton} disabled={d.busy} onclick={() => void d.pickDocx()}>{t("Choose a file…")}</button>
+          <button class="btn" bind:this={firstButton} disabled={d.busy || d.reading} onclick={() => void d.pickDocx()}>{t("Choose a file…")}</button>
         </div>
       </div>
 
-      <div class="line">
-        <div class="label">{t("File of correspondence (optional)")}</div>
-        <div class="hint">{t("Says which styles are the title of the book, the chapters, the scenes and the asterisms.")}</div>
-        <div class="pick">
-          <div class="chosen" title={d.styleMap?.file}>
-            {#if d.styleMap}
-              {@const s = splitPath(d.styleMap.file)}
-              <span class="name">{s.name}</span>{#if s.where}<span class="where"><bdi>{s.where}</bdi></span>{/if}
-            {:else}
-              <span class="none">{t("None: the styles of Word are used")}</span>
-            {/if}
+      {#if d.reading}
+        <div class="line"><span class="busy-read">{t("Reading the document…")}</span></div>
+      {:else if d.rows}
+        <div class="line">
+          <div class="label">{t("Styles of the document")}</div>
+          <div class="hint">{t("Give a role to each style. A paragraph of asterisks alone (“*” or “***”) is an asterism, whatever its style.")}</div>
+          <div class="styles" role="table" aria-label={t("Styles of the document")}>
+            <div class="srow head" role="row">
+              <span role="columnheader">{t("Style")}</span>
+              <span class="num" role="columnheader">{t("Paragraphs")}</span>
+              <span role="columnheader"></span>
+            </div>
+            {#each d.rows as row (row.name)}
+              <div class="srow" role="row">
+                <span class="sname" role="cell" title={row.name}>
+                  {shown(row.name)}
+                  {#if row.toCheck}<span class="check-badge">{t("to check")}</span>{/if}
+                </span>
+                <span class="num" role="cell">{row.count}</span>
+                <span role="cell">
+                  <select aria-label={t("Role of the style {name}", { name: shown(row.name) })} value={row.role} disabled={d.busy} onchange={(e) => d.setRole(row.name, e.currentTarget.value as RoleChoice)}>
+                    {#each ROLE_CHOICES as role (role)}
+                      <option value={role}>{roleLabel(role)}</option>
+                    {/each}
+                  </select>
+                </span>
+              </div>
+            {/each}
           </div>
-          {#if d.styleMap}
-            <button class="x" title={t("Remove the file of correspondence")} aria-label={t("Remove the file of correspondence")} disabled={d.busy} onclick={() => d.clearStyleMap()}>
-              <Icon name="x" size={14} />
-            </button>
-          {/if}
-          <button class="btn" disabled={d.busy} onclick={() => void d.pickStyleMap()}>{t("Choose a file…")}</button>
+          {#if !hasStructure(d.rows)}<div class="caution">{t("No style is a chapter or a scene: the text will be imported as one raw text, without chapters.")}</div>{/if}
         </div>
-        {#if d.styleMapError}<div class="problem">{t("The file of correspondence cannot be used: {error}", { error: d.styleMapError })}</div>{/if}
-        {#each d.styleMap?.problems ?? [] as problem}<div class="caution">{t("In the file of correspondence: {problem}.", { problem })}</div>{/each}
-      </div>
+      {/if}
 
       <div class="line">
         <div class="label">{t("Project folder")}</div>
@@ -96,14 +139,6 @@
           </div>
           <button class="btn" disabled={d.busy} onclick={() => void d.pickFolder(t("Import: choose an empty folder for the new project"))}>{t("Choose a folder…")}</button>
         </div>
-      </div>
-
-      <div class="line">
-        <label class="check">
-          <input type="checkbox" bind:checked={d.revisions} disabled={d.busy} />
-          <span class="label">{t("Keep the tracked changes as proposals")}</span>
-        </label>
-        <div class="hint">{t("The text imported is the text before the changes, and each change waits in the Changes tab, to accept or refuse. Without it, the changes are accepted: the text is the final text.")}</div>
       </div>
 
       {#if d.error}<div class="problem" role="alert">{d.error}</div>{/if}
@@ -128,6 +163,8 @@
   }
   .dialog {
     width: min(580px, calc(100vw - 48px));
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
     padding: 20px 24px 18px;
     background: var(--surface);
     border: 1px solid var(--border);
@@ -147,16 +184,6 @@
   .label {
     font-weight: 600;
     color: var(--text);
-  }
-  .check {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-  }
-  .check input {
-    accent-color: var(--accent);
-    margin: 0;
   }
   .hint {
     color: var(--muted);
@@ -203,21 +230,79 @@
     color: var(--faint);
     font-style: italic;
   }
-  .x {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 26px;
-    height: 26px;
-    border: none;
-    background: none;
-    border-radius: var(--radius);
-    color: var(--muted);
-    cursor: pointer;
+  /* a button that cannot be used yet (Import before the document and the folder are chosen) looks so, and does not light up */
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: default;
   }
-  .x:hover:not(:disabled) {
-    background: var(--hover);
+  .btn:disabled:hover {
+    border-color: var(--border);
+    color: inherit;
+    filter: none;
+  }
+  .btn.primary:disabled:hover {
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+  .busy-read {
+    color: var(--muted);
+    font-style: italic;
+  }
+  .styles {
+    margin-top: 6px;
+    max-height: 240px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--paper);
+  }
+  .srow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 64px 210px;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+  }
+  .srow + .srow {
+    border-top: 1px solid var(--border);
+  }
+  .srow.head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: 5px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .sname {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--text);
+  }
+  .check-badge {
+    margin-left: 6px;
+    color: var(--warn);
+    font-size: 11px;
+  }
+  .num {
+    text-align: right;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  select {
+    width: 100%;
+    padding: 4px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--canvas);
+    color: var(--text);
+    font: inherit;
+  }
+  select:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
   }
   .problem {
     margin-top: 6px;

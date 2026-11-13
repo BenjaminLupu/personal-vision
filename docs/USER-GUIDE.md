@@ -36,7 +36,7 @@ PersonalVision is a light, portable writing program for long texts. This is an e
 
 ![The empty window: No project open, with the buttons New, Open and Import, and the list of recent projects](images/no-project.png)
 
-*Figure 1 — The window when no project is open. **New** creates a project in an empty folder, **Open** opens an existing project folder, **Import** creates a project from a Word document. The five most recently opened projects are listed underneath.*
+*Figure 1 — The window when no project is open. **New** creates a project in an empty folder, **Open** opens an existing project folder, **Import** creates a project from a Word document. The five most recently opened projects are listed underneath (a small cross at the right of each one removes it from the list; the project itself is not deleted). With no recent project, the block says “No recent project”.*
 
 You can also start the program with a project folder (for example by dragging the folder onto the `.exe` in Windows Explorer).
 
@@ -79,7 +79,7 @@ PersonalVision draws its own title bar. From left to right:
 | **Save** (Ctrl+S)                 | Saves immediately (PersonalVision also saves by itself; see [section 7](#7-details-saving-onedrive-and-several-computers)).    |
 | **New**                           | Creates a project in an *empty* folder you pick. A folder that already contains anything is refused.                           |
 | **Open** (Ctrl+O)                 | Opens an existing project folder. The project that was open is saved first.                                                    |
-| **Recent projects**               | The last five projects, with their location. A project whose folder no longer exists is removed from the list, with a message. |
+| **Recent projects**               | The last five projects, with their location; the cross at the right of a project removes it from the list (the project is not deleted). A project whose folder no longer exists is removed from the list, with a message. |
 | **Import (.docx)**                | Creates a new project from a Word document ([section 6.3](#63-importing-a-word-document)).                                     |
 | **Export (.docx)**                | Writes your whole book to a Word file ([section 6.1](#61-exporting-to-word)).                                                  |
 | **Close**                         | Closes the *project* (not the program). Unsaved typing is saved first.                                                         |
@@ -466,7 +466,7 @@ Turn on the **Propose changes** switch at the top of the **Changes** tab to revi
 If a reviewer (an editor, a co-author) works on a Word export of your book using Track Changes, bring their revisions back **as proposals** rather than as accepted text:
 
 1. Menu › **Import (.docx)**, choose the document and an *empty* folder for the new project ([6.3](#63-importing-a-word-document)).
-2. Keep **Keep the tracked changes as proposals** ticked (it is by default). The project text is then the text *before* the changes; each insertion, deletion, modification, added or removed paragraph, title change and footnote change becomes a proposal "By *Reviewer* (Word)", with the date, in the Changes tab. **Accept all** gives back the final text of the document. If you untick the box, the changes are accepted and the text is the final text.
+2. The project text is then the text *before* the changes (the import always works this way); each insertion, deletion, modification, added or removed paragraph, title change and footnote change becomes a proposal "By *Reviewer* (Word)", with the date, in the Changes tab. **Accept all** gives back the final text of the document.
 3. Importing the same file again does not duplicate proposals you already have, and those you accepted or refused do not come back.
 
 ---
@@ -513,35 +513,41 @@ Only styles (with their numbering and theme) are taken from the template: **page
 
 You choose:
 
-- the **Word document**;
-- optionally a **File of correspondence**, which tells PersonalVision which of your Word styles are the book title, chapters, scenes and asterisms (see below). The last one you used is remembered;
-- an **empty project folder** (the box lets you create one);
-- whether to **keep the tracked changes as proposals** ([5.5](#55-tracked-changes-from-word)).
+- the **Word document**. Once it is chosen, the window reads it and lists **the styles it uses** (see below);
+- the **role of each style**, in the list that appears;
+- an **empty project folder** (the box lets you create one). The **Import** button stays greyed until the document has been read and the folder is chosen.
+
+If the document has tracked changes, the project text is the text *before* the changes, and each change waits as a proposal in the Changes tab ([5.5](#55-tracked-changes-from-word)).
+
+**The styles of the document.** The list shows, for each paragraph style of the Word document, the number of paragraphs that use it, and a menu to give it a role:
+
+| Role                              | What a paragraph of this style becomes                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Plain text**                    | Ordinary text (the default for body styles).                                                     |
+| **Title of the book**             | The title of the novel.                                                                          |
+| **Part**                          | A part.                                                                                          |
+| **Chapter**                       | A numbered chapter.                                                                              |
+| **Chapter title (line of its own)** | The title of the chapter, when it is written on the line after an empty chapter paragraph.     |
+| **Unnumbered chapter**            | A chapter without a number (prologue, epilogue, interlude…).                                     |
+| **Text without scenes**           | A text with a title and no scenes (preface, foreword, acknowledgements…).                        |
+| **Scene**                         | A scene.                                                                                         |
+| **Epigraph**                      | An epigraph.                                                                                     |
+
+The roles are **guessed** from the names that Word gives its own styles (Title, Heading 1, Heading 2…) and from common French and English names (Chapitre, Scène, Partie, Prologue, Préface, Épigraphe…). A style whose role could not be guessed, and that is not an ordinary body style, is listed first with a small **to check** mark: choose its role (the mark goes away). If no style is a chapter or a scene, the window warns you that the text will be imported as one raw text. **A paragraph made only of asterisks (`*` or `***`) is an asterism whatever its style**: there is no role for it. The roles you choose are used for this import only; they are not remembered for the next one.
 
 **What is read:**
 
-- By default, the style **Title** becomes the book title, **Heading 1** the chapters, **Heading 2** the scenes. If the document has only Heading 2 and no Heading 1, the project is created *without chapters* (a short story).
+- With the roles guessed by default, the style **Title** becomes the book title, **Heading 1** the chapters, **Heading 2** the scenes. If the document has only Heading 2 and no Heading 1, the project is created *without chapters* (a short story).
 - **Bold, italic and superscript**, **footnotes** (end-notes become footnotes), **capitals and smaller sizes** read as a scream and a lowered voice — **only in a line of dialogue** (a line that starts with a dash): elsewhere they are plain text, and the report says how many passages were left as they are, **bulleted lists**, and the **comments** with their replies.
 - A paragraph made only of asterisks is an **asterism**; several empty paragraphs in a row become one.
 - A paragraph in a style named **Part** or **Partie** is a **part**: its title is what follows its number in the paragraph ("Partie 2 – Title"; a bare "Partie 2" gives a part with no title). A part has no text: what was under it in Word, before the next title, becomes a raw text after it.
-- A paragraph in a style named **Unnumbered chapter**, **Chapitre hors numérotation**, **Chapitre non numéroté**, **Section**, **Section libre**, **Prologue**, **Épilogue** or **Interlude** is an **unnumbered chapter** (it starts one, like a chapter, but is not numbered; a style of another name can be given in the file of correspondence, see below).
-- A paragraph in a style named **Préface**, **Avant-propos**, **Remerciements**, **Postface**, **Avertissement**, **Preface**, **Foreword**, **Acknowledgements**, **Afterword** (or **Texte sans scène**, **Text without scenes**) is a **text without scenes**: it starts one, and what follows it, up to the next title, is its text (if a scene title follows, it is an unnumbered chapter with scenes). Another style name can be given in the file of correspondence (see below).
-- A paragraph in a style named **Epigraph** or **Épigraphe** is an **epigraph** (consecutive paragraphs are one epigraph); before the first chapter, it is the epigraph of the book. Another style name can be given in the file of correspondence (see below).
+- A paragraph in a style named **Unnumbered chapter**, **Chapitre hors numérotation**, **Chapitre non numéroté**, **Section**, **Section libre**, **Prologue**, **Épilogue** or **Interlude** is an **unnumbered chapter** (it starts one, like a chapter, but is not numbered; any other style can be given this role in the list of styles).
+- A paragraph in a style named **Préface**, **Avant-propos**, **Remerciements**, **Postface**, **Avertissement**, **Preface**, **Foreword**, **Acknowledgements**, **Afterword** (or **Texte sans scène**, **Text without scenes**) is a **text without scenes**: it starts one, and what follows it, up to the next title, is its text (if a scene title follows, it is an unnumbered chapter with scenes). Any other style can be given this role in the list of styles.
+- A paragraph in a style named **Epigraph** or **Épigraphe** is an **epigraph** (consecutive paragraphs are one epigraph); before the first chapter, it is the epigraph of the book. Any other style can be given this role in the list of styles.
 - The numbers written in your Word headings are removed; PersonalVision numbers them itself.
 - Everything the import cannot place in a chapter (text before the first chapter, for instance) becomes **raw text**. A Word with no usable headings becomes one big raw text that you can then split with **Sc** and **Ch**.
 
 **What is left out** (and said in the report): pictures, tables, headers and footers, tables of contents, colours, underline, highlighting, alignment, font sizes, and numbered lists (the text is kept, the number is lost).
-
-**The file of correspondence** is a small text file that you write once and reuse for other books:
-
-```yaml
-project-title: ["Title"]
-chapter: ["Heading 1", "Prologue/Epilogue"]
-scene: ["Heading 2"]
-asterism: ["Asterisk"]
-```
-
-The keys are in English; the style names are the ones Word shows. Several styles can be listed for one role. A fifth optional role, `chapter-title`, handles a chapter title written on a line of its own, after an empty numbered chapter paragraph. A sixth, `epigraph`, names the style of the epigraphs when it is not Epigraph or Épigraphe, a seventh, `unnumbered`, the style (or styles) of the unnumbered chapters, an eighth, `sceneless`, those of the texts without scenes, and a ninth, `part`, those of the parts.
 
 **The import report**: a window at the end of the import, also saved in the project as `resources/import.md`. It gives the numbers of chapters, scenes, asterisms, raw texts, list items, notes, comments and pending changes created, and everything that was left out, with counts. **Try an import on a copy and read the report.**
 
@@ -616,7 +622,7 @@ A double-click in the **left margin** of the page, beside a line, drops a small 
 ### 8.3 Other small things
 
 - **Spell checking** — see [9.2](#92-project-options-the-project-tab).
-- **Recent projects** — the five last projects, remembered on this computer.
+- **Recent projects** — the five last projects, remembered on this computer. A cross at the right of a project (on the empty window and in the eye menu) removes it from the list; the project itself is not touched.
 - **Window and panels** — the window opens maximised; panel widths and zoom are remembered.
 
 ### 8.4 The French dictionary

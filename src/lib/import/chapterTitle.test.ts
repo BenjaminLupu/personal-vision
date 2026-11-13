@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseChapter } from "$lib/project/markdown";
 import { DEFAULT_NUMBERING } from "$lib/project/styles";
 import { buildImport, type DocxModel, type DocxPara } from "./docx";
-import { parseStyleMap } from "./styleMap";
+import type { StyleMap } from "./styleMap";
 import { reportMarkdown, type ImportReport } from "./report";
 
 const run = (text: string) => ({ text, em: false, strong: false });
@@ -49,8 +49,8 @@ describe("the title of a chapter on a line of its own", () => {
     expect(r.report.titlesJoined).toBe(0);
   });
 
-  it("is named by the file of correspondence: that style is a title of a chapter, and in no other place it is text", () => {
-    const { map } = parseStyleMap(`chapter: ["Chapitre"]\nchapter-title: ["Titre 1"]\nscene: ["Scène"]\n`);
+  it("is named by the correspondence: that style is a title of a chapter, and in no other place it is text", () => {
+    const map: StyleMap = { title: ["title"], chapter: ["Chapitre"], chapterTitle: ["Titre 1"], scene: ["Scène"], asterism: [] };
     expect(map.chapterTitle).toEqual(["Titre 1"]);
     const b = book();
     b.paragraphs[5].styles = ["Titre1"]; // (the title line)
@@ -67,7 +67,7 @@ describe("the title of a chapter on a line of its own", () => {
 
   it("is told in the report of the import", () => {
     const r = buildImport(book(), { interfaceLanguage: "fr" })!;
-    const report: ImportReport = { ...r.report, source: "x.docx", styleMapFile: null, problems: [] };
+    const report: ImportReport = { ...r.report, source: "x.docx" };
     expect(reportMarkdown(report)).toMatch(/1 (chapter title|titre de chapitre)/);
   });
 });

@@ -13,7 +13,7 @@ import { settings } from "$lib/stores/settings.svelte";
 import { DEFAULT_TITLE, parseChapter, type ParsedChapter } from "./markdown";
 import { newChapterSlug, numberingFor, parseNumbering, stylesFor, type Numbering } from "./styles";
 import { serializeChapter } from "./serialize";
-import { buildImport, DEFAULT_STYLE_MAP, type StyleMap } from "$lib/import/docx";
+import { DEFAULT_STYLE_MAP, type StyleMap } from "$lib/import/docx";
 import { buildImportWithRevisions, importedComments } from "$lib/import/revisionsImport";
 import type { ImportedComment } from "$lib/import/comments";
 import { depositWordChanges } from "$lib/import/revisionsRun";
@@ -144,8 +144,8 @@ export async function newProject() {
   await openProject(path);
 }
 
-/** Importer: opens the window of the import (BACKLOG.md, B28): the Word document, the file of correspondence of the styles
- * (optional) and the folder of the new project, chosen there; `performImport` does it when the author says Import. */
+/** Importer: opens the window of the import (BACKLOG.md, B28): the Word document, the role of each of its styles and the folder
+ * of the new project, chosen there; `performImport` does it when the author says Import. */
 export async function importWord() {
   if (!api.inTauri()) {
     toast.show(t("Importing a document needs the application (not the browser)."));
@@ -155,30 +155,23 @@ export async function importWord() {
   importDialog.show();
 }
 
-/** A Word document becomes a new project in the empty folder chosen, with the styles of the file of correspondence if there is
- * one. Nothing existing is touched: what is open is saved and replaced, as for a new project. Resolves to what the report
- * says, or to why the import did not happen. */
-export async function performImport(options: { docx: string; folder: string; styleMap: { file: string; map: StyleMap; problems: string[] } | null; revisions?: boolean }): Promise<{ summary: string } | { error: string }> {
+/** A Word document becomes a new project in the empty folder chosen, with the roles given to its styles (Word's own styles when
+ * there are none). Nothing existing is touched: what is open is saved and replaced, as for a new project. Resolves to what the
+ * report says, or to why the import did not happen. */
+export async function performImport(options: { docx: string; folder: string; styleMap: StyleMap | null }): Promise<{ summary: string } | { error: string }> {
   if (doc.hasUnsaved && !(await save.saveAll())) return { error: t("Import cancelled: some changes could not be saved.") };
-  const styles = options.styleMap ?? { file: null, map: DEFAULT_STYLE_MAP, problems: [] as string[] };
+  const styles = { map: options.styleMap ?? DEFAULT_STYLE_MAP };
   let result;
   let revisions = null;
   let wordComments: { comments: ImportedComment[]; report: { threads: number; replies: number; closed: number; toAttach: number } } | null = null;
   try {
     const build = { interfaceLanguage: settings.language, styleMap: styles.map };
-    if (options.revisions === false) {
-      // the tracked changes are accepted: the text is the final text
-      const model = await api.importDocx(options.docx);
-      result = buildImport(model, build);
-      if (result && model.comments?.length) wordComments = importedComments(model, result);
-    } else {
-      // the text is the text before the tracked changes, which are proposals
-      const model = await api.importDocxRevisions(options.docx);
-      const made = buildImportWithRevisions(model, build);
-      result = made?.result ?? null;
-      revisions = made?.revisions ?? null;
-      if (result && model.comments?.length) wordComments = importedComments(model, result);
-    }
+    // the text is the text before the tracked changes of the document, which are proposals (each waits in the Changes tab)
+    const model = await api.importDocxRevisions(options.docx);
+    const made = buildImportWithRevisions(model, build);
+    result = made?.result ?? null;
+    revisions = made?.revisions ?? null;
+    if (result && model.comments?.length) wordComments = importedComments(model, result);
   } catch (e) {
     return { error: api.describeError(e) };
   }
@@ -190,8 +183,6 @@ export async function performImport(options: { docx: string; folder: string; sty
     // (the comments of the document are not left aside: they are the project's)
     ...(withComments ? { ignored: { ...result.report.ignored, comments: 0 }, comments: { threads: withComments.report.threads, replies: withComments.report.replies, closed: withComments.report.closed, toAttach: withComments.report.toAttach } } : {}),
     source: splitPath(options.docx).name,
-    styleMapFile: styles.file ? splitPath(styles.file).name : null,
-    problems: styles.problems,
     ...(revisions ? { revisions: { imported: revisions.changes.length, report: revisions.report } } : {})
   };
   try {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseChapter } from "$lib/project/markdown";
 import { DEFAULT_NUMBERING } from "$lib/project/styles";
 import { buildImport, type DocxModel, type DocxPara } from "./docx";
-import { DEFAULT_STYLE_MAP, canonicalStyle, parseStyleMap } from "./styleMap";
+import { canonicalStyle, type StyleMap } from "./styleMap";
 
 describe("the names of the styles", () => {
   it("are the same whatever the language Word shows them in", () => {
@@ -17,27 +17,6 @@ describe("the names of the styles", () => {
   });
 });
 
-describe("a file of correspondence", () => {
-  it("names the styles of each role, one or several", () => {
-    const { map, problems } = parseStyleMap(['project-title: ["Titre"]', 'chapter: ["Titre 2", "Prologue/Épilogue"]', "scene: Titre 3", 'asterism: ["Astérisque"]'].join("\n"));
-    expect(map).toEqual({ title: ["Titre"], chapter: ["Titre 2", "Prologue/Épilogue"], scene: ["Titre 3"], asterism: ["Astérisque"] });
-    expect(problems).toEqual([]);
-  });
-
-  it("leaves Word's style to a role that it does not mention, unless the file gave that style to another role", () => {
-    expect(parseStyleMap('scene: ["Titre 1"]').map).toEqual({ title: ["title"], chapter: [], scene: ["Titre 1"], asterism: [] });
-    expect(parseStyleMap('chapter: ["Titre 2"]').map).toEqual({ title: ["title"], chapter: ["Titre 2"], scene: [], asterism: [] });
-    expect(parseStyleMap("").map).toEqual(DEFAULT_STYLE_MAP);
-  });
-
-  it("tells a word that is not a role, and refuses a style that is two roles or a file that is not YAML", () => {
-    expect(parseStyleMap('chapters: ["Titre 2"]').problems).toEqual(["« chapters » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless, part)"]);
-    expect(() => parseStyleMap('chapter: ["Titre 2"]\nscene: ["heading 2"]')).toThrow(/est à la fois chapter et scene/);
-    expect(() => parseStyleMap("chapter: [unclosed")).toThrow(/n’est pas du YAML valide/);
-    expect(() => parseStyleMap("- a\n- b")).toThrow(/doit lister des rôles/);
-  });
-});
-
 const run = (text: string) => ({ text, em: false, strong: false });
 const para = (text: string, ...styles: string[]): DocxPara => ({ styles, runs: text ? [run(text)] : [] });
 const model = (paragraphs: DocxPara[]): DocxModel => ({
@@ -49,7 +28,7 @@ const model = (paragraphs: DocxPara[]): DocxModel => ({
 });
 
 describe("a book whose chapters are Heading 2 and whose scenes are Heading 3", () => {
-  const { map } = parseStyleMap(['project-title: ["Titre"]', 'chapter: ["Titre 2"]', 'scene: ["Titre 3"]', 'asterism: ["Astérisque"]'].join("\n"));
+  const map: StyleMap = { title: ["Titre"], chapter: ["Titre 2"], scene: ["Titre 3"], asterism: ["Astérisque"] };
   const book = model([
     para("Note de l’auteur."),
     para("Le livre", "Title", "Normal"),
@@ -82,7 +61,6 @@ describe("a book whose chapters are Heading 2 and whose scenes are Heading 3", (
     expect(chapter(2).scenes[0].paragraphs).toEqual(["Texte.", "Une réplique mal stylée", "Fin."]); // a paragraph of the asterism style with text is text
     expect(r.counts).toEqual({ chapters: 2, scenes: 4, rawTexts: 1, notes: 0 }); // (what follows an asterism is a scene "…", not a raw text)
     expect(r.projectTitle).toBe("Le livre");
-    expect(r.notFound).toEqual([]);
   });
 
   it("numbers the chapters and the scenes through the book", () => {
@@ -90,10 +68,5 @@ describe("a book whose chapters are Heading 2 and whose scenes are Heading 3", (
     expect(r.files[1].text).toContain("## -2- La suite");
     expect(r.files[2].text).toContain("# Chapitre 2 – …");
     expect(r.files[2].text).toContain("## -4- Une autre scène");
-  });
-
-  it("tells the styles of the file that the document does not have", () => {
-    const wrong = parseStyleMap('chapter: ["Titre 2"]\nscene: ["Titre 4"]\nasterism: ["Séparateur"]');
-    expect(buildImport(book, { interfaceLanguage: "fr", styleMap: wrong.map })!.notFound).toEqual(["Titre 4", "Séparateur"]);
   });
 });

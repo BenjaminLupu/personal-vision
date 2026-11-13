@@ -1101,12 +1101,6 @@ msgstr[1] "{n} textes bruts"
 msgid "Choose a file…"
 msgstr "Choisir un fichier…"
 
-msgid "Choose the file of correspondence of the styles"
-msgstr "Choisissez le fichier de correspondance des styles"
-
-msgid "File of correspondence"
-msgstr "Fichier de correspondance"
-
 msgid "title of the book"
 msgstr "titre du livre"
 
@@ -1125,12 +1119,6 @@ msgstr "texte"
 msgid "Text that is in no chapter or scene is in a raw text (a dashed frame): cut it with “Sc” and “Cp” in the Format tab to put it in order."
 msgstr "Le texte qui n’est dans aucun chapitre ni aucune scène est dans un texte brut (un cadre en pointillés) : coupez-le avec « Sc » et « Cp » dans l’onglet Mise en forme pour le ranger."
 
-msgid "Styles of the file of correspondence that the document does not have: {names}."
-msgstr "Styles du fichier de correspondance que le document n’a pas : {names}."
-
-msgid "In the file of correspondence: {problem}."
-msgstr "Dans le fichier de correspondance : {problem}."
-
 msgid "“{file}” is now a new project: {made}."
 msgstr "« {file} » est maintenant un nouveau projet : {made}."
 
@@ -1148,12 +1136,6 @@ msgstr "Rapport d’import"
 
 msgid "Document: {file}"
 msgstr "Document : {file}"
-
-msgid "File of correspondence: {file}"
-msgstr "Fichier de correspondance : {file}"
-
-msgid "No file of correspondence: the styles of Word were used."
-msgstr "Pas de fichier de correspondance : les styles de Word ont été utilisés."
 
 msgid "Language of the text: {language} ({from})"
 msgstr "Langue du texte : {language} ({from})"
@@ -1262,21 +1244,6 @@ msgstr[1] "{n} notes de fin sont devenues des notes de bas de page."
 msgid "Not chosen yet"
 msgstr "Pas encore choisi"
 
-msgid "File of correspondence (optional)"
-msgstr "Fichier de correspondance (facultatif)"
-
-msgid "Says which styles are the title of the book, the chapters, the scenes and the asterisms."
-msgstr "Dit quels styles sont le titre du livre, les chapitres, les scènes et les astérismes."
-
-msgid "None: the styles of Word are used"
-msgstr "Aucun : les styles de Word sont utilisés"
-
-msgid "Remove the file of correspondence"
-msgstr "Retirer le fichier de correspondance"
-
-msgid "The file of correspondence cannot be used: {error}"
-msgstr "Le fichier de correspondance est inutilisable : {error}"
-
 msgid "An empty folder (the box lets you create one)."
 msgstr "Un dossier vide (la boîte permet d’en créer un)."
 
@@ -1286,20 +1253,41 @@ msgstr "Choisir un dossier…"
 msgid "Importing…"
 msgstr "Import en cours…"
 
+msgid "Remove from the list (the project is not deleted)"
+msgstr "Retirer de la liste (le projet n’est pas supprimé)"
+
+msgid "No recent project"
+msgstr "Aucun projet récent"
+
+msgid "Plain text"
+msgstr "Texte courant"
+
+msgid "Title of the book"
+msgstr "Titre du livre"
+
+msgid "Chapter title (line of its own)"
+msgstr "Titre de chapitre (ligne à part)"
+
+msgid "Heading {n}"
+msgstr "Titre {n}"
+
+msgid "Reading the document…"
+msgstr "Lecture du document…"
+
+msgid "Give a role to each style. A paragraph of asterisks alone (“*” or “***”) is an asterism, whatever its style."
+msgstr "Donnez un rôle à chaque style. Un paragraphe d’astérisques seuls (« * » ou « *** ») est un astérisme, quel que soit son style."
+
+msgid "to check"
+msgstr "à vérifier"
+
+msgid "Role of the style {name}"
+msgstr "Rôle du style {name}"
+
+msgid "No style is a chapter or a scene: the text will be imported as one raw text, without chapters."
+msgstr "Aucun style n’est un chapitre ou une scène : le texte sera importé en un seul texte brut, sans chapitres."
+
 msgid "The project was made, but it could not be opened."
 msgstr "Le projet a été créé, mais il n’a pas pu être ouvert."
-
-msgid "the file is not valid YAML ({detail})"
-msgstr "le fichier n’est pas du YAML valide ({detail})"
-
-msgid "the file must list roles: project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless, part"
-msgstr "le fichier doit lister des rôles : project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless, part"
-
-msgid "“{key}” is not a role (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless, part)"
-msgstr "« {key} » n’est pas un rôle (project-title, chapter, chapter-title, scene, asterism, epigraph, unnumbered, sceneless, part)"
-
-msgid "the style “{name}” is both {first} and {second}"
-msgstr "le style « {name} » est à la fois {first} et {second}"
 
 msgid "Bulleted list"
 msgstr "Liste à puces"
@@ -1438,12 +1426,6 @@ msgstr "Note supprimée"
 
 msgid "(the call of a footnote)"
 msgstr "(l’appel d’une note)"
-
-msgid "Keep the tracked changes as proposals"
-msgstr "Garder les modifications suivies comme propositions"
-
-msgid "The text imported is the text before the changes, and each change waits in the Changes tab, to accept or refuse. Without it, the changes are accepted: the text is the final text."
-msgstr "Le texte importé est le texte d’avant les modifications, et chaque modification attend dans l’onglet Modifications, pour être acceptée ou refusée. Sans cette case, les modifications sont acceptées : le texte est le texte final."
 
 msgid "The text is the text as it was before the tracked changes of the document, which are proposals to accept or refuse."
 msgstr "Le texte est celui d’avant les modifications suivies du document, qui sont des propositions à accepter ou à refuser."

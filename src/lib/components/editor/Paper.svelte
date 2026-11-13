@@ -210,19 +210,24 @@
         <button class="btn" onclick={() => void openProjectFromDialog()}>{t("Open")}</button>
         <button class="btn" onclick={() => void importWord()}>{t("Import")}</button>
       </div>
-      {#if recent.paths.length}
-        <!-- the projects opened lately (BACKLOG.md, B5): the name of the folder, and where it is -->
-        <div class="recent">
-          <p class="recent-title">{t("Recent projects")}</p>
-          {#each recent.paths as p (p)}
-            {@const s = splitPath(p)}
+      <!-- the projects opened lately (BACKLOG.md, B5): the name of the folder, and where it is; the block is always there -->
+      <div class="recent">
+        <p class="recent-title">{t("Recent projects")}</p>
+        {#each recent.paths as p (p)}
+          {@const s = splitPath(p)}
+          <div class="recent-row">
             <button class="recent-item" title={p} onclick={() => void openProject(p)}>
               <span class="recent-name">{s.name}</span>
               {#if s.where}<span class="recent-where">{s.where}</span>{/if}
             </button>
-          {/each}
-        </div>
-      {/if}
+            <button class="recent-x" title={t("Remove from the list (the project is not deleted)")} aria-label={t("Remove from the list (the project is not deleted)")} onclick={() => recent.remove(p)}>
+              <Icon name="x" size={14} />
+            </button>
+          </div>
+        {:else}
+          <p class="recent-none">{t("No recent project")}</p>
+        {/each}
+      </div>
     </div>
   {:else}
   <ClaudeBanner />
@@ -396,20 +401,50 @@
     letter-spacing: 0.05em;
     color: var(--muted);
   }
+  .recent-none {
+    margin: 0;
+    padding: 6px 10px;
+    color: var(--faint);
+    font-style: italic;
+  }
+  .recent-row {
+    display: flex;
+    align-items: center;
+    border-radius: 4px;
+  }
+  .recent-row:hover {
+    background: var(--hover);
+  }
   .recent-item {
     display: flex;
     flex-direction: column;
-    width: 100%;
+    flex: 1;
     padding: 6px 10px;
     border-radius: 4px;
     text-align: left;
     min-width: 0;
   }
-  .recent-item:hover {
-    background: var(--hover);
-  }
-  .recent-item:hover .recent-name {
+  .recent-row:hover .recent-name {
     color: var(--accent);
+  }
+  /* the cross that takes a project out of the list: shown when the pointer is on the line (or the cross has the focus) */
+  .recent-x {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    margin-right: 6px;
+    border-radius: var(--radius);
+    color: var(--muted);
+    opacity: 0;
+  }
+  .recent-row:hover .recent-x,
+  .recent-x:focus-visible {
+    opacity: 1;
+  }
+  .recent-x:hover {
+    color: var(--text);
   }
   .recent-name {
     color: var(--text);

@@ -135,13 +135,6 @@ export const createProject = (path: string, filename: string, text: string, meta
 export const importDocx = (path: string) => invoke<DocxModel>("import_docx", { path });
 /** The same document with its tracked changes read, not accepted. */
 export const importDocxRevisions = (path: string) => invoke<DocxModel>("import_docx_revisions", { path });
-/** A small text file chosen by the author (a file of correspondence of styles). */
-export const readTextFile = (path: string) => invoke<string>("read_text_file", { path });
-/** The native box to pick the file of correspondence of an import; it opens where the last one was. */
-export async function pickStyleMapFile(defaultPath?: string): Promise<string | null> {
-  const picked = await open({ multiple: false, directory: false, title: t("Choose the file of correspondence of the styles"), defaultPath, filters: [{ name: t("File of correspondence"), extensions: ["yaml", "yml", "txt"] }] });
-  return typeof picked === "string" ? picked : null;
-}
 /** The native box to pick the Word document to import. */
 export async function pickDocxFile(): Promise<string | null> {
   const picked = await open({ multiple: false, directory: false, title: t("Import a Word document"), filters: [{ name: t("Word document"), extensions: ["docx"] }] });
