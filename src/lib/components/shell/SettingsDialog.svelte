@@ -30,7 +30,7 @@
       </div>
 
       <div class="field">
-        <label for="set-author">{t("Author")}</label>
+        <label for="set-author">{t("User")}</label>
         <input
           id="set-author"
           type="text"
@@ -41,7 +41,7 @@
           value={settings.author}
           oninput={(e) => settings.setAuthor(e.currentTarget.value)}
         />
-        <span class="hint">{t("Written in the properties of the exported Word file, for all your projects on this device.")}</span>
+        <span class="hint">{t("Signs your comments and is written in the properties of the exported Word file, for all your projects on this device.")}</span>
       </div>
 
       <div class="field">

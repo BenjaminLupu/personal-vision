@@ -354,7 +354,7 @@ Comments work like those of Word: they are attached to words, can be answered, a
 - **Comment** in the right-click menu of the text;
 - **Ctrl+Alt+M**.
 
-A box opens in the tab with the quoted passage: write, then **Save** (or Ctrl+Enter); Esc or **Cancel** abandons. If you have not yet given your name in the Settings, it is asked once, because comments are signed. A comment is always attached to words, inside one paragraph of a scene, of a footnote, or of a title (scene, chapter, book). With no selection, it takes the word at the cursor.
+A box opens in the tab with the quoted passage: write, then **Save** (or Ctrl+Enter); Esc or **Cancel** abandons. The box has a **Your name** field, filled in with the name of the Settings (**User**); change it to sign this one comment otherwise. If it is not the name of the Settings, a box **Keep this name in the Settings** appears (ticked when the Settings have no name yet): tick it to make it your name from now on. A comment must be signed, so a name is always asked. A comment is always attached to words, inside one paragraph of a scene, of a footnote, or of a title (scene, chapter, book). With no selection, it takes the word at the cursor.
 
 **Read and answer.** The tab shows **one comment at a time**: the passage in italics, the author and date, the text, and its replies (a single level, like in Word). Under it, a box to answer and the **Reply** button. At the top: a counter ("1 of 2 comments") with previous/next arrows and a **target button** that takes the page back to the passage.
 
@@ -658,7 +658,7 @@ The **Dictionary** tab (the book with an A) is a French dictionary that is **in 
 
 *Figure 24 — Settings: your name, and the language of the interface.*
 
-- **Author** — your name. It is written in the properties of the Word files you export, and it signs your comments and your proposals ("*Name* (PersonalVision)"). If it is empty when you write a first comment, you are asked for it.
+- **User** — your name. It is written in the properties of the Word files you export, and it signs your comments and your proposals ("*Name* (PersonalVision)"). If it is empty when you write a first comment, you are asked for it, and can keep it there from the comment box.
 - **Interface language** — **English** or **Français**; the change is immediate. At the very first launch, PersonalVision uses French if your system's first language is French, English otherwise.
 
 Changes count at once; **Done**, the cross, Esc, or a click outside closes the window.

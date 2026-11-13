@@ -87,8 +87,8 @@ msgstr[1] "Appliquer les {n} modifications proposées au texte ?"
 msgid "Asterism"
 msgstr "Astérisme"
 
-msgid "Author"
-msgstr "Auteur"
+msgid "User"
+msgstr "Utilisateur"
 
 msgid "B"
 msgstr "G"
@@ -866,8 +866,8 @@ msgstr "Mot entier"
 msgid "Word document"
 msgstr "Document Word"
 
-msgid "Written in the properties of the exported Word file, for all your projects on this device."
-msgstr "Inscrit dans les propriétés du fichier Word exporté, pour tous vos projets sur cet appareil."
+msgid "Signs your comments and is written in the properties of the exported Word file, for all your projects on this device."
+msgstr "Signe vos commentaires et est inscrit dans les propriétés du fichier Word exporté, pour tous vos projets sur cet appareil."
 
 msgid "You have taken over"
 msgstr "Vous avez repris la main"
@@ -2319,3 +2319,6 @@ msgstr "Texte corrigé par vous."
 
 msgid "Restore the proposed text"
 msgstr "Rétablir le texte proposé"
+
+msgid "Keep this name in the Settings"
+msgstr "Retenir ce nom dans les Réglages"

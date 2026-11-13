@@ -13,6 +13,7 @@ Not delivered yet. What is already in the code since 0.5.1:
 - **The Project tab is split into Parts, Chapters and Scenes** (in that order), instead of one long Chapters section.
 - **The tab of the comments**: with no comment at all, its picto is no longer green (the green tick stays for "all comments have been dealt with").
 - **Ctrl+N** creates a project, and the eye menu says so.
+- **The name of a comment comes from the Settings.** The field "Your name" of a new comment is always there, filled in with the name of the Settings (which is now called **User**, not Author, and signs the comments too). Change it to sign one comment otherwise; a box **Keep this name in the Settings** (ticked when the Settings have no name) makes it your name for good.
 - **The green text of a proposal can be corrected.** Click on it in the page: it becomes a small editor (typing rules and the Formatting tab work there), for a passage, whole paragraphs or a title. **Accept** writes your corrected text. The Changes tab says "Text corrected by you." with **Restore the proposed text**. The correction is kept with the decisions (`edits:` in `resources/revisions/decisions.yaml`); the file of Claude is not touched. The text of a footnote added by a proposal cannot be corrected in the page.
 - **The skill zip** is always written with plain line endings, whatever the way Git wrote the files on the computer that built the program. The unused command that read a text file (it served the old file of correspondence of the import) is gone from the program.
 

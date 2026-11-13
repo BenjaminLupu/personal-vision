@@ -6,7 +6,7 @@
   // who wrote it and when, its replies; a counter and arrows to go from one to the next (the page follows); round
   // buttons to close the thread or delete it, which go on to the next; and, at the top, the button that comments the passage selected
   // in the text (or the title where the cursor is).
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import ActionIcon from "$lib/components/ActionIcon.svelte";
   import { comments } from "$lib/stores/comments.svelte";
@@ -103,16 +103,27 @@
   let editing = $state<{ id: string; text: string } | null>(null);
   let draft = $state("");
 
-  /** The name to write under; asks once when the settings have none. */
+  /** Whether the name typed in the box of a new comment is kept in the Settings (it is offered when it is not the one that is there). */
+  let remember = $state(false);
+  const typed = $derived(ui.nameAsked.trim());
+  // opening the box: the name of the Settings is in it (to keep, or to change for this comment); with none there, the name is offered for the Settings
+  $effect(() => {
+    if (!ui.composing) return;
+    untrack(() => {
+      if (me) ui.nameAsked = me;
+      remember = !me;
+    });
+  });
+
+  /** The name to write under: the one of the box while a comment is written, else the one of the Settings (or, with none there, the one typed last). */
   function author(): string | null {
-    if (me) return me;
-    const asked = ui.nameAsked.trim();
-    if (!asked) {
+    const name = ui.composing ? typed || me : me || typed;
+    if (!name) {
       toast.show(t("Write your name first: the comments are signed."));
       return null;
     }
-    settings.setAuthor(asked);
-    return asked;
+    if (ui.composing && remember && name !== me) settings.setAuthor(name);
+    return name;
   }
 
   function startComposing() {
@@ -214,8 +225,9 @@
   {#if ui.composing}
     <div class="card compose">
       <div class="quote">{ui.composing.title ? `${t("Title")} · ` : ""}« {ui.composing.quote} »</div>
-      {#if !me}
-        <input class="name" placeholder={t("Your name")} bind:value={ui.nameAsked} aria-label={t("Your name")} />
+      <input class="name" placeholder={t("Your name")} bind:value={ui.nameAsked} aria-label={t("Your name")} />
+      {#if typed && typed !== me}
+        <label class="keep"><input type="checkbox" bind:checked={remember} /> {t("Keep this name in the Settings")}</label>
       {/if}
       <textarea
         rows="3"
@@ -520,6 +532,14 @@
   }
   .name {
     margin-bottom: 6px;
+  }
+  .keep {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: -2px 0 6px;
+    font-size: 12px;
+    color: var(--muted);
   }
   .row-actions {
     display: flex;
