@@ -1,5 +1,12 @@
 # PersonalVision — release notes
 
+## Next build
+
+Not delivered yet. What is already in the code since 0.5.2:
+
+- **A wider page.** The sheet is 860 px wide instead of 740, so a line holds about **80 characters** at 100 % (about 67 before), closer to a page of Word. The zoom still enlarges the characters only, and the page still narrows when the window is too small for it (with both panels open on a small screen, for instance).
+- **Fixed: the dashes of a raw text.** At some zoom levels the lower line of the dashed frame of a raw text became very pale or disappeared; the frame is now drawn on whole pixels.
+
 ## 0.5.2 — test build (13 November 2026)
 
 Eighteenth test build of the portable program, delivered as **`PersonalVision - 0.5.2.exe`** (Windows). Its news is that **the green text of a proposal can be corrected in the page**, with a **calmer interface** (one signal of attention, panels and tabs remembered, a Claude symbol) and the **name of the user** taken from the Settings in the comments. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.

@@ -462,7 +462,7 @@
   }
   .paper {
     position: relative;
-    width: min(740px, 100%);
+    width: min(860px, 100%); /* (about 80 characters to a line: the width of a page of Word) */
     margin: 0 auto;
     background: var(--paper);
     padding: 52px 68px 160px;
@@ -492,6 +492,7 @@
     inset: 0;
     width: 100%;
     height: 100%;
+    overflow: visible;
     pointer-events: none;
   }
   .raw-frame rect {
@@ -503,6 +504,9 @@
     stroke: color-mix(in srgb, var(--faint) 65%, var(--paper));
     stroke-width: 1px;
     stroke-dasharray: 4 3;
+    /* a zoom gives the box a height that is not a whole number of pixels: with smoothing, the lower line falls between two rows of pixels
+       and goes pale; without it, it is always one row */
+    shape-rendering: crispEdges;
   }
   /* an epigraph (B57): half of the width of the text, at the right; the text keeps the size and the alignment of the other paragraphs */
   .epigraph {
