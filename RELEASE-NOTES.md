@@ -1,11 +1,20 @@
 # PersonalVision — release notes
 
-## Next build
+## 0.5.3 — test build (22 November 2026)
 
-Not delivered yet. What is already in the code since 0.5.2:
+Nineteenth test build of the portable program, delivered as **`PersonalVision - 0.5.3.exe`** (Windows). Its news is a **wider page**, closer to a page of Word, and a **fix of the dashed frame of a raw text**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.5.2
 
 - **A wider page.** The sheet is 860 px wide instead of 740, so a line holds about **80 characters** at 100 % (about 67 before), closer to a page of Word. The zoom still enlarges the characters only, and the page still narrows when the window is too small for it (with both panels open on a small screen, for instance).
 - **Fixed: the dashes of a raw text.** At some zoom levels the lower line of the dashed frame of a raw text became very pale or disappeared; the frame is now drawn on whole pixels.
+
+### Good to know
+
+- **Nothing changes in the files of a project**: a project made or used with 0.5.2 opens as it is. The skill has not changed since 0.5.0.
+- The wider page shows only when the central area is wide enough: with both panels open on a small screen the page is as wide as the room left.
+- There is no macOS build of 0.5.3 (the last one is that of 0.5.0).
+- The limits listed under 0.1.1 to 0.5.2 still apply, except those that were lifted.
 
 ## 0.5.2 — test build (13 November 2026)
 
