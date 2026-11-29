@@ -1,13 +1,23 @@
 # PersonalVision — release notes
 
-## Next build
+## 0.5.4 — test build (29 November 2026)
 
-Not delivered yet. What is already in the code since 0.5.3:
+Twentieth test build of the portable program, delivered as **`PersonalVision - 0.5.4.exe`** (Windows). Its news is that **Claude points out its doubts and the repetitions as comments**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
+
+### What's new since 0.5.3
 
 - **Claude points out its doubts and the repetitions, as comments.** During any proofreading (unless you say you want no comments), or when you ask for it alone, Claude adds comments **signed Claude** on three things: **inconsistencies** (a fact, an age, the chronology, a name spelled two ways, saying where the other passage is), **doubts about the language** (when it is not sure there is a mistake) and **repetitions** (the same word, or a close relative of the same family, within about five lines). It does not comment on style, clarity or plausibility, and it never answers in a thread. The comments arrive in the **Comments** tab with a message, in the text, in a footnote or on a title; they are comments like the others (answer, close, delete, export to Word). **A doubt you do not want to see again: close it rather than delete it.**
 - **Claude still never writes your comments file**: its comments travel with its proposals, the program checks each one against the text, then makes the comments itself, once each. Nothing is added while some comment of the project cannot be read.
 
 **Save the skill again** from the Claude tab and **import it again in Claude Desktop** after this change. It needs this version of the program: an older one ignores the comments.
+
+### Good to know
+
+- **The skill has changed** (see above): save it again from the Claude tab of this version and import it again in Claude Desktop. The skill runs the last PersonalVision that was started: start 0.5.4 before asking Claude to work, and do not start an older version meanwhile.
+- **Nothing changes in the files of a project** that you do not touch: a project made or used with 0.5.3 opens as it is.
+- Claude's comments have not been tried from end to end with Claude yet: judge in particular **how many repetitions** it points out, and which ones.
+- There is no macOS build of 0.5.4 (the last one is that of 0.5.0).
+- The limits listed under 0.1.1 to 0.5.3 still apply, except those that were lifted.
 
 ## 0.5.3 — test build (22 November 2026)
 
