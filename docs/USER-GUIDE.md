@@ -342,7 +342,7 @@ Open the **Find/replace** tab (magnifier), or press **Ctrl+F**. If text is selec
 
 ## 4. Main feature: comments
 
-Comments work like those of Word: they are attached to words, can be answered, and can be closed when dealt with. They are meant for you, a co-author, an editor — and are *read* by Claude, who never writes or answers them.
+Comments work like those of Word: they are attached to words, can be answered, and can be closed when dealt with. They are meant for you, a co-author, an editor — and for Claude, which reads them and can add its own to point something out (see [Claude's comments](#claudes-comments)), but never answers, changes or closes any.
 
 ![The Comments tab showing one comment and its reply](images/tab-comments.png)
 
@@ -372,6 +372,20 @@ A box opens in the tab with the quoted passage: write, then **Save** (or Ctrl+En
 - See [section 6](#6-main-feature-word-import-and-export).
 
 Comments are stored in `resources/comments.yaml` in the project, *not* in the chapter files, which stay clean.
+
+### Claude's comments
+
+When Claude proofreads or corrects your text, it also adds comments **signed Claude** for what is worth your attention but is not a correction. They arrive with a message ("3 comments of Claude are added"), in the Comments tab and on their words; if Claude proposed no change, that tab opens. They concern **three things only**:
+
+| Claude comments on…       | For example                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Inconsistencies**       | An age, a fact, the chronology, a place or an object that contradicts another passage (Claude says where it is), a name spelled two ways. |
+| **Doubts about the language** | A rare word or an unusual construction that may be on purpose. When Claude is sure there is a mistake, it proposes a correction instead. |
+| **Repetitions**           | The same word, or a close relative (*lumière, lumineux*), within about five lines. One comment for a group, with one or two other words when useful. Grammatical words, *être*, *avoir*, *dire* in dialogue, names, and repetitions made on purpose are left out. |
+
+It does not comment on style, clarity or plausibility. You can ask for **"no comments"**, or for the comments **alone** ("point out the repetitions in chapter 2"). Repetitions are not turned into proposals unless you ask Claude to remove them.
+
+They are comments like the others: answer them (for yourself or a co-author: Claude does not answer in a thread, ask it in Claude Desktop), close them, delete them, export them to Word. Claude reads the existing comments before adding any, **closed ones included**, and does not raise a point twice. **So close a doubt you do not want to see again**: if you delete it, Claude cannot know it ever existed and may point it out again at the next proofreading.
 
 ---
 
@@ -441,7 +455,7 @@ Claude is the AI assistant from Anthropic. PersonalVision does not contain it, h
 
 **When Claude has finished**, the lock lifts, the **Changes** tab opens by itself with a message ("Claude has finished: 12 changes to review"), and the page goes to the first proposal. Review them as in [5.1](#51-the-changes-tab).
 
-**What Claude reads:** your chapters, notes, and your **comments** (it treats them as opinions, not orders; it never writes, answers or closes them; if you want it to act on a comment, you say so, and it makes a proposal that quotes the comment). Spelling and grammar are not built into PersonalVision: you ask Claude for them and get proposals to accept.
+**What Claude reads:** your chapters, notes, and your **comments** (it treats them as opinions, not orders; it never answers, changes or closes them; if you want it to act on a comment, you say so, and it makes a proposal that quotes the comment). Spelling and grammar are not built into PersonalVision: you ask Claude for them and get proposals to accept, with its own **comments** for its doubts and the repetitions ([Claude's comments](#claudes-comments)).
 
 **Titles.** Claude can also propose to change the **title of a scene, of a chapter or of the novel** ("propose better titles for chapter 2"): the proposal is shown on the title, in the Changes tab, and you accept or refuse it like the others. During a general proofreading (spelling, grammar, conjugation, typography) it also corrects a fault in a title, but it does not rewrite titles for style unless you ask. It does not touch a title that is empty ("…") nor, for now, the title of a part. After this change, save the skill again from the Claude tab and import it again in Claude Desktop.
 
@@ -756,8 +770,8 @@ Claude and PersonalVision never talk to each other directly; they leave small fi
 | ----------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lock.yaml`                   | Claude                                                   | "I am working on the text": task, start time, expiry (10 minutes, pushed back at each step).                                                                                                                                                                                                 |
 | `lock-ack.yaml`               | PersonalVision                                           | "Received" — or "revoked" if you took back control.                                                                                                                                                                                                                                          |
-| `proposals/DATE-session.yaml` | Claude, a Word import, or PersonalVision (your own mode) | A group of proposals. Each replaces a short passage by another in one paragraph of one scene (an epigraph is named `[epigraph]`, `[epigraph 2]` for the second one of a file, and the text of a text without scenes `[text]`); the passage is found again by the words around it, and must be found *exactly once*, or the proposal is "no longer applying". A group that is invalid is rejected as a whole, with the reason. |
-| `decisions.yaml`              | PersonalVision                                           | What you accepted or refused; fully dealt-with groups move to `archive/`.                                                                                                                                                                                                                    |
+| `proposals/DATE-session.yaml` | Claude, a Word import, or PersonalVision (your own mode) | A group of proposals. Each replaces a short passage by another in one paragraph of one scene (an epigraph is named `[epigraph]`, `[epigraph 2]` for the second one of a file, and the text of a text without scenes `[text]`); the passage is found again by the words around it, and must be found *exactly once*, or the proposal is "no longer applying". A group that is invalid is rejected as a whole, with the reason. A group of Claude may also hold its **comments** (doubts, repetitions): PersonalVision makes them comments of the project, once each, when Claude has finished. |
+| `decisions.yaml`              | PersonalVision                                           | What you accepted or refused, your corrections of the green text, and the comments of Claude already added; fully dealt-with groups move to `archive/`.                                                                                                                                                                                                                    |
 
 A stale lock (Claude interrupted, computer switched off) is ignored once its expiry passes, and PersonalVision deletes it itself when it opens the project and when it expires. Folders from older versions (`resources/ai/`) are migrated automatically when a project is opened.
 
@@ -772,7 +786,7 @@ A stale lock (Claude interrupted, computer switched off) is ignored once its exp
 "PersonalVision - 0.5.1.exe" --cli word    <word>… [--forms] [--synonyms]
 ```
 
-- **lock** puts (or extends) the lock; **ack** reads whether you took back control; **propose** checks a draft of proposals against the real text and deposits it only if it is correct; **unlock** lifts the lock; **check** prints a summary of the project (scenes per chapter, open and closed comments, whether a lock is set, and how many groups of proposals are waiting); **word** looks words up in the French dictionary of the program ([8.4](#84-the-french-dictionary)), with no project and no lock.
+- **lock** puts (or extends) the lock; **ack** reads whether you took back control; **propose** checks a draft of proposals and comments against the real text and deposits it only if all of it is correct; **unlock** lifts the lock; **check** prints a summary of the project (scenes per chapter, open and closed comments, whether a lock is set, and how many groups of proposals are waiting); **word** looks words up in the French dictionary of the program ([8.4](#84-the-french-dictionary)), with no project and no lock.
 - Exit codes: `0` done · `1` could not be done · `2` the draft has problems (listed, nothing deposited) · `3` you took back control (Claude must stop).
 - No window opens and no extra software (Python, Node…) is needed. You will rarely run these yourself; `check` is handy to see what Claude sees.
 
@@ -850,6 +864,7 @@ PersonalVision is young. What it does not do yet, or does only partly, is listed
 **Claude**
 
 - **Re-import the skill** in Claude Desktop after an update that changes it.
+- **Claude's comments** are only as good as its reading: it sees the text you asked it to read (an inconsistency with a chapter it did not read goes unnoticed), and the number and choice of repetitions vary from one time to another. A doubt you **delete** (rather than close) may come back at the next proofreading.
 - Claude **does not know which project is open**: give it the folder ("Copy the folder").
 - Claude has **no memory of your project** from one session to another.
 - The **lock expires after 10 minutes** if Claude stops without lifting it.

@@ -1,5 +1,14 @@
 # PersonalVision — release notes
 
+## Next build
+
+Not delivered yet. What is already in the code since 0.5.3:
+
+- **Claude points out its doubts and the repetitions, as comments.** During any proofreading (unless you say you want no comments), or when you ask for it alone, Claude adds comments **signed Claude** on three things: **inconsistencies** (a fact, an age, the chronology, a name spelled two ways, saying where the other passage is), **doubts about the language** (when it is not sure there is a mistake) and **repetitions** (the same word, or a close relative of the same family, within about five lines). It does not comment on style, clarity or plausibility, and it never answers in a thread. The comments arrive in the **Comments** tab with a message, in the text, in a footnote or on a title; they are comments like the others (answer, close, delete, export to Word). **A doubt you do not want to see again: close it rather than delete it.**
+- **Claude still never writes your comments file**: its comments travel with its proposals, the program checks each one against the text, then makes the comments itself, once each. Nothing is added while some comment of the project cannot be read.
+
+**Save the skill again** from the Claude tab and **import it again in Claude Desktop** after this change. It needs this version of the program: an older one ignores the comments.
+
 ## 0.5.3 — test build (22 November 2026)
 
 Nineteenth test build of the portable program, delivered as **`PersonalVision - 0.5.3.exe`** (Windows). Its news is a **wider page**, closer to a page of Word, and a **fix of the dashed frame of a raw text**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
