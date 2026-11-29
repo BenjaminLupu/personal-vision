@@ -68,6 +68,7 @@ async function load(info: api.ProjectInfo) {
   await exchange.refresh().catch(() => {}); // what Claude left or is doing
   revise.load(info.path); // the mode "Propose changes" of this project, on this computer
   await comments.load();
+  await exchange.takeComments().catch(() => {}); // what Claude pointed out, now that the comments of the project are read
   await bookmark.load(info.path); // the marker "where I am"
   const unreadable = chapters.filter((c) => c.note).length;
   // the project opens where the marker is (its arrow beats once, as for any command that goes to it)
@@ -271,8 +272,8 @@ async function syncExternal(paths: string[]) {
     }
   }
 
+  if (commentsChanged) await comments.reload(); // (first: the comments of Claude are added to what the file holds now)
   if (exchangeChanged) await exchange.refresh();
-  if (commentsChanged) await comments.reload();
   // a chapter that changes while Claude is at work (or has just finished) was not changed through the proposals
   const behindProposals = exchange.claudeWindow();
 

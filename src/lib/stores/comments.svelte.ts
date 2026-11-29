@@ -26,6 +26,10 @@ class CommentsStore {
    */
   private trash = new Map<string, Comment>();
   private chain: Promise<void> = Promise.resolve();
+  /** The comments of the open project were read: until then, nothing is added by itself (it would be written over the file). */
+  ready = false;
+  /** The last write of the file failed. */
+  private writeFailed = false;
 
   /** Where each comment is now (by its id): its place in the scene, or why it is not found any more. */
   located = $derived.by((): Map<string, Located> => {
@@ -66,6 +70,7 @@ class CommentsStore {
     if (!api.inTauri() || !doc.project) return;
     try {
       this.apply(await api.readComments());
+      this.ready = true;
     } catch {
       this.apply(null);
     }
@@ -86,6 +91,7 @@ class CommentsStore {
     this.list = [];
     this.problems = [];
     this.written = "";
+    this.ready = false;
     this.trash.clear();
   }
 
@@ -98,7 +104,13 @@ class CommentsStore {
     if (!api.inTauri() || !doc.project) return;
     this.chain = this.chain
       .then(() => api.writeComments(text))
-      .catch((e) => toast.show(api.describeError(e)));
+      .then(() => {
+        this.writeFailed = false;
+      })
+      .catch((e) => {
+        this.writeFailed = true;
+        toast.show(api.describeError(e));
+      });
   }
 
   /** Waits for what is being written (before the window closes). */
@@ -302,6 +314,29 @@ class CommentsStore {
     this.list = [...this.list, comment];
     this.save();
     return comment.id;
+  }
+
+  /**
+   * The comments of a batch of Claude (the doubts and repetitions it points out), added together. One that is here already (same author,
+   * same words, same passage) is not added again. `written`: the file holds them (when not, they are offered again next time).
+   */
+  async addFromClaude(items: { anchor: Anchor; body: string; by: string; at: string }[]): Promise<{ added: string[]; written: boolean }> {
+    const list = [...this.list];
+    const taken = new Set(idsOf(list));
+    const added: string[] = [];
+    for (const item of items) {
+      if (list.some((c) => c.by === item.by && c.body === item.body && c.anchor.file === item.anchor.file && c.anchor.text === item.anchor.text)) continue;
+      const id = newCommentId(taken);
+      taken.add(id);
+      list.push({ id, by: item.by, at: item.at, body: item.body, anchor: item.anchor, replies: [] });
+      added.push(id);
+    }
+    if (added.length) {
+      this.list = list;
+      this.save();
+    }
+    await this.chain;
+    return { added, written: !this.writeFailed };
   }
 
   /**

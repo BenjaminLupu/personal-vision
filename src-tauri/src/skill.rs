@@ -59,11 +59,14 @@ mod tests {
     }
 
     #[test]
-    fn the_skill_teaches_that_the_comments_are_read_and_never_written() {
+    fn the_skill_teaches_that_comments_are_added_through_the_batch_and_the_file_never_written() {
         let (skill, formats) = (FILES[0].1, FILES[1].1);
         assert!(skill.contains("## The comments"));
-        assert!(skill.contains("never write, answer, close or delete one"));
+        assert!(skill.contains("## Doubts and repetitions (comments)"));
+        assert!(skill.contains("Never write in `resources/comments.yaml`"));
+        assert!(skill.contains("never answer, change, close or delete a comment"));
         assert!(skill.contains("nothing in `resources/comments.yaml`"));
+        assert!(formats.contains("## Comments (doubts and repetitions)"));
         assert!(formats.contains("## comments.yaml (read only)"));
     }
 

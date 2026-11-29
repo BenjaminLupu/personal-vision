@@ -2322,3 +2322,26 @@ msgstr "Rétablir le texte proposé"
 
 msgid "Keep this name in the Settings"
 msgstr "Retenir ce nom dans les Réglages"
+
+msgid "comment no. {n}"
+msgstr "commentaire n° {n}"
+
+msgid "this is not a comment"
+msgstr "ce n’est pas un commentaire"
+
+msgid "“body” is missing"
+msgstr "« body » est absent"
+
+msgid "“text” is missing: a comment is about some words"
+msgstr "« text » est absent : un commentaire porte sur des mots"
+
+msgid "“comments” must be a list"
+msgstr "« comments » doit être une liste"
+
+msgid "The comments of Claude are not added: some comments of the project cannot be read."
+msgstr "Les commentaires de Claude ne sont pas ajoutés : certains commentaires du projet sont illisibles."
+
+msgid "{n} comment of Claude is added."
+msgid_plural "{n} comments of Claude are added."
+msgstr[0] "{n} commentaire de Claude est ajouté."
+msgstr[1] "{n} commentaires de Claude sont ajoutés."

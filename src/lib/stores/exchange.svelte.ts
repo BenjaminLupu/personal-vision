@@ -15,6 +15,7 @@ import {
   parseEdits,
   parseHandled,
   parseLock,
+  parseNoted,
   serializeAck,
   serializeBatch,
   serializeDecisions,
@@ -28,6 +29,8 @@ import {
 import { keepEdits, setEdit, withEdit } from "$lib/exchange/edits";
 import { activeEditor } from "./activeEditor.svelte";
 import { comments } from "./comments.svelte";
+import { rightTabs } from "./rightTabs.svelte";
+import { anchorOfClaudeComment } from "$lib/comments/fromClaude";
 import { plainText } from "$lib/project/inline";
 import { doc } from "./document.svelte";
 import { toast } from "./toast.svelte";
@@ -79,6 +82,9 @@ class ExchangeStore {
   arrival = $state<{ key: string } | null>(null);
   /** The identities of the changes of Word documents that were dealt with (accepted or refused): importing the document again does not bring them back. */
   wordHandled = new Set<string>();
+  /** The comments of Claude that were made into comments of the project, by key (kept with the decisions). */
+  private noted = new Set<string>();
+  private noting = false;
   /** The proposal under the pointer, framed in the text (set by the small buttons that appear there). */
   hotKey = $state<string | null>(null);
   /** The session of the batch that the author's own revisions are written in (set by `revise`): its changes are not "arrivals". */
@@ -200,6 +206,7 @@ class ExchangeStore {
       }
     }
     this.wordHandled = new Set(parseHandled(files.decisions));
+    this.noted = new Set(parseNoted(files.decisions));
     const batches: Batch[] = [];
     const refused: { name: string; error: string }[] = [];
     for (const f of files.proposals) {
@@ -229,8 +236,52 @@ class ExchangeStore {
     this.noteArrivals();
     this.onRead?.();
     await this.sweepLock();
+    await this.takeComments();
     // a batch whose changes were all decided but not moved yet (the application stopped in between)
-    if (this.batches.some((b) => b.changes.every((c) => this.decisions[decisionKey(b.name, c.id)]))) await this.persist();
+    if (this.batches.some((b) => this.dealtWith(b))) await this.persist();
+  }
+
+  /** Nothing of this batch is waiting: every change is decided, and every comment is among the comments of the project. */
+  private dealtWith(b: Batch): boolean {
+    return b.changes.every((c) => this.decisions[decisionKey(b.name, c.id)]) && (b.comments ?? []).every((c) => this.noted.has(decisionKey(b.name, c.id)));
+  }
+
+  /**
+   * What Claude points out without proposing a correction becomes comments of the project, once each. It waits while Claude works (the
+   * text must stay as it is under its eyes) and until the comments of the project are read; it is not done when some of them cannot be
+   * read, since writing the file would lose those.
+   */
+  async takeComments() {
+    if (this.noting || this.locked || !comments.ready) return;
+    const waiting = this.batches.flatMap((b) => (b.comments ?? []).map((c) => ({ batch: b, comment: c, key: decisionKey(b.name, c.id) }))).filter((w) => !this.noted.has(w.key));
+    if (!waiting.length) return;
+    if (comments.problems.length) {
+      if (!this.warned.has("comments.yaml")) {
+        this.warned.add("comments.yaml");
+        toast.show(t("The comments of Claude are not added: some comments of the project cannot be read."), { lasts: 10000 });
+      }
+      return;
+    }
+    this.noting = true;
+    try {
+      const { added, written } = await comments.addFromClaude(
+        waiting.map((w) => ({
+          anchor: anchorOfClaudeComment(doc.chapters, w.comment, doc.projectTitle),
+          body: w.comment.body,
+          by: w.batch.by,
+          at: w.batch.created || new Date().toISOString()
+        }))
+      );
+      if (!written) return;
+      for (const w of waiting) this.noted.add(w.key);
+      if (added.length) {
+        toast.show(tn(added.length, "{n} comment of Claude is added.", "{n} comments of Claude are added."));
+        if (!this.placed.length) rightTabs.openTab("comments");
+      }
+      await this.persist();
+    } finally {
+      this.noting = false;
+    }
   }
 
   /** New proposals that appeared since the last reading: while Claude works they wait (the text is not to be moved
@@ -440,7 +491,7 @@ class ExchangeStore {
     this.editTimer = undefined;
     if (!api.inTauri() || !doc.project) return;
     try {
-      await api.writeExchange("decisions.yaml", serializeDecisions(this.decisions, this.wordHandled, this.edits));
+      await api.writeExchange("decisions.yaml", serializeDecisions(this.decisions, this.wordHandled, this.edits, this.noted));
     } catch (e) {
       toast.show(api.describeError(e));
     }
@@ -531,15 +582,16 @@ class ExchangeStore {
     clearTimeout(this.editTimer); // (the corrections are written with them)
     this.editTimer = undefined;
     try {
-      const done = this.batches.filter((b) => b.changes.every((c) => this.decisions[decisionKey(b.name, c.id)]));
+      const done = this.batches.filter((b) => this.dealtWith(b));
       if (done.length) await this.flushFiles(); // (the batch is archived as it is in memory)
       for (const b of done) {
         await api.archiveBatch(b.name);
         const stem = decisionKey(b.name, "");
         this.decisions = Object.fromEntries(Object.entries(this.decisions).filter(([k]) => !k.startsWith(stem)));
+        this.noted = new Set([...this.noted].filter((k) => !k.startsWith(stem)));
       }
       if (done.length) this.batches = this.batches.filter((b) => !done.includes(b));
-      await api.writeExchange("decisions.yaml", serializeDecisions(this.decisions, this.wordHandled, this.edits));
+      await api.writeExchange("decisions.yaml", serializeDecisions(this.decisions, this.wordHandled, this.edits, this.noted));
     } catch (e) {
       toast.show(api.describeError(e));
     }
@@ -559,6 +611,7 @@ class ExchangeStore {
     clearTimeout(this.editTimer);
     this.editTimer = undefined;
     this.edits = {};
+    this.noted = new Set();
     this.editFlusher = null;
     this.ending = null;
     this.currentKey = null;

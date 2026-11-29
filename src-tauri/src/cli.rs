@@ -644,6 +644,150 @@ fn find_in_text(chapters: &[ChapterText], change: &ChangeOut) -> Result<usize, S
     Ok(hits)
 }
 
+/// Something pointed out without a correction (a doubt, a repetition): it becomes a comment of the project. `text` is the commented words;
+/// with `title`, it is about a title (an empty `text`: the whole title).
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
+pub struct CommentOut {
+    pub id: String,
+    pub file: String,
+    pub scene: String,
+    pub around_before: String,
+    pub text: String,
+    pub around_after: String,
+    pub body: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+fn read_comment(raw: &Value) -> Result<CommentOut, String> {
+    let map = raw.as_mapping().ok_or("this is not a comment")?;
+    let id = text_field(map, "id")?;
+    if id.is_empty() || id.len() > 40 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err("“id” is missing or holds something other than letters, digits, - and _".into());
+    }
+    let file = text_field(map, "file")?;
+    if !file.to_lowercase().ends_with(".md") || file.contains(['/', '\\']) {
+        return Err("“file” must be a chapter name (.md)".into());
+    }
+    let scene = text_field(map, "scene")?;
+    if scene.trim().is_empty() {
+        return Err("“scene” is missing".into());
+    }
+    let comment = CommentOut {
+        id,
+        file,
+        scene,
+        around_before: text_field(map, "around_before")?,
+        text: text_field(map, "text")?,
+        around_after: text_field(map, "around_after")?,
+        body: text_field(map, "body")?.trim().to_string(),
+        title: match text_field(map, "title")?.as_str() {
+            "" => None,
+            kind @ ("scene" | "chapter" | "project") => Some(kind.to_string()),
+            _ => return Err("“title” must be scene, chapter or project (or left out)".into()),
+        },
+    };
+    if comment.body.is_empty() {
+        return Err("“body” is missing: it is what the comment says".into());
+    }
+    if comment.title.is_none() && comment.text.is_empty() {
+        return Err("“text” is missing: a comment is about some words".into());
+    }
+    for (key, value) in [("around_before", &comment.around_before), ("text", &comment.text), ("around_after", &comment.around_after), ("body", &comment.body)] {
+        if value.chars().count() > MAX_TEXT {
+            return Err(format!("“{key}” is too long"));
+        }
+        // (what the comment says may have several paragraphs; the words it is about stay within one)
+        if key != "body" && has_blank_line(value) {
+            return Err(format!("“{key}” runs over several paragraphs: a comment is about words of a single paragraph"));
+        }
+    }
+    Ok(comment)
+}
+
+/// A comment on a title: the title is there, and the words are in it when words are given.
+fn check_comment_title(chapters: &[ChapterText], comment: &CommentOut, as_change: &ChangeOut, project_title: Option<&str>) -> Result<(), String> {
+    let title = match comment.title.as_deref().unwrap_or_default() {
+        "scene" => {
+            let scene = scene_named(chapters, as_change)?;
+            if scene.special {
+                return Err(format!("“{}” has no title of its own (for a text without scenes, use “chapter”)", scene.title));
+            }
+            scene.title.clone()
+        }
+        "chapter" => {
+            let chapter = chapter_of(chapters, &comment.file)?;
+            if chapter.part {
+                return Err("a part cannot be commented".into());
+            }
+            chapter.heading.clone().ok_or_else(|| format!("“{}” has no title", chapter.filename))?
+        }
+        _ => project_title.map(str::to_owned).ok_or("the novel has no title in project.yaml")?,
+    };
+    if !comment.text.is_empty() && !title.contains(&format!("{}{}{}", comment.around_before, comment.text, comment.around_after)) {
+        return Err("these words are not in the title (copy them exactly)".into());
+    }
+    Ok(())
+}
+
+/// The comments of a draft, checked against the text like the changes; `taken`: the ids the changes use (an id is used once).
+pub fn check_comments(draft: &str, chapters: &[ChapterText], project_title: Option<&str>, taken: &[String]) -> Result<Vec<CommentOut>, Vec<String>> {
+    let value: Value = serde_yaml::from_str(draft).map_err(|e| vec![format!("the draft is not valid YAML ({e})")])?;
+    let list = match value.get("comments") {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::Sequence(list)) => list,
+        Some(_) => return Err(vec!["“comments” must be a list".into()]),
+    };
+    if list.len() > MAX_CHANGES {
+        return Err(vec![format!("more than {MAX_CHANGES} comments in a single batch")]);
+    }
+    let mut problems = Vec::new();
+    let mut out: Vec<CommentOut> = Vec::new();
+    for (i, raw) in list.iter().enumerate() {
+        let comment = match read_comment(raw) {
+            Err(e) => {
+                problems.push(format!("comment no. {}: {e}", i + 1));
+                continue;
+            }
+            Ok(c) => c,
+        };
+        let label = format!("comment {} ({})", comment.id, i + 1);
+        if taken.contains(&comment.id) || out.iter().any(|c| c.id == comment.id) {
+            problems.push(format!("{label}: the id “{}” is used twice", comment.id));
+        }
+        // (the words are found like the passage of a change that would replace them)
+        let as_change = ChangeOut {
+            id: comment.id.clone(),
+            file: comment.file.clone(),
+            scene: comment.scene.clone(),
+            around_before: comment.around_before.clone(),
+            before: comment.text.clone(),
+            after: String::new(),
+            around_after: comment.around_after.clone(),
+            why: String::new(),
+            title: comment.title.clone(),
+        };
+        if comment.title.is_some() {
+            if let Err(e) = check_comment_title(chapters, &comment, &as_change, project_title) {
+                problems.push(format!("{label}: {e}"));
+            }
+        } else {
+            match find_in_text(chapters, &as_change) {
+                Err(e) => problems.push(format!("{label}: {e}")),
+                Ok(0) => problems.push(format!("{label}: the words are not in the scene “{}” (copy them exactly, without the “*” marks)", scene_title(&comment.scene))),
+                Ok(1) => {}
+                Ok(n) => problems.push(format!("{label}: the words with their surrounding words appear {n} times in the scene: lengthen “around_before” or “around_after”")),
+            }
+        }
+        out.push(comment);
+    }
+    if problems.is_empty() {
+        Ok(out)
+    } else {
+        Err(problems)
+    }
+}
+
 /// The problems of a draft, one line each; empty when it can be deposited.
 pub fn check_draft(draft: &str, chapters: &[ChapterText]) -> Result<Vec<ChangeOut>, Vec<String>> {
     check_draft_for(draft, chapters, None)
@@ -652,8 +796,12 @@ pub fn check_draft(draft: &str, chapters: &[ChapterText]) -> Result<Vec<ChangeOu
 /// The same, knowing the title of the novel (`project.yaml`), which a proposal can be about.
 pub fn check_draft_for(draft: &str, chapters: &[ChapterText], project_title: Option<&str>) -> Result<Vec<ChangeOut>, Vec<String>> {
     let value: Value = serde_yaml::from_str(draft).map_err(|e| vec![format!("the draft is not valid YAML ({e})")])?;
-    let Some(list) = value.get("changes").and_then(Value::as_sequence) else {
-        return Err(vec!["“changes” is missing: the draft must hold the list of changes".into()]);
+    let none = Vec::new();
+    let list = match value.get("changes").and_then(Value::as_sequence) {
+        Some(list) => list,
+        // (a draft that only points things out has no change)
+        None if value.get("changes").is_none_or(Value::is_null) && value.get("comments").and_then(Value::as_sequence).is_some_and(|c| !c.is_empty()) => &none,
+        None => return Err(vec!["“changes” is missing: the draft must hold the list of changes (or of comments)".into()]),
     };
     if list.len() > MAX_CHANGES {
         return Err(vec![format!("more than {MAX_CHANGES} changes in a single batch")]);
@@ -703,6 +851,8 @@ struct BatchOut<'a> {
     created: String,
     request: &'a str,
     changes: &'a [ChangeOut],
+    #[serde(skip_serializing_if = "<[CommentOut]>::is_empty")]
+    comments: &'a [CommentOut],
 }
 
 fn now_iso() -> String {
@@ -886,9 +1036,23 @@ fn cmd_propose(a: &Args) -> i32 {
         Ok(_) => return fail("no chapter (.md) in this folder: is it really a PersonalVision project?"),
         Err(e) => return fail(e.message),
     };
-    let changes = match check_draft_for(&draft, &chapters, project_title(&root).as_deref()) {
-        Ok(c) => c,
-        Err(problems) => {
+    let title = project_title(&root);
+    let checked = check_draft_for(&draft, &chapters, title.as_deref());
+    let taken: Vec<String> = match &checked {
+        Ok(changes) => changes.iter().map(|c| c.id.clone()).collect(),
+        Err(_) => Vec::new(),
+    };
+    let noted = check_comments(&draft, &chapters, title.as_deref(), &taken);
+    let (changes, comments) = match (checked, noted) {
+        (Ok(changes), Ok(comments)) => (changes, comments),
+        (checked, noted) => {
+            // (all the problems at once; a draft that is not YAML says so once)
+            let mut problems = checked.err().unwrap_or_default();
+            for p in noted.err().unwrap_or_default() {
+                if !problems.contains(&p) {
+                    problems.push(p);
+                }
+            }
             println!("Nothing was deposited: {} problem{} to fix in the draft.", problems.len(), if problems.len() == 1 { "" } else { "s" });
             for p in problems {
                 println!("- {p}");
@@ -900,12 +1064,13 @@ fn cmd_propose(a: &Args) -> i32 {
     let stem = format!("{}-{}", Local::now().format("%Y-%m-%d-%H%M"), session);
     let existing: Vec<String> = exchange::read_all(&root).proposals.into_iter().map(|p| p.name).collect();
     let name = (1..).map(|n| if n == 1 { format!("{stem}.yaml") } else { format!("{stem}-{n}.yaml") }).find(|n| !existing.contains(n)).unwrap();
-    let batch = BatchOut { version: 1, session: &session, by: "Claude", created: now_iso(), request: &request, changes: &changes };
+    let batch = BatchOut { version: 1, session: &session, by: "Claude", created: now_iso(), request: &request, changes: &changes, comments: &comments };
     let text = serde_yaml::to_string(&batch).expect("a batch is plain text");
     if let Err(e) = exchange::write(&root, &format!("proposals/{name}"), &text) {
         return fail(e.message);
     }
-    println!("Batch deposited: resources/revisions/proposals/{name} ({} change{}).", changes.len(), if changes.len() == 1 { "" } else { "s" });
+    let plural = |n: usize| if n == 1 { "" } else { "s" };
+    println!("Batch deposited: resources/revisions/proposals/{name} ({} change{}, {} comment{}).", changes.len(), plural(changes.len()), comments.len(), plural(comments.len()));
     0
 }
 
@@ -970,7 +1135,7 @@ fn cmd_check(a: &Args) -> i32 {
 const USAGE: &str = "Usage: personal-vision --cli <command> <project folder> [options]
   lock <project> --task \"…\" [--session ID] [--minutes 10]   sets (or extends) the lock
   ack <project> <session>                                   reads the acknowledgement (code 3: the author has taken back control)
-  propose <project> <draft.yaml> --session ID               checks the draft and deposits the batch (code 2: problems listed)
+  propose <project> <draft.yaml> --session ID               checks the draft (changes and comments) and deposits the batch (code 2: problems listed)
   unlock <project>                                          lifts the lock
   check <project>                                           summary of the project
   word <word>… [--forms] [--synonyms]                       looks words up in the French dictionary of the program (no project needed)";
@@ -1004,6 +1169,37 @@ pub fn try_run() -> Option<i32> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn comments_are_checked_against_the_text_and_deposited() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("01-depart.md"), "# Chapitre 1 – Le départ\n\n## -1- Le port\n\nAldric avait vingt ans.[^n1]\n\n[^n1]: Le port fut bâti en 1612.\n").unwrap();
+        let chapters = super::read_chapters(dir.path()).unwrap();
+        let entry = |text: &str| format!("comments:\n  - id: d1\n    file: 01-depart.md\n    scene: \"-1- Le port\"\n    text: \"{text}\"\n    body: \"À vérifier.\"\n");
+        // a draft with comments only is accepted, in the text and in a footnote
+        for words in ["vingt ans", "1612"] {
+            assert!(super::check_draft_for(&entry(words), &chapters, None).unwrap().is_empty());
+            assert_eq!(super::check_comments(&entry(words), &chapters, None, &[]).unwrap().len(), 1);
+        }
+        assert!(super::check_comments(&entry("trente ans"), &chapters, None, &[]).unwrap_err()[0].contains("not in the scene"));
+        assert!(super::check_comments(&entry("vingt ans"), &chapters, None, &["d1".to_string()]).unwrap_err()[0].contains("used twice"));
+        assert!(super::check_comments(&entry(""), &chapters, None, &[]).unwrap_err()[0].contains("“text” is missing"));
+        // on a title: the whole one, or words that are in it
+        let title = |words: &str| format!("comments:\n  - id: d2\n    file: 01-depart.md\n    scene: \"[chapter]\"\n    title: chapter\n    text: \"{words}\"\n    body: \"?\"\n");
+        assert!(super::check_comments(&title(""), &chapters, None, &[]).is_ok());
+        assert!(super::check_comments(&title("départ"), &chapters, None, &[]).is_ok());
+        assert!(super::check_comments(&title("retour"), &chapters, None, &[]).is_err());
+        // an empty draft is still refused
+        assert!(super::check_draft_for("request: x\n", &chapters, None).is_err());
+
+        let path = dir.path().to_string_lossy().into_owned();
+        let draft = dir.path().join("draft.txt");
+        std::fs::write(&draft, entry("vingt ans")).unwrap();
+        let args: Vec<String> = ["propose", &path, &draft.to_string_lossy(), "--session", "ab12"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(super::run(&args), 0);
+        let deposited = &crate::exchange::read_all(dir.path()).proposals[0].text;
+        assert!(deposited.contains("comments:") && deposited.contains("changes: []"), "{deposited}");
+    }
+
     use super::*;
     use tempfile::tempdir;
 

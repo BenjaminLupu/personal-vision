@@ -30,8 +30,22 @@ export type Change = {
   call?: "add" | "remove";
 };
 
+/** Something Claude points out without proposing a correction (a doubt, a repetition): it becomes a comment of the project. `text` is the
+ * commented words, found by the words around them like the passage of a change; with `title`, it is about a title (an empty `text`:
+ * the whole title). */
+export type ClaudeComment = {
+  id: string;
+  file: string;
+  scene: string;
+  aroundBefore: string;
+  text: string;
+  aroundAfter: string;
+  body: string;
+  title?: "chapter" | "scene" | "project";
+};
+
 /** `source`: where the batch comes from when it is not Claude's own work (`word`: the tracked changes of a Word document). */
-export type Batch = { name: string; session: string; by: string; created: string; request: string; changes: Change[]; source?: string };
+export type Batch = { name: string; session: string; by: string; created: string; request: string; changes: Change[]; comments?: ClaudeComment[]; source?: string };
 export type BatchResult = { ok: true; batch: Batch } | { ok: false; name: string; error: string };
 
 export type Decision = "accepted" | "rejected";
@@ -133,6 +147,30 @@ function parseChange(raw: unknown, position: number): Change {
   }
 }
 
+function parseClaudeComment(raw: unknown, position: number): ClaudeComment {
+  const where = t("comment no. {n}", { n: position + 1 });
+  try {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(t("this is not a comment"));
+    const o = raw as Record<string, unknown>;
+    const id = field(o, "id");
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw new Error(t("“id” is missing or holds something other than letters, digits, - and _"));
+    const file = field(o, "file");
+    if (!file.toLowerCase().endsWith(".md") || /[/\\]/.test(file)) throw new Error(t("“file” must be a chapter file name (.md)"));
+    const scene = field(o, "scene");
+    if (!scene.trim()) throw new Error(t("“scene” is missing"));
+    const comment: ClaudeComment = { id, file, scene, aroundBefore: field(o, "around_before"), text: field(o, "text"), aroundAfter: field(o, "around_after"), body: field(o, "body").trim() };
+    if (o.title === "chapter" || o.title === "scene" || o.title === "project") comment.title = o.title;
+    if (!comment.body) throw new Error(t("“body” is missing"));
+    if (!comment.title && !comment.text) throw new Error(t("“text” is missing: a comment is about some words"));
+    for (const [key, value] of Object.entries({ around_before: comment.aroundBefore, text: comment.text, around_after: comment.aroundAfter, body: comment.body })) {
+      if (value.length > MAX_TEXT) throw new Error(t("“{key}” is too long", { key }));
+    }
+    return comment;
+  } catch (e) {
+    throw new Error(`${where} (${(e as Error).message})`);
+  }
+}
+
 /** A batch of proposals; refused whole, with the reason, when anything in it is wrong. */
 export function parseBatch(name: string, text: string): BatchResult {
   const fail = (error: string): BatchResult => ({ ok: false, name, error });
@@ -145,16 +183,21 @@ export function parseBatch(name: string, text: string): BatchResult {
   if (!value || typeof value !== "object" || Array.isArray(value)) return fail(t("the file does not hold a batch of changes"));
   const o = value as Record<string, unknown>;
   if (o.version !== undefined && o.version !== 1) return fail(t("unknown version {version}", { version: String(o.version) }));
-  if (!Array.isArray(o.changes)) return fail(t("“changes” is missing"));
-  if (o.changes.length > MAX_CHANGES_PER_BATCH) return fail(t("more than {max} changes in a single batch", { max: MAX_CHANGES_PER_BATCH }));
+  if (o.comments !== undefined && o.comments !== null && !Array.isArray(o.comments)) return fail(t("“comments” must be a list"));
+  const rawComments = Array.isArray(o.comments) ? o.comments : [];
+  // (a batch that only points things out has no change to propose)
+  const rawChanges = Array.isArray(o.changes) ? o.changes : rawComments.length && !o.changes ? [] : null;
+  if (!rawChanges) return fail(t("“changes” is missing"));
+  if (rawChanges.length > MAX_CHANGES_PER_BATCH || rawComments.length > MAX_CHANGES_PER_BATCH) return fail(t("more than {max} changes in a single batch", { max: MAX_CHANGES_PER_BATCH }));
   try {
-    const changes = o.changes.map(parseChange);
+    const changes = rawChanges.map(parseChange);
+    const comments = rawComments.map(parseClaudeComment);
     const seen = new Set<string>();
-    for (const c of changes) {
+    for (const c of [...changes, ...comments]) {
       if (seen.has(c.id)) throw new Error(t("the identifier “{id}” is used twice", { id: c.id }));
       seen.add(c.id);
     }
-    return { ok: true, batch: { name, session: str(o.session), by: str(o.by) || "Claude", created: str(o.created), request: str(o.request), changes, ...(str(o.source) ? { source: str(o.source) } : {}) } };
+    return { ok: true, batch: { name, session: str(o.session), by: str(o.by) || "Claude", created: str(o.created), request: str(o.request), changes, ...(comments.length ? { comments } : {}), ...(str(o.source) ? { source: str(o.source) } : {}) } };
   } catch (e) {
     return fail((e as Error).message);
   }
@@ -190,9 +233,17 @@ export function parseEdits(text: string | null | undefined): Record<string, stri
   return out;
 }
 
-export const serializeDecisions = (decisions: Decisions, handled: Iterable<string> = [], edits: Record<string, string> = {}): string => {
+/** The comments of Claude (by key `lot/id`) that were made into comments of the project: one that the author deletes afterwards does not
+ * come back while its batch is still there. */
+export function parseNoted(text: string | null | undefined): string[] {
+  const o = read(text);
+  return o && Array.isArray(o.noted) ? o.noted.filter((x): x is string => typeof x === "string") : [];
+}
+
+export const serializeDecisions = (decisions: Decisions, handled: Iterable<string> = [], edits: Record<string, string> = {}, noted: Iterable<string> = []): string => {
   const word = [...handled];
-  return stringify({ version: 1, decided: decisions, ...(word.length ? { word } : {}), ...(Object.keys(edits).length ? { edits } : {}) });
+  const done = [...noted];
+  return stringify({ version: 1, decided: decisions, ...(word.length ? { word } : {}), ...(Object.keys(edits).length ? { edits } : {}), ...(done.length ? { noted: done } : {}) });
 };
 
 /** A batch as the file that holds it (written by the application itself, for the tracked changes of a Word document). */

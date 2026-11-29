@@ -112,6 +112,30 @@ A change of a **title** has a `title` key (`scene`, `chapter`, `project`) and no
     why: "…"
 ```
 
+## Comments (doubts and repetitions)
+
+A batch, and a draft, may hold a list `comments` beside `changes` (which is `[]` when there is nothing to propose). PersonalVision makes each one a comment of the project, signed by the `by` of the batch, once; a batch that only holds comments is then archived. What to comment is in SKILL.md.
+
+```yaml
+changes: []
+comments:
+  - id: d1                               # unique in the batch, different from the ids of the changes
+    file: 02-la-traversee.md
+    scene: "-4- La tempête"
+    around_before: "Aldric, "
+    text: "vingt ans"                    # the commented words, copied exactly, without the "*" marks
+    around_after: " à peine"
+    body: "Au chapitre 1 (scène « Le port »), il dit en avoir trente. Lequel est juste ?"
+  - id: d2                               # on a title: `text` empty = the whole title, else words of it
+    file: 02-la-traversee.md
+    scene: "[chapter]"
+    title: chapter
+    text: ""
+    body: "…"
+```
+
+Validation rules: `id`, `file`, `scene` as for a change; `body` not empty (several paragraphs are allowed); `text` not empty (except for a whole title), within one paragraph; `around_before + text + around_after` found **exactly once** in the scene, its footnotes included (no `note` key to give); each field at most 2000 characters; at most 500 comments.
+
 ## The dictionary (the `word` command)
 
 ```
@@ -125,7 +149,7 @@ Tags of the forms: `verb`, `noun`, `adjective`, `adverb`, `proper noun`, `pronou
 
 ## The draft (for the `propose` command)
 
-The same format as the batch, but only `request` and `changes`; the command adds the version, the session, the date and the file name.
+The same format as the batch, but only `request`, `changes` and, when there are some, `comments`; the command adds the version, the session, the date and the file name.
 
 ```yaml
 request: "Relis le chapitre 2 et allège le style"
@@ -141,6 +165,8 @@ changes:
 ```
 
 ## comments.yaml (read only)
+
+**You never write this file**, even for your own comments: they go in your batch (see "Comments" above).
 
 The comments left on the text, by the author or by others, in `resources/comments.yaml`. **You never write it.** A comment can be on a passage of a scene or of a footnote, on words of a title or on a whole title.
 

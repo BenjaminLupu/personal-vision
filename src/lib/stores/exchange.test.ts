@@ -8,7 +8,8 @@ const files = vi.hoisted(() => ({
   proposals: [] as { name: string; text: string }[],
   archived: [] as string[],
   writes: [] as { name: string; text: string }[],
-  readOnly: [] as { names: string[]; readonly: boolean }[]
+  readOnly: [] as { names: string[]; readonly: boolean }[],
+  comments: null as string | null
 }));
 vi.mock("$lib/project/api", () => ({
   inTauri: () => true,
@@ -21,10 +22,13 @@ vi.mock("$lib/project/api", () => ({
   },
   archiveBatch: async (name: string) => void files.archived.push(name),
   setChaptersReadOnly: async (names: string[], readonly: boolean) => void files.readOnly.push({ names, readonly }),
-  sweepLock: async () => false
+  sweepLock: async () => false,
+  readComments: async () => files.comments,
+  writeComments: async (text: string) => void (files.comments = text)
 }));
 
 import { exchange } from "./exchange.svelte";
+import { comments } from "./comments.svelte";
 import { doc, type Chapter } from "./document.svelte";
 import { DEFAULT_NUMBERING } from "$lib/project/styles";
 
@@ -250,3 +254,73 @@ describe("proposals", () => {
     expect(text()[0]).toBe("Tout est réécrit.");
   });
 });
+
+describe("what Claude points out becomes comments of the project", () => {
+  const NOTES = `version: 1
+by: Claude
+created: 2026-10-03T14:05:00+02:00
+changes: []
+comments:
+  - id: d1
+    file: 01-la-traversee.md
+    scene: "-1- La tempête"
+    text: "serra la barre"
+    body: "« serra » est déjà plus haut."
+`;
+  const WITH_CHANGE = NOTES.replace(
+    "changes: []\n",
+    'changes:\n  - id: c1\n    file: 01-la-traversee.md\n    scene: "-1- La tempête"\n    around_before: "montaient "\n    before: "déjà "\n    after: ""\n    around_after: "plus haut"\n'
+  );
+  const open = async (batch = NOTES, existing: string | null = null) => {
+    files.proposals = [{ name: "n.yaml", text: batch }];
+    files.comments = existing;
+    comments.reset();
+    await exchange.refresh();
+  };
+
+  it("waits until the comments of the project are read, so as not to write over them", async () => {
+    await open(NOTES, "version: 1\ncomments: []\n");
+    expect(files.comments).toBe("version: 1\ncomments: []\n");
+    expect(files.archived).toEqual([]); // (the batch is not put away before its comments are made)
+    await comments.load();
+    await exchange.takeComments();
+    expect(comments.list.map((c) => [c.by, c.body, c.anchor.text])).toEqual([["Claude", "« serra » est déjà plus haut.", "serra la barre"]]);
+    expect(files.comments).toContain("serra la barre");
+    expect(files.archived).toEqual(["n.yaml"]);
+  });
+
+  it("makes each one once: a comment the author deletes does not come back", async () => {
+    await open(WITH_CHANGE); // (a change that is still waiting keeps the batch in its place)
+    await comments.load();
+    await exchange.refresh();
+    await exchange.refresh();
+    expect(comments.list).toHaveLength(1);
+    expect(files.archived).toEqual([]);
+    comments.remove(comments.list[0].id);
+    await exchange.refresh();
+    expect(comments.list).toHaveLength(0);
+    expect(files.decisions).toContain("n/d1");
+  });
+
+  it("waits while Claude works", async () => {
+    files.lock = lockText();
+    await open();
+    await comments.load();
+    await exchange.takeComments();
+    expect(comments.list).toHaveLength(0);
+    files.lock = null;
+    await exchange.refresh();
+    expect(comments.list).toHaveLength(1);
+  });
+
+  it("adds nothing when a comment of the project cannot be read (writing the file would lose it)", async () => {
+    const broken = "version: 1\ncomments:\n  - id: abc\n";
+    await open(NOTES, broken);
+    await comments.load();
+    expect(comments.problems.length).toBeGreaterThan(0);
+    await exchange.takeComments();
+    expect(files.comments).toBe(broken);
+    expect(files.archived).toEqual([]);
+  });
+});
+
