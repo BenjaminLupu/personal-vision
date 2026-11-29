@@ -1,8 +1,8 @@
 # PersonalVision — release notes
 
-## Next build
+## 0.5.5 — test build (29 November 2026)
 
-Not compiled yet. Its news is that **Claude's lock is no longer lifted while Claude is still working**, in particular when the PersonalVision skill is used together with a proofreading skill of your own.
+Twenty-first test build of the portable program, delivered as **`PersonalVision - 0.5.5.exe`** (Windows). Its news is that **Claude keeps its lock until all its work is done**, in particular when the PersonalVision skill is used together with a proofreading skill of your own. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
 
 ### What's new since 0.5.4
 
@@ -13,9 +13,11 @@ Not compiled yet. Its news is that **Claude's lock is no longer lifted while Cla
 
 ### Good to know
 
-- **The skill has changed**: save it again from the Claude tab of this version and import it again in Claude Desktop (if "Replace" fails there, delete the old skill first). The 30 minutes and the refusal without a lock also need this version of the program: the skill runs the last PersonalVision that was started.
+- **The skill has changed**: save it again from the Claude tab of this version and import it again in Claude Desktop (if "Replace" fails there, delete the old skill first). The 30 minutes and the refusal without a lock also need this version of the program. The skill runs the last PersonalVision that was started: **start 0.5.5 before asking Claude to work**, and do not start an older version (or a development one) meanwhile.
 - **The program cannot stop Claude from lifting its lock too early**: what prevents it is the instruction in the skill. The refusal only catches it when Claude comes to deposit.
-- **Nothing changes in the files of a project**.
+- **Nothing changes in the files of a project**: a project made or used with 0.5.4 opens as it is.
+- There is no macOS build of 0.5.5 (the last one is that of 0.5.0).
+- The limits listed under 0.1.1 to 0.5.4 still apply, except those that were lifted.
 
 ## 0.5.4 — test build (29 November 2026)
 
