@@ -1,5 +1,22 @@
 # PersonalVision — release notes
 
+## Next build
+
+Not compiled yet. Its news is that **Claude's lock is no longer lifted while Claude is still working**, in particular when the PersonalVision skill is used together with a proofreading skill of your own.
+
+### What's new since 0.5.4
+
+- **The lock covers your whole request.** The skill now says that the text stays read-only until Claude has finished all of its work on the project: every pass, every chapter, and the steps of any other skill it uses on it. Lifting the lock is the very last thing it does before its report.
+- **No proposals without the lock.** The command built into the program now deposits nothing if the lock is not held (lifted, run out, or held by another session): Claude has to set it again and read the chapters again first. Each deposit pushes the lock back.
+- **The lock lasts 30 minutes** instead of 10, from each time it is set, extended, or used to deposit. If Claude stops without lifting it, the text may stay read-only that long; **Take back control** still works at any time.
+- **The skill file has a clean header** (valid, with a short description), and the Claude tab gives the import steps with the new menus of Claude Desktop.
+
+### Good to know
+
+- **The skill has changed**: save it again from the Claude tab of this version and import it again in Claude Desktop (if "Replace" fails there, delete the old skill first). The 30 minutes and the refusal without a lock also need this version of the program: the skill runs the last PersonalVision that was started.
+- **The program cannot stop Claude from lifting its lock too early**: what prevents it is the instruction in the skill. The refusal only catches it when Claude comes to deposit.
+- **Nothing changes in the files of a project**.
+
 ## 0.5.4 — test build (29 November 2026)
 
 Twentieth test build of the portable program, delivered as **`PersonalVision - 0.5.4.exe`** (Windows). Its news is that **Claude points out its doubts and the repetitions as comments**. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.

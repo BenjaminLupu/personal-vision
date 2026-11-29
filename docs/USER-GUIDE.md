@@ -1,6 +1,6 @@
 # PersonalVision — User Guide
 
-**Version described: 0.5.1 (test build, Windows).**
+**Version described: 0.5.4 (test build, Windows), with the changes listed under "Next build" in the [release notes](../RELEASE-NOTES.md).**
 
 PersonalVision is a light, portable writing program for long texts. This is an experiment to build writing software that aligns with how I currently use Word, OneDrive, and Claude.
 
@@ -30,7 +30,7 @@ PersonalVision is a light, portable writing program for long texts. This is an e
 
 ### 1.1 Starting PersonalVision
 
-- **There is nothing to install.** PersonalVision is a single file, `PersonalVision - 0.5.1.exe`. Put it anywhere (a folder, a USB stick, OneDrive) and double-click it. It needs the "WebView2" component of Windows, which is built into Windows 11 (on an old Windows 10, it may have to be added from Microsoft's website).
+- **There is nothing to install.** PersonalVision is a single file, `PersonalVision - 0.5.4.exe`. Put it anywhere (a folder, a USB stick, OneDrive) and double-click it. It needs the "WebView2" component of Windows, which is built into Windows 11 (on an old Windows 10, it may have to be added from Microsoft's website).
 - **It never needs the internet.** It has no account, no sign-in, and sends nothing anywhere. (Claude Desktop, the assistant you can use alongside it, is a separate program with its own connection; see [section 5.3](#53-working-with-claude).)
 - **A project is a folder.** The first time you start the program, nothing is open:
 
@@ -87,7 +87,7 @@ PersonalVision draws its own title bar. From left to right:
 | **Tabs**                          | Show or hide each tab of the right panel individually (the way to bring back a tab you closed).                                |
 | **Go to the marker** (Ctrl+Alt+R) | Takes the page to your "where I am" marker ([section 8.2](#82-the-marker-where-i-am)). Grey if you have no marker.             |
 | **Settings**                      | Your name and the language of the interface ([section 9.1](#91-settings-this-computer)).                                       |
-| *Version 0.5.1*                   | At the foot of the menu.                                                                                                       |
+| *Version 0.5.4*                   | At the foot of the menu.                                                                                                       |
 
 The menu closes by itself shortly after the pointer leaves it, or when you press Esc or click elsewhere.
 
@@ -440,14 +440,16 @@ Claude is the AI assistant from Anthropic. PersonalVision does not contain it, h
 *Figure 17 — The Claude tab: state, project folder, and the skill to import into Claude Desktop.*
 
 1. In the **Claude** tab, click **Save the skill for Claude Desktop…** and save the file `personalvision-skill.zip`.
-2. In Claude Desktop, go to **Settings › Features › Skills** and import that file.
+2. In Claude Desktop, go to **Customize › Skills**, click **+ › Create skill › Upload a skill** and choose that file. Code execution must be on (**Settings › Capabilities**, "Create and edit files"). These are the names given by Anthropic's help pages when this guide was written; they may change.
 3. Open your project in PersonalVision, and ask Claude what you like in Claude Desktop.
 
-**Re-import the skill after an update of PersonalVision that changes it** (the release notes say so; the tab reminds you). PersonalVision cannot tell whether the skill is already installed.
+**Re-import the skill after an update of PersonalVision that changes it** (the release notes say so; the tab reminds you). PersonalVision cannot tell whether the skill is already installed. If replacing the old one fails in Claude Desktop, delete it first (click the skill, turn it off, then **… › Delete**) and upload the new file; keep only one PersonalVision skill.
 
 **Telling Claude which project.** PersonalVision does not tell Claude which project is open. Click **Copy the folder** in the Claude tab and paste the folder path in your request: for example *"Project folder: C:\Novels\the-salt-road — read chapter 2 again and lighten the style."* The skill works in your language: Claude answers in the language you write to it and respects the language and typography of your manuscript.
 
-**While Claude works, your text is read-only.** A blue banner appears over the page — "Claude is working on your text — *task*" — with a **Take back control** button. The title bar says "Read-only", and the Claude tab (if you have shown it) shows what Claude is doing, since when, and when the lock would expire (10 minutes at most, extended as Claude goes on). You can still read, scroll, navigate, search and zoom; you cannot type, restructure, format, replace or accept proposals. The chapter files themselves are set to read-only by Windows during that time, as a safety net. If you click **Take back control** (after a confirmation), Claude is told and stops; what it has already proposed is kept. If you close the window or open another project while Claude works, you are warned.
+**While Claude works, your text is read-only.** A blue banner appears over the page — "Claude is working on your text — *task*" — with a **Take back control** button. The title bar says "Read-only", and the Claude tab (if you have shown it) shows what Claude is doing, since when, and when the lock would expire (30 minutes after it was last set or extended; Claude extends it as it goes on). You can still read, scroll, navigate, search and zoom; you cannot type, restructure, format, replace or accept proposals. The chapter files themselves are set to read-only by Windows during that time, as a safety net. If you click **Take back control** (after a confirmation), Claude is told and stops; what it has already proposed is kept. If you close the window or open another project while Claude works, you are warned.
+
+**The lock lasts as long as the work.** Claude keeps it until it has finished everything you asked for on this project, including the steps of **another skill of yours** used along with PersonalVision's (a proofreading skill, for instance): every pass and every chapter. It may leave several groups of proposals on the way. If its lock has run out or has been lifted, PersonalVision's command refuses its proposals: it must set the lock again and read your text again first. The program cannot force Claude to keep the lock; if the banner disappears while you can see that Claude is still working on the project, wait for it to finish before changing the text.
 
 ![The page while Claude works: banner, Read-only in the title bar, and the Claude tab](images/claude-working.png)
 
@@ -768,7 +770,7 @@ Claude and PersonalVision never talk to each other directly; they leave small fi
 
 | File                          | Written by                                               | Purpose                                                                                                                                                                                                                                                                                      |
 | ----------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lock.yaml`                   | Claude                                                   | "I am working on the text": task, start time, expiry (10 minutes, pushed back at each step).                                                                                                                                                                                                 |
+| `lock.yaml`                   | Claude                                                   | "I am working on the text": task, start time, expiry (30 minutes, pushed back at each step and each deposit). Lifted only when all the work is done.                                                                                                                                                                                                 |
 | `lock-ack.yaml`               | PersonalVision                                           | "Received" — or "revoked" if you took back control.                                                                                                                                                                                                                                          |
 | `proposals/DATE-session.yaml` | Claude, a Word import, or PersonalVision (your own mode) | A group of proposals. Each replaces a short passage by another in one paragraph of one scene (an epigraph is named `[epigraph]`, `[epigraph 2]` for the second one of a file, and the text of a text without scenes `[text]`); the passage is found again by the words around it, and must be found *exactly once*, or the proposal is "no longer applying". A group that is invalid is rejected as a whole, with the reason. A group of Claude may also hold its **comments** (doubts, repetitions): PersonalVision makes them comments of the project, once each, when Claude has finished. |
 | `decisions.yaml`              | PersonalVision                                           | What you accepted or refused, your corrections of the green text, and the comments of Claude already added; fully dealt-with groups move to `archive/`.                                                                                                                                                                                                                    |
@@ -778,15 +780,15 @@ A stale lock (Claude interrupted, computer switched off) is ignored once its exp
 **The command line.** The skill uses a command built into the program, when it can find it, so that Claude does not have to write these files by hand and learns of a mistake in a draft before you see it:
 
 ```
-"PersonalVision - 0.5.1.exe" --cli lock    <project> --task "…" [--session ID] [--minutes 10]
-"PersonalVision - 0.5.1.exe" --cli ack     <project> <session>
-"PersonalVision - 0.5.1.exe" --cli propose <project> <draft.yaml> --session ID
-"PersonalVision - 0.5.1.exe" --cli unlock  <project>
-"PersonalVision - 0.5.1.exe" --cli check   <project>
-"PersonalVision - 0.5.1.exe" --cli word    <word>… [--forms] [--synonyms]
+"PersonalVision - 0.5.4.exe" --cli lock    <project> --task "…" [--session ID] [--minutes 30]
+"PersonalVision - 0.5.4.exe" --cli ack     <project> <session>
+"PersonalVision - 0.5.4.exe" --cli propose <project> <draft.yaml> --session ID
+"PersonalVision - 0.5.4.exe" --cli unlock  <project>
+"PersonalVision - 0.5.4.exe" --cli check   <project>
+"PersonalVision - 0.5.4.exe" --cli word    <word>… [--forms] [--synonyms]
 ```
 
-- **lock** puts (or extends) the lock; **ack** reads whether you took back control; **propose** checks a draft of proposals and comments against the real text and deposits it only if all of it is correct; **unlock** lifts the lock; **check** prints a summary of the project (scenes per chapter, open and closed comments, whether a lock is set, and how many groups of proposals are waiting); **word** looks words up in the French dictionary of the program ([8.4](#84-the-french-dictionary)), with no project and no lock.
+- **lock** puts (or extends) the lock; **ack** reads whether you took back control; **propose** checks a draft of proposals and comments against the real text and deposits it only if all of it is correct **and the lock of that session is held** (it then pushes the lock back); **unlock** lifts the lock; **check** prints a summary of the project (scenes per chapter, open and closed comments, whether a lock is set, and how many groups of proposals are waiting); **word** looks words up in the French dictionary of the program ([8.4](#84-the-french-dictionary)), with no project and no lock.
 - Exit codes: `0` done · `1` could not be done · `2` the draft has problems (listed, nothing deposited) · `3` you took back control (Claude must stop).
 - No window opens and no extra software (Python, Node…) is needed. You will rarely run these yourself; `check` is handy to see what Claude sees.
 
@@ -867,7 +869,8 @@ PersonalVision is young. What it does not do yet, or does only partly, is listed
 - **Claude's comments** are only as good as its reading: it sees the text you asked it to read (an inconsistency with a chapter it did not read goes unnoticed), and the number and choice of repetitions vary from one time to another. A doubt you **delete** (rather than close) may come back at the next proofreading.
 - Claude **does not know which project is open**: give it the folder ("Copy the folder").
 - Claude has **no memory of your project** from one session to another.
-- The **lock expires after 10 minutes** if Claude stops without lifting it.
+- The **lock expires after 30 minutes** if Claude stops without lifting it (**Take back control** ends it at once).
+- PersonalVision **cannot stop Claude from lifting its lock too early**: the skill tells it not to, and proposals are refused without the lock.
 - Claude can correct the text of a footnote, but does not add, delete or move a footnote.
 - How well Claude follows the skill is only judged in use.
 
@@ -893,7 +896,7 @@ PersonalVision is young. What it does not do yet, or does only partly, is listed
 
 | What you see                                                                    | What it means, and what to do                                                                                                                               |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **The page is read-only; a blue banner says "Claude is working on your text".** | Claude has the lock. Wait for it to finish, or click **Take back control**. If Claude has stopped, the lock disappears by itself within 10 minutes.         |
+| **The page is read-only; a blue banner says "Claude is working on your text".** | Claude has the lock. Wait for it to finish, or click **Take back control**. If Claude has stopped, the lock disappears by itself within 30 minutes.         |
 | **A chapter is greyed in the navigation panel.**                                | The file is "online only" in OneDrive ([7.2](#72-using-personalvision-with-onedrive)). Make it available on this device and reopen the project.             |
 | **"This project is already open in another window."**                           | The project is open in another PersonalVision window on this computer. Close that one, or use it.                                                           |
 | **A window asks "Keep my changes" or "Reload the file".**                       | A chapter changed on disk (usually OneDrive) while you had unsaved typing. Choose which version wins.                                                       |
