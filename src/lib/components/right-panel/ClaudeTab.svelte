@@ -127,10 +127,10 @@
   <div class="actions"><button class="btn primary" onclick={() => void saveSkill()}>{t("Save the skill for Claude Desktop…")}</button></div>
   <ol class="steps">
     <li>{t("Save the file")} <b>personalvision-skill.zip</b>.</li>
-    <li>{t("In Claude Desktop:")} <b>{t("Settings › Features › Skills")}</b>{t(", then import this file.")}</li>
+    <li>{t("In Claude Desktop:")} <b>{t("Customize › Skills › + › Create skill › Upload a skill")}</b>{t(", then choose this file.")}</li>
     <li>{t("Open this project in Claude Desktop and ask what you like.")}</li>
   </ol>
-  <p class="note">{t("If you have already imported the skill and PersonalVision has been updated, save it and import it again.")}</p>
+  <p class="note">{t("If you have already imported the skill and PersonalVision has been updated, save it and import it again. If replacing it fails, delete the old skill first.")}</p>
 </div>
 
 <style>

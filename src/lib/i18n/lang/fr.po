@@ -40,8 +40,8 @@ msgstr "(supprimé)"
 msgid "(translation to come)"
 msgstr "(traduction à venir)"
 
-msgid ", then import this file."
-msgstr ", puis importez ce fichier."
+msgid ", then choose this file."
+msgstr ", puis choisissez ce fichier."
 
 msgid "A batch of proposals from Claude is refused: {error}"
 msgstr "Un lot de propositions de Claude est refusé : {error}"
@@ -344,8 +344,8 @@ msgstr "Masquer le panneau des onglets"
 msgid "If you close now, Claude will not be able to finish: what it has already proposed is kept, but the rest is lost. You will find the project again with the text unchanged."
 msgstr "Si vous fermez maintenant, Claude ne pourra pas finir : ce qu’il a déjà proposé est conservé, mais le reste est perdu. Vous retrouverez le projet avec le texte inchangé."
 
-msgid "If you have already imported the skill and PersonalVision has been updated, save it and import it again."
-msgstr "Si vous avez déjà importé le skill et que PersonalVision a été mis à jour, enregistrez-le et importez-le de nouveau."
+msgid "If you have already imported the skill and PersonalVision has been updated, save it and import it again. If replacing it fails, delete the old skill first."
+msgstr "Si vous avez déjà importé le skill et que PersonalVision a été mis à jour, enregistrez-le et importez-le de nouveau. Si le remplacement échoue, supprimez d’abord l’ancien skill."
 
 msgid "Ignore accents"
 msgstr "Ignorer les accents"
@@ -698,8 +698,8 @@ msgstr "Voir les modifications"
 msgid "Settings"
 msgstr "Réglages"
 
-msgid "Settings › Features › Skills"
-msgstr "Paramètres › Fonctionnalités › Skills"
+msgid "Customize › Skills › + › Create skill › Upload a skill"
+msgstr "Customize › Skills › + › Create skill › Upload a skill"
 
 msgid "several scenes are called “{title}”"
 msgstr "plusieurs scènes s'appellent « {title} »"

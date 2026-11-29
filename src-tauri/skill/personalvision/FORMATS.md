@@ -24,7 +24,7 @@ session: a1f3                        # 4 characters, chosen by you
 by: Claude
 task: Relecture du chapitre 2        # shown to the author in a banner (in the author's language)
 started: 2026-10-03T14:02:11+02:00
-expires: 2026-10-03T14:12:11+02:00   # in 10 minutes; push it back if you will be long
+expires: 2026-10-03T14:32:11+02:00   # in 30 minutes; push it back at each long step, lift it only when all the work is done
 ```
 
 Dates are in ISO 8601 format with the time zone (`date -Iseconds`, `Get-Date -Format o`). A lock whose `expires` has passed is ignored by PersonalVision, which, when it is open, removes the file itself. So, to lift your lock when you have no way to delete a file, **write it again with an `expires` in the past** (the real time now minus a minute) and read it back.

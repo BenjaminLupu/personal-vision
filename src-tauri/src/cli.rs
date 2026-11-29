@@ -18,7 +18,7 @@ use std::time::Duration as Wait;
 
 const MAX_CHANGES: usize = 500;
 const MAX_TEXT: usize = 2000;
-const DEFAULT_MINUTES: i64 = 10;
+const DEFAULT_MINUTES: i64 = 30;
 const ACK_WAIT_SECONDS: u64 = 10;
 /// Stands for the call of a footnote when a passage is looked for (a character of the private use area: it is in no text).
 const CALL_MARK: char = '\u{E000}';
@@ -885,6 +885,17 @@ fn ack_state(root: &Path, session: &str) -> &'static str {
     }
 }
 
+/// The lock of this session, when it is held now (it is there and has not run out): its task and when it was first set.
+fn held_lock(root: &Path, session: &str) -> Option<(String, String)> {
+    let lock = exchange::read_all(root).lock.and_then(|t| yaml_of(&t))?;
+    let text = |key: &str| lock.get(key).and_then(Value::as_str).unwrap_or("").to_string();
+    if text("session") != session {
+        return None;
+    }
+    let expires = chrono::DateTime::parse_from_rfc3339(&text("expires")).ok()?;
+    (expires > Local::now()).then(|| (text("task"), text("started")))
+}
+
 fn random_session() -> String {
     let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos() ^ (d.as_secs() as u32).rotate_left(13));
     format!("{:04x}", n & 0xffff)
@@ -1031,6 +1042,13 @@ fn cmd_propose(a: &Args) -> i32 {
         println!("The author has taken back control: nothing was deposited. Stop.");
         return 3;
     }
+    // proposals are deposited while the text is read-only: without the lock the author may have changed it while Claude worked
+    let Some((task, started)) = held_lock(&root, &session) else {
+        println!("Nothing was deposited: the lock of session {session} is not held (it ran out, or it was lifted, or --session is missing).");
+        println!("Set it again (lock <project> --task \"…\" --session {session}), read the chapters again (the text may have changed), then run propose.");
+        println!("Lift it only when all the work on this project is finished.");
+        return 1;
+    };
     let chapters = match read_chapters(&root) {
         Ok(c) if !c.is_empty() => c,
         Ok(_) => return fail("no chapter (.md) in this folder: is it really a PersonalVision project?"),
@@ -1071,6 +1089,10 @@ fn cmd_propose(a: &Args) -> i32 {
     }
     let plural = |n: usize| if n == 1 { "" } else { "s" };
     println!("Batch deposited: resources/revisions/proposals/{name} ({} change{}, {} comment{}).", changes.len(), plural(changes.len()), comments.len(), plural(comments.len()));
+    // (the work goes on until `unlock`: the deposit pushes the lock back; if that fails, it simply ends sooner)
+    if exchange::write(&root, "lock.yaml", &lock_text(&session, &task, &started, DEFAULT_MINUTES)).is_ok() {
+        println!("The text stays read-only (lock pushed back {DEFAULT_MINUTES} minutes). Lift it with unlock only when ALL the work on this project is finished.");
+    }
     0
 }
 
@@ -1133,9 +1155,9 @@ fn cmd_check(a: &Args) -> i32 {
 }
 
 const USAGE: &str = "Usage: personal-vision --cli <command> <project folder> [options]
-  lock <project> --task \"…\" [--session ID] [--minutes 10]   sets (or extends) the lock
+  lock <project> --task \"…\" [--session ID] [--minutes 30]   sets (or extends) the lock
   ack <project> <session>                                   reads the acknowledgement (code 3: the author has taken back control)
-  propose <project> <draft.yaml> --session ID               checks the draft (changes and comments) and deposits the batch (code 2: problems listed)
+  propose <project> <draft.yaml> --session ID               checks the draft (changes and comments) and deposits the batch, the lock being held (code 2: problems listed)
   unlock <project>                                          lifts the lock
   check <project>                                           summary of the project
   word <word>… [--forms] [--synonyms]                       looks words up in the French dictionary of the program (no project needed)";
@@ -1195,6 +1217,7 @@ mod tests {
         let draft = dir.path().join("draft.txt");
         std::fs::write(&draft, entry("vingt ans")).unwrap();
         let args: Vec<String> = ["propose", &path, &draft.to_string_lossy(), "--session", "ab12"].iter().map(|s| s.to_string()).collect();
+        hold(dir.path(), "ab12", 30);
         assert_eq!(super::run(&args), 0);
         let deposited = &crate::exchange::read_all(dir.path()).proposals[0].text;
         assert!(deposited.contains("comments:") && deposited.contains("changes: []"), "{deposited}");
@@ -1317,6 +1340,11 @@ comments:
         let across = check_draft(&draft("non sans", "Il dit ", " regarder"), &chapters).unwrap_err();
         assert!(across[0].contains("call of a footnote"), "{across:?}");
         assert!(check_draft(&draft("regarder", "dit non sans ", "."), &chapters).is_ok()); // (the words around may cross it)
+    }
+
+    /// Writes the lock as `lock` does, without waiting for the answer of an application that is not there.
+    fn hold(root: &std::path::Path, session: &str, minutes: i64) {
+        crate::exchange::write(root, "lock.yaml", &super::lock_text(session, "Relecture", "2026-10-03T14:00:00+02:00", minutes)).unwrap();
     }
 
     fn project() -> tempfile::TempDir {
@@ -1514,6 +1542,41 @@ Il y avait une fote ici.
     }
 
     #[test]
+    fn nothing_is_deposited_without_the_lock_and_a_deposit_pushes_it_back() {
+        let dir = project();
+        let path = dir.path().to_string_lossy().into_owned();
+        let draft = dir.path().join("draft.yaml");
+        fs::write(&draft, change("    around_before: \"comme \"\n    before: \"une bête\"\n    after: \"un animal\"\n")).unwrap();
+        let propose = |session: &[&str]| {
+            let mut v = vec!["propose".to_string(), path.clone(), draft.to_string_lossy().into_owned()];
+            v.extend(session.iter().map(|s| s.to_string()));
+            run(&v)
+        };
+
+        // no lock at all (never set, or lifted too early)
+        assert_eq!(propose(&["--session", "ab12"]), 1);
+        // the lock of another session
+        hold(dir.path(), "cd34", 30);
+        assert_eq!(propose(&["--session", "ab12"]), 1);
+        assert_eq!(propose(&[]), 1, "without --session there is no lock of its own");
+        // a lock that ran out
+        hold(dir.path(), "ab12", -1);
+        assert_eq!(propose(&["--session", "ab12"]), 1);
+        assert!(exchange::read_all(dir.path()).proposals.is_empty());
+
+        // held: deposited, and the lock (same session, same start) goes on for the whole duration
+        hold(dir.path(), "ab12", 2);
+        assert_eq!(propose(&["--session", "ab12"]), 0);
+        assert_eq!(exchange::read_all(dir.path()).proposals.len(), 1);
+        let lock: serde_yaml::Value = serde_yaml::from_str(&exchange::read_all(dir.path()).lock.unwrap()).unwrap();
+        let text = |key: &str| lock.get(key).and_then(serde_yaml::Value::as_str).unwrap().to_string();
+        assert_eq!((text("session"), text("task")), ("ab12".to_string(), "Relecture".to_string()));
+        assert_eq!(text("started"), "2026-10-03T14:00:00+02:00");
+        let left = chrono::DateTime::parse_from_rfc3339(&text("expires")).unwrap().signed_duration_since(chrono::Local::now());
+        assert!(left.num_minutes() >= super::DEFAULT_MINUTES - 1, "{left}");
+    }
+
+    #[test]
     fn a_good_draft_is_deposited_as_a_batch_the_interface_reads() {
         let dir = project();
         let path = dir.path().to_string_lossy().into_owned();
@@ -1524,6 +1587,7 @@ Il y avait une fote ici.
             v.extend(extra.iter().map(|s| s.to_string()));
             run(&v)
         };
+        hold(dir.path(), "ab12", 30);
         assert_eq!(go(&["--session", "ab12"]), 0);
         assert_eq!(go(&["--session", "ab12"]), 0, "a second batch in the same minute gets its own name");
         let batches = exchange::read_all(dir.path()).proposals;

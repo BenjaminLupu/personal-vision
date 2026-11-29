@@ -1,6 +1,6 @@
 //! The skill that teaches Claude to work on a PersonalVision project (see PROTOCOLE-IA.md). Its files
 //! live in `src-tauri/skill/personalvision/` and are built into the application, which hands them over
-//! as a zip to import in Claude Desktop (Paramètres › Fonctionnalités › Skills).
+//! as a zip to import in Claude Desktop (Customize › Skills).
 
 use crate::error::AppError;
 use std::fs;
@@ -66,6 +66,7 @@ mod tests {
         assert!(skill.contains("Never write in `resources/comments.yaml`"));
         assert!(skill.contains("never answer, change, close or delete a comment"));
         assert!(skill.contains("nothing in `resources/comments.yaml`"));
+        assert!(skill.contains("## The lock covers the whole request"));
         assert!(formats.contains("## Comments (doubts and repetitions)"));
         assert!(formats.contains("## comments.yaml (read only)"));
     }
@@ -78,8 +79,14 @@ mod tests {
     }
 
     #[test]
-    fn the_description_fits_the_limit() {
-        let description = FILES[0].1.lines().find(|l| l.starts_with("description:")).unwrap();
-        assert!(description.len() - "description: ".len() <= 1024);
+    fn the_header_is_valid_yaml_and_the_description_fits_the_limit() {
+        // Claude Desktop reads the header with a YAML reader, and takes 200 characters of description at most
+        let text = FILES[0].1.replace('\r', "");
+        let header = text.strip_prefix("---\n").and_then(|t| t.split_once("\n---\n")).unwrap().0;
+        let header: serde_yaml::Value = serde_yaml::from_str(header).expect("the header of the skill is YAML");
+        assert_eq!(header.get("name").and_then(serde_yaml::Value::as_str), Some(FOLDER));
+        let description = header.get("description").and_then(serde_yaml::Value::as_str).unwrap();
+        assert!(description.chars().count() <= 200, "{} characters", description.chars().count());
+        assert!(!description.contains(['<', '>']));
     }
 }

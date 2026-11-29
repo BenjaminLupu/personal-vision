@@ -1,6 +1,6 @@
 ---
 name: personalvision
-description: Work on a PersonalVision novel project (a folder holding chapters NN-title.md and a resources/ folder): proofread, correct, tighten, harmonise, or more generally propose changes to the text. Claude never edits the chapters itself: it deposits proposals that the author accepts or refuses one by one in PersonalVision. It also points out doubts (inconsistencies, uncertain language) and repetitions as comments signed Claude, and reads the comments already on the text; it never writes the comments file itself. Works in the author's language. / Travailler sur un roman PersonalVision : relire, corriger, harmoniser, proposer des modifications, signaler en commentaires les doutes et les répétitions ; l'auteur valide les propositions une à une.
+description: "PersonalVision novel: proofread, correct, propose changes, comment doubts and repetitions. Roman : relire, corriger, proposer, signaler doutes et répétitions, sans jamais modifier les chapitres."
 ---
 
 # Working on a PersonalVision project
@@ -44,29 +44,39 @@ Commands (the project folder is always the first argument). The commands print t
 
 | Command | Effect |
 |---|---|
-| `PV --cli lock <project> --task "…" [--session ID] [--minutes 10]` | Sets the lock (or extends it with `--session`). Prints the session id, waits up to 10 seconds for PersonalVision to answer and says `ack: locked / revoked / none`. |
+| `PV --cli lock <project> --task "…" [--session ID] [--minutes 30]` | Sets the lock (or extends it with `--session`). Prints the session id, waits up to 10 seconds for PersonalVision to answer and says `ack: locked / revoked / none`. |
 | `PV --cli ack <project> <session>` | Reads PersonalVision's answer again. |
-| `PV --cli propose <project> <draft.yaml> --session ID` | Checks the draft against the real text and, **if everything is right**, deposits the batch. Otherwise lists the problems and deposits nothing. |
+| `PV --cli propose <project> <draft.yaml> --session ID` | **The lock must be held.** Checks the draft against the real text and, **if everything is right**, deposits the batch and pushes the lock back. Otherwise lists the problems and deposits nothing. |
 | `PV --cli unlock <project>` | Lifts the lock. |
 | `PV --cli check <project>` | Summary of the project (chapters, scenes, batches waiting). |
 | `PV --cli word <word>… [--forms] [--synonyms]` | Looks words up in the **French dictionary** of the program (see "The French dictionary"). No project, no lock. |
 
 Exit codes: `0` done; `1` impossible (error message); `2` draft to correct (the problems are listed: fix them and run again); **`3` the author has taken back control: stop at once**, depositing nothing.
 
+## The lock covers the whole request
+
+The lock is what keeps the author from changing the text while you work on it. **It lasts until your work on the project is completely finished, not until your first deposit.**
+
+- **With another skill** (a correction or style skill, a checklist, a house guide…): its steps, passes, rereadings and checks are **part of this work**. Set the lock **before** you apply it to the project, and keep it while you do. Whatever that other skill says about its output (a Word file, a report, tracked changes), on a PersonalVision project what changes the text goes into proposals, through this procedure, and what it only points out goes into comments or into your answer.
+- **`unlock` is the very last thing you do on the project**, just before your report. Before running it, ask yourself: is there any pass, chapter, check, other skill or second batch left? If so, do not unlock yet. Never unlock between two passes or two chapters.
+- **Push the lock back** (`lock` again with the same `--session`, and a `--task` that says what you are doing now) **at the start of each long step**: each chapter, each pass, before applying another skill. It lasts 30 minutes.
+- You may **deposit several batches** under the same lock (one per chapter or per pass, say); each deposit pushes it back.
+- **`propose` refuses to deposit when the lock is not held.** If that happens, set the lock again with the same `--session`, **read the chapters again** (the author may have changed them meanwhile), check your proposals against them, then deposit. If you had already lifted it and want to do more, set it again **first**, before reading.
+
 ## Procedure
 
 Do these steps in order. **The lock is set right away, as soon as you have identified the project and before opening or reading any chapter**: it tells the author, in PersonalVision, that you are at work, and it stops the text from changing under your eyes while you read it. Do not start by reading or analysing, then set the lock when you come to write your proposals.
 
-1. **Set the lock** (`lock`) as soon as the project folder is known (see "Recognising the project"). It tells PersonalVision to make the text read-only while you work. For `--task`, describe what you are doing in one sentence, even a vague one ("Reading the project"), in the author's language; you will make it precise afterwards. Note the session id printed. By hand: write `resources/revisions/lock.yaml` (template in FORMATS.md), with the real time given by `date -Iseconds` or `Get-Date -Format o`, an expiry 10 minutes ahead, and wait up to 10 seconds for `lock-ack.yaml`.
+1. **Set the lock** (`lock`) as soon as the project folder is known (see "Recognising the project"). It tells PersonalVision to make the text read-only while you work. For `--task`, describe what you are doing in one sentence, even a vague one ("Reading the project"), in the author's language; you will make it precise afterwards. Note the session id printed. By hand: write `resources/revisions/lock.yaml` (template in FORMATS.md), with the real time given by `date -Iseconds` or `Get-Date -Format o`, an expiry 30 minutes ahead, and wait up to 10 seconds for `lock-ack.yaml`.
    - `ack: locked`: carry on. `ack: none`: the application is closed, nobody can change the text, carry on.
    - `ack: revoked` (code 3): the author has taken back control. **Stop**, lift the lock, tell them.
-2. **Read and analyse**: decide from the author's request what you read (one scene, one chapter, the whole novel, and the comments), read it and prepare your proposals (see "Writing a proposal") and, when they apply, your comments (see "Doubts and repetitions"). When you know exactly what you are doing, **make the task precise** by running `lock` again with the same `--session` and a new `--task` ("Proofreading chapter 2"): the author sees it in the banner. If the work is long, **extend the lock** the same way before 8 minutes are up.
+2. **Read and analyse**: decide from the author's request what you read (one scene, one chapter, the whole novel, and the comments), read it and prepare your proposals (see "Writing a proposal") and, when they apply, your comments (see "Doubts and repetitions"). When you know exactly what you are doing, **make the task precise** by running `lock` again with the same `--session` and a new `--task` ("Proofreading chapter 2"): the author sees it in the banner. **Extend the lock** the same way at the start of each long step (see "The lock covers the whole request").
 3. **Write the draft**: a YAML file holding `request` (the author's request in one sentence), `changes` (the list of proposals; `[]` when you only have comments) and, when you have some, `comments` (the doubts and repetitions), in the format of FORMATS.md. Put it in the system's temporary folder, **not in the project**, and delete it afterwards.
-4. **Deposit** with `propose`. If it answers code 2, read the problems, correct the draft (often: lengthen the words around, or copy a passage exactly as it is) and run it again. Code 3: stop. By hand: write the batch in `resources/revisions/proposals/YYYY-MM-DD-HHMM-<session>.yaml` under a hidden name `.NAME.yaml.tmp`, **then rename it** (`mv` or `Move-Item`), after reading `lock-ack.yaml` again.
-5. **Lift the lock**. **Always** do it, even if something failed or you have nothing to propose.
+4. **Deposit** with `propose`. If it answers code 2, read the problems, correct the draft (often: lengthen the words around, or copy a passage exactly as it is) and run it again. Code 3: stop. If it says the lock is not held (code 1), set it again, read the chapters again, then deposit. By hand: write the batch in `resources/revisions/proposals/YYYY-MM-DD-HHMM-<session>.yaml` under a hidden name `.NAME.yaml.tmp`, **then rename it** (`mv` or `Move-Item`), after reading `lock-ack.yaml` again and checking that your `lock.yaml` has not run out.
+5. **Lift the lock**, once **all** the work on the project is finished (all the passes, all the chapters, any other skill: see "The lock covers the whole request"). **Always** do it, even if something failed or you have nothing to propose.
    - With the commands: `unlock`. By hand: delete `resources/revisions/lock.yaml`.
    - **If you cannot delete a file** (you only have tools to read and write files, no terminal): **write `lock.yaml` again with the same content but an `expires` that is already past** (the real time now, minus a minute: `date -Iseconds` or `Get-Date -Format o`, never a time you guess), and put "Done" in `task`. PersonalVision ignores a lock whose `expires` has passed and, when it is open, removes the file itself. That is a normal way to lift the lock, not a failure.
-   - **Read the file again** after writing it, and check that `expires` is past. Only then tell the author that the lock is lifted. If the file does not say so, or you cannot write it, say exactly that: the lock ends by itself at its `expires` (at most 10 minutes), and the author can press "Take back control" in PersonalVision at any time. Do not say that you lifted a lock that you did not.
+   - **Read the file again** after writing it, and check that `expires` is past. Only then tell the author that the lock is lifted. If the file does not say so, or you cannot write it, say exactly that: the lock ends by itself at its `expires` (at most 30 minutes), and the author can press "Take back control" in PersonalVision at any time. Do not say that you lifted a lock that you did not.
 6. **Report** to the author in their language: how many changes, broadly what they are about, and remind them that they are waiting in the *Modifications* tab of PersonalVision (*Changes* in English), where they can accept or refuse them one by one. When you added comments, say how many doubts and how many repetitions, and that they are in the *Commentaires* tab (*Comments* in English). Never say that you changed their text.
 
 ## Writing a proposal
@@ -142,7 +152,7 @@ The author, a co-author or an editor can leave **comments** on passages of the t
 ## What you do not do
 
 - No writing in the project outside `resources/revisions/`: in particular, nothing in `resources/comments.yaml`. No command that modifies, moves or deletes chapters.
-- No lock left in place: if you stop, lift it (delete `lock.yaml`, or, if you cannot delete files, write it again already expired: see step 5).
+- No lock lifted while you still work on the text, and none left in place once you stop: lift it (delete `lock.yaml`, or, if you cannot delete files, write it again already expired: see step 5).
 - No reading of the whole novel if the request concerns only a chapter or a scene.
 - No novel content copied anywhere other than in the proposals (neither outside the project, nor on the internet).
 - If a request goes beyond this frame (creating scenes, restructuring, translating the whole book), explain what you can do in the form of proposals, or give your advice in your answer without touching the files.
