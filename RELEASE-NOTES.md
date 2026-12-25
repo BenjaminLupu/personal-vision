@@ -6,6 +6,7 @@ Not compiled yet. Its news is that **a comment can be made on several paragraphs
 
 ### What's new since 0.5.5
 
+- **Word exports go to an `exports` folder in the project.** The **Save as** box of the export now opens there (the folder is made the first time; you can still choose another), and the suggested name ends with the date and the time ("Title - 2026-12-25 15h40.docx"), so that two exports of the same day do not meet.
 - **A note goes with the text that carries it.** When you erase the words that hold the call of a note (or a replacement covers the call), the note is removed too, even when it holds text; before, it stayed in the file, invisible, and was still counted and searched. **Ctrl+Z** brings the call and its note back, with its text (kept in memory for the session only). A note without a call that is already written in a file is still kept when the project opens; it goes if you edit the text of its scene.
 - **Deleting or closing a comment keeps you where you are.** The page no longer jumps to the next comment: the cursor goes to the start of the passage that had the comment, ready to write, and the Comments tab shows the next comment without taking the page to it.
 - **One change left: the arrows of the Changes tab stay active.** With a single proposed change, the previous/next arrows used to be greyed out; they now take the page to that change (as they do with several).

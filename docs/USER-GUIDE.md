@@ -518,7 +518,7 @@ What the exported document looks like (default settings):
 - **Bold, italic, superscript, scream and lowered voice** kept (a real superscript in Word; a scream is "All caps", a lowered voice a smaller size for each step); **parts** in a paragraph style **Part** ("Partie 1 – Title", based on Heading 1: same look, no page break), **unnumbered chapters and texts without scenes** (the heading, then the paragraphs of the text) in a paragraph style **Unnumbered chapter** based on Heading 1 (same look, no number); asterisms as a centred "\*"; **epigraphs** in a paragraph style **Epigraph** (a block of half the width of the text, at the right); empty paragraphs kept; bullet lists as real Word lists; **footnotes as real footnotes** at the bottom of the page, numbered by Word.
 - Options of the Project tab apply: with **Chapter title** off, the heading carries only "Chapter *n*"; with **No chapters**, no chapter headings.
 - The export includes your typing that is **not yet saved**.
-- The suggested name is "*Book title (or folder name)* - *date*.docx". When it is done, the message at the bottom of the window has a link that opens the file in Word.
+- The **Save as** box opens in the **`exports`** folder of the project (made the first time; you can pick another folder), and the suggested name is "*Book title (or folder name)* - *date* *time*.docx" (for example "The Salt Road - 2026-12-25 15h40.docx"), so that two exports of the same day do not meet. When it is done, the message at the bottom of the window has a link that opens the file in Word.
 
 ### 6.2 Exporting with your own Word template
 
@@ -730,6 +730,7 @@ the-salt-road/
 ├── 01-the-harbour.md        one file per chapter; the order is the order of the file names
 ├── 02-the-salt-road.md
 ├── 03-the-pans.md
+├── exports/                 the Word files that you export (the Save as box opens here)
 └── resources/
     ├── project.yaml          project settings: title, options (Project tab)
     ├── styles.yaml           wording of the numbering of chapters and scenes

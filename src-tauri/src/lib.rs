@@ -219,6 +219,14 @@ fn export_docx(path: String, export: docx::Export, state: State<AppState>) -> Re
     docx::write(std::path::Path::new(&path), &export, template.as_ref())
 }
 
+/// Where the dialog of the Word export opens: the file `name` in the folder `exports/` of the project (made if it is not there).
+#[tauri::command]
+fn export_default_path(name: String, state: State<AppState>) -> Result<String, AppError> {
+    let guard = state.project.lock().unwrap();
+    let open = guard.as_ref().ok_or_else(no_project)?;
+    Ok(project::export_default_path(&open.root, &name)?.to_string_lossy().into_owned())
+}
+
 /// What the interface needs to know of the Word template of the project (null: there is none): the file's styles and the
 /// text of the file that says which style is used for each role of the novel.
 #[derive(Serialize)]
@@ -353,7 +361,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, set_chapters_readonly, export_template, read_comments, write_comments, read_bookmark, write_bookmark, dictionary_lookup, choose_export_template, remove_export_template, write_export_styles, archive_batch, export_skill, export_docx, import_docx, import_docx_revisions, open_project_folder, open_document, close_project])
+        .invoke_handler(tauri::generate_handler![startup_project, open_project, read_chapter, write_chapter, create_project, write_project_meta, apply_changes, read_exchange, write_exchange, delete_exchange, sweep_lock, set_chapters_readonly, export_template, read_comments, write_comments, read_bookmark, write_bookmark, dictionary_lookup, choose_export_template, remove_export_template, write_export_styles, archive_batch, export_skill, export_docx, export_default_path, import_docx, import_docx_revisions, open_project_folder, open_document, close_project])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

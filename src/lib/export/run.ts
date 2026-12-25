@@ -25,9 +25,13 @@ export const safeFileName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u
 /** The date as it is put in a file name: AAAA-MM-JJ (no colons, which file names cannot hold). */
 export const dateStamp = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+/** The time as it is put in a file name: 15h40 (no colon, which file names cannot hold; it sorts like the time). */
+export const timeStamp = (d: Date) => `${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}`;
+
+/** The name proposed for the export: the title, the date and the time, so that two exports of the same day do not meet. */
 export function defaultExportName(projectTitle: string, folderName: string, now = new Date()): string {
   const base = safeFileName(projectTitle.trim() || folderName) || "roman";
-  return `${base} - ${dateStamp(now)}.docx`;
+  return `${base} - ${dateStamp(now)} ${timeStamp(now)}.docx`;
 }
 
 export async function exportDocx() {

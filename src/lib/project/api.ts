@@ -87,8 +87,18 @@ export const exportTemplate = () => invoke<ExportTemplateInfo | null>("export_te
 export const chooseExportTemplate = (source: string) => invoke<ExportTemplateInfo | null>("choose_export_template", { source });
 export const removeExportTemplate = () => invoke<void>("remove_export_template");
 export const writeExportStyles = (text: string) => invoke<void>("write_export_styles", { text });
+/** The dialog of the Word export. It opens in the folder `exports/` of the project (made when needed); in a plain browser or when the folder
+ * cannot be made, it opens where the system chooses. */
 export async function pickExportFile(defaultName: string): Promise<string | null> {
-  return save({ title: t("Export the novel"), defaultPath: defaultName, filters: [{ name: t("Word document"), extensions: ["docx"] }] });
+  let defaultPath = defaultName;
+  if (inTauri()) {
+    try {
+      defaultPath = await invoke<string>("export_default_path", { name: defaultName });
+    } catch {
+      /* the folder cannot be made: the dialog opens anywhere */
+    }
+  }
+  return save({ title: t("Export the novel"), defaultPath, filters: [{ name: t("Word document"), extensions: ["docx"] }] });
 }
 
 /** The system clipboard, as text (the browser's own in a plain browser, where there is no backend). */

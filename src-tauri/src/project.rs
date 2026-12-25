@@ -263,6 +263,20 @@ pub fn write_meta(root: &Path, text: &str) -> Result<(), AppError> {
     write_resource(root, "project.yaml", text)
 }
 
+/// The folder where the Word exports go by default: `exports/` in the project (made when it is not there). Chapters are only
+/// looked for at the root, so nothing in it is taken for text.
+pub const EXPORTS_DIR: &str = "exports";
+
+/// Where the export dialog opens: `exports/<name>` in the project, the folder being made if need be.
+pub fn export_default_path(root: &Path, name: &str) -> Result<PathBuf, AppError> {
+    if name.is_empty() || name.contains(['/', '\\', '\0']) || name.starts_with('.') {
+        return Err(AppError::new("invalid-name", format!("Nom de fichier invalide : {name}")));
+    }
+    let dir = root.join(EXPORTS_DIR);
+    fs::create_dir_all(&dir)?;
+    Ok(dir.join(name))
+}
+
 /// Writes a file of `resources/` (a temporary file first, then a rename).
 pub fn write_resource(root: &Path, name: &str, text: &str) -> Result<(), AppError> {
     let dir = root.join("resources");
@@ -319,6 +333,16 @@ mod tests {
     use super::*;
     use crate::sync_provider::PlainProvider;
     use tempfile::tempdir;
+
+    #[test]
+    fn the_export_dialog_opens_in_the_exports_folder_of_the_project() {
+        let dir = tempdir().unwrap();
+        let path = export_default_path(dir.path(), "Roman - 2026-12-25.docx").unwrap();
+        assert_eq!(path, dir.path().join("exports").join("Roman - 2026-12-25.docx"));
+        assert!(dir.path().join("exports").is_dir(), "the folder is made");
+        assert!(list_chapters(dir.path(), &PlainProvider).unwrap().is_empty(), "nothing in it is taken for a chapter");
+        assert!(export_default_path(dir.path(), "../x.docx").is_err());
+    }
 
     struct Fake;
     impl SyncProvider for Fake {
