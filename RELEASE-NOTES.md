@@ -12,6 +12,8 @@ Not compiled yet. Its news is that **a comment can be made on several paragraphs
 - **Word.** The passage is exported as one range from its first paragraph to its last, and a comment of Word over several paragraphs of a scene is now read whole (it used to be brought back to its first paragraph).
 - **Claude** can read these comments: the description of the file in the skill says how.
 
+- **Footnotes: "New" puts the call where your cursor was.** After a note had been opened, "New" in the Footnotes tab put the call at the start of the scene instead of at the cursor (the tab gave the focus to the note as it opened). Fixed; the Note button of the Formatting tab works in that case too.
+
 ### Good to know
 
 - **The comments file** gets a line `span:` (the number of paragraphs) for these comments only. **0.5.5 and older do not understand it**: they show such a comment under "To be attached", with its words, and this version finds it again as long as its words have not changed.
