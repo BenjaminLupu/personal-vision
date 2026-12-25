@@ -4,7 +4,7 @@
   import { t, tn } from "$lib/i18n";
   // The comments of the project (BACKLOG.md, B32): one comment at a time, as in the tab of the modifications: the passage it is about,
   // who wrote it and when, its replies; a counter and arrows to go from one to the next (the page follows); round
-  // buttons to close the thread or delete it, which go on to the next; and, at the top, the button that comments the passage selected
+  // buttons to close the thread or delete it (the cursor stays at the passage, and the tab shows the next comment); and, at the top, the button that comments the passage selected
   // in the text (or the title where the cursor is).
   import { tick, untrack } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
@@ -18,7 +18,7 @@
   import { neighbour, readingOrder } from "$lib/comments/order";
   import { dateLabel, type Comment, type Reply } from "$lib/comments/model";
   import { makeAnchor, makeTitleAnchor, titleOf } from "$lib/comments/anchor";
-  import { revealComment } from "$lib/comments/reveal";
+  import { placeCursorAtComment, revealComment } from "$lib/comments/reveal";
   import { commentSelection } from "$lib/comments/compose";
   import * as api from "$lib/project/api";
 
@@ -91,11 +91,6 @@
     const others = list.filter((x) => x.id !== c.id);
     const at = list.findIndex((x) => x.id === c.id);
     return others[Math.min(Math.max(at, 0), others.length - 1)] ?? null;
-  }
-  /** Goes on to the comment that follows (or shows nothing when there is none). */
-  function afterRemoval(next: Comment | null) {
-    if (next) void go(next);
-    else ui.select(null);
   }
 
   // ---- writing
@@ -175,13 +170,15 @@
     reply = { ...reply, [c.id]: "" };
   }
 
-  /** Closing the thread goes on to the next open comment, and the page follows. */
+  /** Closing the thread: the page stays where it is, the cursor goes to the passage that had the comment, and the tab shows the comment that follows
+   * without going to it (as when a comment is deleted). */
   function closeThread(c: Comment) {
     const by = author();
     if (!by) return;
     const next = nextAfter(c);
+    placeCursorAtComment(c.id);
     comments.setDone(c.id, true, by);
-    afterRemoval(next);
+    ui.select(next?.id ?? null);
   }
 
   async function removeThread(c: Comment) {
@@ -189,9 +186,11 @@
       ? tn(c.replies.length, "Delete this comment and its reply?", "Delete this comment and its {n} replies?")
       : t("Delete this comment?");
     if (!(await api.confirmAction(message, t("Delete"), t("Delete")))) return;
+    // the page stays where it is: the cursor goes to the passage that had the comment, and the tab shows the comment that follows without going to it
     const next = nextAfter(c);
+    placeCursorAtComment(c.id); // (before the removal: the place is looked up from the comment)
     comments.remove(c.id);
-    afterRemoval(next);
+    ui.select(next?.id ?? null);
   }
   async function removeReply(r: Reply) {
     if (await api.confirmAction(t("Delete this reply?"), t("Delete"), t("Delete"))) comments.remove(r.id);

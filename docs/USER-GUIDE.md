@@ -367,7 +367,7 @@ A box opens in the tab with the quoted passage: write, then **Save** (or Ctrl+En
 **Read and answer.** The tab shows **one comment at a time**: the passage in italics, the author and date, the text, and its replies (a single level, like in Word). Under it, a box to answer and the **Reply** button. At the top: a counter ("1 of 2 comments") with previous/next arrows and a **target button** that takes the page back to the passage.
 
 - Hover a message to see its **pencil** (edit) and, on a reply, a **bin**. An edited message is marked "edited".
-- The round **tick** closes the thread; the **bin** deletes the whole thread (with confirmation). After either, the next comment appears.
+- The round **tick** closes the thread; the **bin** deletes the whole thread (with confirmation). After either, **the page does not move**: your text cursor goes to the start of the passage that had the comment, and the tab shows the next comment (use its arrows or its target button to go there). For a comment on a title or in a note, the cursor stays where it was.
 - **Closed** threads are hidden — in the tab and in the text — unless you turn on **Show the closed comments**. A closed thread can be read but not answered, until you **Open it again**.
 - Clicking a commented passage in the page (dotted underline, or its small bubble) shows the comment in the tab. In the navigation panel, an amber bubble with a number counts the open comments of each scene.
 

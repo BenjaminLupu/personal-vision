@@ -11,6 +11,21 @@ import { revealNote } from "$lib/editor/revealNote";
 
 let seq = 0;
 
+/** The text cursor goes to the start of the passage that a comment was on (the comment is being deleted): in the text, with the focus, and the page does not
+ * move. Nothing is done for a comment in a note or on a title, or one that is not found. */
+export function placeCursorAtComment(id: string): boolean {
+  const found = comments.located.get(id);
+  if (!found?.ok) return false;
+  const { place } = found;
+  if (place.note || place.title || place.block < 0) return false;
+  const view = activeEditor.viewOf(place.sceneId);
+  const from = view ? positionOf(view.state, place.block, place.start, false) : null;
+  if (!view || from === null) return false;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from)));
+  view.focus();
+  return true;
+}
+
 export async function revealComment(id: string | null) {
   if (!id) return;
   const found = comments.located.get(id);
