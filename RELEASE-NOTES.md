@@ -6,6 +6,7 @@ Not compiled yet. Its news is that **a comment can be made on several paragraphs
 
 ### What's new since 0.5.5
 
+- **A note goes with the text that carries it.** When you erase the words that hold the call of a note (or a replacement covers the call), the note is removed too, even when it holds text; before, it stayed in the file, invisible, and was still counted and searched. **Ctrl+Z** brings the call and its note back, with its text (kept in memory for the session only). A note without a call that is already written in a file is still kept when the project opens; it goes if you edit the text of its scene.
 - **Deleting or closing a comment keeps you where you are.** The page no longer jumps to the next comment: the cursor goes to the start of the passage that had the comment, ready to write, and the Comments tab shows the next comment without taking the page to it.
 - **One change left: the arrows of the Changes tab stay active.** With a single proposed change, the previous/next arrows used to be greyed out; they now take the page to that change (as they do with several).
 - **The keyboard no longer deletes a note by accident.** Backspace or Delete next to the call of a note takes the cursor across it and deletes nothing (you can write a comma between a word and its call); a letter typed on a selected call goes before it; the arrow keys go across the call in one press (the call used to be selected first, and the cursor disappeared). A note is deleted by right-clicking its number, or from the Footnotes tab.

@@ -33,15 +33,16 @@ export function newLabel(taken: Iterable<string>): string {
 }
 
 /** A note that holds some text. */
-const hasText = (n: Note) => n.paragraphs.some((p) => p.trim() !== "");
+export const hasText = (n: Note) => n.paragraphs.some((p) => p.trim() !== "");
 
 /**
  * The calls in the blocks that have no note get an empty one, so that every call has its note. A note whose call is gone
- * is dropped when it is empty; one with text is kept (the call may come back with an undo), until it is deleted on purpose.
+ * is dropped when it is empty; one with text is kept when `keepOrphans` is on (the default: a file that is read keeps what it holds), and
+ * dropped too when it is off (the author took the call out of the text: the note goes with it).
  */
-export function withNotesForCalls(blocks: string[], notes: Note[] | undefined): Note[] {
+export function withNotesForCalls(blocks: string[], notes: Note[] | undefined, keepOrphans = true): Note[] {
   const called = new Set(callLabels(blocks));
-  const out = (notes ?? []).filter((n) => called.has(n.label) || hasText(n));
+  const out = (notes ?? []).filter((n) => called.has(n.label) || (keepOrphans && hasText(n)));
   const known = new Set(out.map((n) => n.label));
   for (const label of called) {
     if (!known.has(label)) {

@@ -14,7 +14,7 @@ import { DEFAULT_NUMBERING, bareLabel, chapterWord, partHeading, partWord, prefi
 import type { TextLanguage } from "$lib/project/meta";
 import { plainText } from "$lib/project/inline";
 import { countScenes, excerpt, isAsterism, isEpigraph, isScene } from "$lib/project/scenes";
-import { callLabels, countCalls, withNotesForCalls, type Note } from "$lib/project/notes";
+import { callLabels, countCalls, hasText, withNotesForCalls, type Note } from "$lib/project/notes";
 import { isListItem, listItemText, tidyEmpties } from "$lib/project/paragraphs";
 
 export type Scene = {
@@ -490,9 +490,23 @@ class DocumentStore {
     const scene = owner?.scenes.find((s) => s.id === sceneId);
     if (!owner || !scene) return;
     scene.paragraphs = tidyEmpties(blocks); // (a text from outside the editor may carry empty paragraphs at its ends)
-    scene.notes = withNotesForCalls(scene.paragraphs, scene.notes); // a new call gets its (empty) note; a note whose call is gone stays until deleted
+    // a new call gets its (empty) note; a note whose call is gone goes with it. Its text is kept for this session, so that an undo that brings the
+    // call back brings the note back too.
+    const before = scene.notes ?? [];
+    const notes = withNotesForCalls(scene.paragraphs, before, false);
+    const kept = new Set(notes.map((n) => n.label));
+    for (const n of before) if (!kept.has(n.label) && hasText(n)) this.strayNotes.set(sceneId + "\0" + n.label, n);
+    scene.notes = notes.map((n) => {
+      const key = sceneId + "\0" + n.label;
+      const stray = this.strayNotes.get(key);
+      if (!stray || hasText(n)) return n;
+      this.strayNotes.delete(key);
+      return { ...stray, rev: (stray.rev ?? 0) + 1 };
+    });
     this.touch(owner.id);
   }
+  /** The notes whose call was taken out of the text (by typing), by scene and label: they come back with the call (undo), and are forgotten with the session. */
+  private strayNotes = new Map<string, Note>();
   /** The text of one note was edited (the pane of the notes). */
   setNoteText(sceneId: string, label: string, paragraphs: string[]) {
     const owner = this.chapterOf(sceneId);

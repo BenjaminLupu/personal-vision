@@ -183,3 +183,23 @@ describe("the signs of a chapter", () => {
     expect(doc.chapterCounter).toBe(false);
   });
 });
+
+describe("the notes of a scene", () => {
+  it("go with their call when the text is taken out, and come back with it (undo)", () => {
+    open();
+    const id = doc.chapters[0].scenes[0].id;
+    doc.setSceneBlocks(id, ["Un mot[^a] et un autre[^b]."]);
+    doc.setNoteText(id, "a", ["Texte de A."]);
+    doc.setNoteText(id, "b", ["Texte de B."]);
+    expect(doc.chapters[0].scenes[0].notes?.map((n) => n.label)).toEqual(["a", "b"]);
+    // the author deletes the words of the call "a"
+    doc.setSceneBlocks(id, ["Un autre[^b]."]);
+    expect(doc.chapters[0].scenes[0].notes?.map((n) => n.label)).toEqual(["b"]);
+    // undo: the call is back, and its note with its text
+    doc.setSceneBlocks(id, ["Un mot[^a] et un autre[^b]."]);
+    const notes = doc.chapters[0].scenes[0].notes!;
+    expect(notes.map((n) => n.label)).toEqual(["a", "b"]);
+    expect(notes[0].paragraphs).toEqual(["Texte de A."]);
+    expect(notes[1].paragraphs).toEqual(["Texte de B."]);
+  });
+});

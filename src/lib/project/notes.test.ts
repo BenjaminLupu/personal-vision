@@ -194,6 +194,14 @@ describe("keeping the notes in step with the calls", () => {
     ];
     expect(withNotesForCalls(["x[^a] y[^b]", "z[^c]"], notes).map((n) => n.label)).toEqual(["a", "b", "c", "kept"]);
   });
+
+  it("drops a note with text whose call is gone, when the author took the call out", () => {
+    const notes = [
+      { label: "kept", paragraphs: ["Du texte."] },
+      { label: "a", paragraphs: ["A"] }
+    ];
+    expect(withNotesForCalls(["x[^a]"], notes, false).map((n) => n.label)).toEqual(["a"]);
+  });
 });
 
 describe("taking a call out of the text", () => {
