@@ -354,7 +354,7 @@ Comments work like those of Word: they are attached to words, can be answered, a
 - **Comment** in the right-click menu of the text;
 - **Ctrl+Alt+M**.
 
-A box opens in the tab with the quoted passage: write, then **Save** (or Ctrl+Enter); Esc or **Cancel** abandons. The box has a **Your name** field, filled in with the name of the Settings (**User**); change it to sign this one comment otherwise. If it is not the name of the Settings, a box **Keep this name in the Settings** appears (ticked when the Settings have no name yet): tick it to make it your name from now on. A comment must be signed, so a name is always asked. A comment is always attached to words, inside one paragraph of a scene, of a footnote, or of a title (scene, chapter, book). With no selection, it takes the word at the cursor.
+A box opens in the tab with the quoted passage: write, then **Save** (or Ctrl+Enter); Esc or **Cancel** abandons. The box has a **Your name** field, filled in with the name of the Settings (**User**); change it to sign this one comment otherwise. If it is not the name of the Settings, a box **Keep this name in the Settings** appears (ticked when the Settings have no name yet): tick it to make it your name from now on. A comment must be signed, so a name is always asked. A comment is always attached to words, in one scene, in one footnote, or in a title (scene, chapter, book): **over one paragraph or several**, from the first selected word to the last. A selection that only touches a paragraph (dragged one step too far, so that it reaches its start without a word of it) does not count it. With no selection, it takes the word at the cursor.
 
 **Read and answer.** The tab shows **one comment at a time**: the passage in italics, the author and date, the text, and its replies (a single level, like in Word). Under it, a box to answer and the **Reply** button. At the top: a counter ("1 of 2 comments") with previous/next arrows and a **target button** that takes the page back to the passage.
 
@@ -861,7 +861,7 @@ PersonalVision is young. What it does not do yet, or does only partly, is listed
 - **The export** has no first-line indent when no template is used, and covers the whole novel (no choice of chapters). With a template, only **styles** are used, not page layout. Relying on Word's own review of the file is recommended before sending it.
 - **Import creates a new project only**; it never adds to an existing one. Pictures, tables, headers and footers, tables of contents and numbered lists are not imported.
 - **Word reviewers' decisions are one-way**: accepting or refusing a revision *in Word* is not read back; proposals stay pending in PersonalVision until you handle them there.
-- A **comment** covers words inside one paragraph; a selection across paragraphs is refused.
+- A **comment** covers words of **one scene** (or of one footnote), over one paragraph or several; it is underlined in each of them, with one bubble at its end. A selection that goes from one scene to another is refused.
 
 **Claude**
 

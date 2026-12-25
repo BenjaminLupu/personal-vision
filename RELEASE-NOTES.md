@@ -1,5 +1,24 @@
 # PersonalVision — release notes
 
+## Next build
+
+Not compiled yet. Its news is that **a comment can be made on several paragraphs at once**.
+
+### What's new since 0.5.5
+
+- **A comment over several paragraphs.** Select a passage that runs from one paragraph to another, then **New** in the Comments tab (or the menu, or Ctrl+Alt+M): the comment is attached to the whole passage, which is underlined in every paragraph it covers, with a single bubble at its end. Before, the program refused ("Select a passage inside one paragraph"). Within a scene, or within a footnote: a passage never goes from one scene to another.
+- **A selection that only touches a paragraph does not count it.** If you drag a little too far, so that the selection reaches the start of the next paragraph without taking a word of it, the comment stays on the paragraph you meant.
+- **It follows the text.** Typing, cutting a paragraph in two with Enter, and accepting a proposal that changes a paragraph of the passage all keep the comment on what is left of its words; it goes only when nothing is left (undoing brings it back).
+- **Word.** The passage is exported as one range from its first paragraph to its last, and a comment of Word over several paragraphs of a scene is now read whole (it used to be brought back to its first paragraph).
+- **Claude** can read these comments: the description of the file in the skill says how.
+
+### Good to know
+
+- **The comments file** gets a line `span:` (the number of paragraphs) for these comments only. **0.5.5 and older do not understand it**: they show such a comment under "To be attached", with its words, and this version finds it again as long as its words have not changed.
+- **The skill has changed a little** (its description of the comments): save it again from the Claude tab if you want Claude to know of it.
+- A text typed in a **new paragraph in the middle of the passage** is not underlined until you open the project again.
+- The limits listed under 0.1.1 to 0.5.5 still apply, except those that were lifted.
+
 ## 0.5.5 — test build (29 November 2026)
 
 Twenty-first test build of the portable program, delivered as **`PersonalVision - 0.5.5.exe`** (Windows). Its news is that **Claude keeps its lock until all its work is done**, in particular when the PersonalVision skill is used together with a proofreading skill of your own. What PersonalVision does is described under 0.1.1 below; as before, try it **on copies of a project**.
