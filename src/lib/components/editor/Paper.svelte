@@ -499,7 +499,9 @@
     width: min(860px, 100%); /* (about 80 characters to a line: the width of a page of Word) */
     margin: 0 auto;
     background: var(--paper);
-    padding: 52px 68px 160px;
+    /* (a long blank under the last text: it can be scrolled up to the top of the screen, as the end of a long document in a word processor,
+       so that the cursor is not stuck at the bottom of the window; the blank is only space, there is no empty line in the text) */
+    padding: 52px 68px max(160px, 75vh);
     font-family: var(--text-font);
     font-size: calc(19px * var(--zoom, 1));
     line-height: 1.6;

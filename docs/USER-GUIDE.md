@@ -125,7 +125,7 @@ If you work on short stories, the project option **No chapters** removes the cha
 
 *Figure 6 — The page, with some of its elements.*
 
-The whole novel is one continuous sheet of paper, from the title to the last chapter, in Times New Roman. You scroll through it as through a long document; PersonalVision loads the chapters around the one you are reading, so it stays fast however long the book is.
+The whole novel is one continuous sheet of paper, from the title to the last chapter, in Times New Roman. You scroll through it as through a long document; PersonalVision loads the chapters around the one you are reading, so it stays fast however long the book is. After the last text there is a long blank, so that the end of the book can be scrolled up to the top of the screen and the cursor is not stuck at the bottom of the window; it is only space, not empty lines, and it is in no count and no export.
 
 | #     | Element                                                   | Meaning                                                                                                                                       |
 | ----- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
