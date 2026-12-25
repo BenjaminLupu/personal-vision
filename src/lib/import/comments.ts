@@ -4,11 +4,12 @@
 //
 // How: the paragraphs of the document, as they were before the tracked changes, are put beside the blocks of the export (the same
 // reading as the tracked changes: `alignParagraphs`); a range of Word is found in its paragraph by its offsets, and then by its words
-// (the nearest place where they are said) since the import tidies the spaces. A range that crosses paragraphs is the part of the
-// first one. What cannot be placed is kept all the same, in the scene nearest to it, with its words: it is listed to be attached.
+// (the nearest place where they are said) since the import tidies the spaces. A range over several paragraphs of a scene stays one;
+// one that crosses scenes or titles is the part of the first paragraph. What cannot be placed is kept all the same, in the scene
+// nearest to it, with its words: it is listed to be attached.
 import type { ExportDoc } from "$lib/export/docx";
 import { blockText } from "$lib/search/engine";
-import { makeAnchor, makeTitleAnchor } from "$lib/comments/anchor";
+import { makeAnchor, makeTitleAnchor, trimSpan } from "$lib/comments/anchor";
 import { sceneLabelOf, type Anchor } from "$lib/exchange/locate";
 import { nameFromWord, type Comment, type Reply } from "$lib/comments/model";
 import { stripImportedNumber, type DocxModel, type DocxRun } from "./docx";
@@ -193,7 +194,9 @@ export function commentsFromWord(model: DocxModel, exported: ExportDoc, chapters
       const raw = originals[first.orig].text;
       const from = first.shift + originalOffset(model.paragraphs[start.i].runs, start.at);
       const second = where[end.i];
-      const to = second.orig === first.orig ? second.shift + originalOffset(model.paragraphs[end.i].runs, end.at) : raw.length; // (a range over several paragraphs: the first one)
+      // (where it ends: in its last paragraph; for the words of the first one, the whole of that one when it goes on)
+      const endAt = second.shift + originalOffset(model.paragraphs[end.i].runs, end.at);
+      const to = second.orig === first.orig ? endAt : raw.length;
       words = raw.slice(from, Math.max(from, to));
       const block = exported.blocks[blockOf.get(first.orig) ?? -1];
       if (block?.heading) {
@@ -224,6 +227,16 @@ export function commentsFromWord(model: DocxModel, exported: ExportDoc, chapters
             report.wholeParagraph++;
           }
           anchor = makeAnchor(chapters, { sceneId: scene.id, block: block.at.paragraph, start: range.start, end: range.end });
+          // it goes on over later paragraphs of the same scene: the passage is the whole of it
+          const last = second.orig === first.orig ? undefined : exported.blocks[blockOf.get(second.orig) ?? -1]?.at;
+          if (last && last.chapter === block.at.chapter && last.scene === block.at.scene && last.paragraph > block.at.paragraph) {
+            const texts = scene.paragraphs.map((p) => blockText(p));
+            const tail = originals[second.orig].text.slice(0, endAt);
+            const found = tail.trim() ? findWords(texts[last.paragraph], tail, 0) : null;
+            // (the words of Word end the first paragraph; when it was changed, the passage starts where it begins)
+            const span = trimSpan(texts, { block: block.at.paragraph, start: trimmed ? range.start : plain.length, endBlock: last.paragraph, end: found ? found.end : tail.trim() ? texts[last.paragraph].length : 0 });
+            if (span) anchor = makeAnchor(chapters, { sceneId: scene.id, ...span });
+          }
         }
       }
       spot = nearScene(start.i);

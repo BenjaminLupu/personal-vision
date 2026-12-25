@@ -12,7 +12,8 @@ import { toast } from "$lib/stores/toast.svelte";
 import { offsetIn, textblocks } from "$lib/editor/positions";
 import { sceneMap } from "$lib/editor/revisionPlugin";
 import { blockText } from "$lib/search/engine";
-import { titleOf } from "./anchor";
+import { makeAnchor, titleOf, type Span } from "./anchor";
+import { selectedSpan } from "./selection";
 import { firstWord, lastWord, wordAt } from "./wordAt";
 import { neighbourWord, type WordPlace } from "./neighbourWord";
 
@@ -74,37 +75,46 @@ export function selectionToComment(): Composing | null {
     return null;
   }
   const { from, to } = view.state.selection;
-  const resolvedFrom = view.state.doc.resolve(from);
-  const resolvedTo = view.state.doc.resolve(to);
-  if (!resolvedFrom.sameParent(resolvedTo)) {
-    toast.show(t("Select a passage inside one paragraph."));
-    return null;
-  }
   const blocks = textblocks(view.state.doc);
-  let block = blocks.findIndex((b) => b.pos === resolvedFrom.before());
-  if (block < 0) return null;
-  const node = blocks[block].node;
   const scene = doc.findScene(sceneId);
   const paragraphs = open ? scene?.notes?.find((n) => n.label === open.label)?.paragraphs : scene?.paragraphs;
-  let cursor = offsetIn(node, from - resolvedFrom.start());
-  let endAt = offsetIn(node, to - resolvedFrom.start());
+  // the words selected, over one paragraph or several; with none, the place of the cursor
+  const selected = selectedSpan(view.state.doc, from, to);
+  let chosen: Span;
+  if (selected) chosen = selected;
+  else {
+    const at = blocks.findIndex((b) => from >= b.pos + 1 && from <= b.pos + b.node.nodeSize - 1);
+    if (at < 0) return null;
+    const cursor = offsetIn(blocks[at].node, from - blocks[at].pos - 1);
+    chosen = { block: at, start: cursor, end: cursor };
+  }
+  let block = chosen.block;
+  let cursor = chosen.start;
+  let lastBlock = chosen.endBlock ?? chosen.block;
+  let endAt = chosen.end;
   // (the editor holds the text of a revision: the passage is looked for in the text of the files, where the comment is kept)
   const layout = sceneMap(view.state);
   if (layout) {
     const a = layout.toBase(block, cursor);
-    const z = layout.toBase(block, endAt);
-    if (!a || !z || a.block !== z.block) {
+    const z = layout.toBase(lastBlock, endAt);
+    if (!a || !z || (block === lastBlock ? a.block !== z.block : z.block < a.block)) {
       toast.show(t("This text is a proposed change: accept or refuse it before commenting it."));
       return null;
     }
     block = a.block;
     cursor = a.offset;
+    lastBlock = z.block;
     endAt = z.offset;
+  }
+  if (selected) {
+    const target = { sceneId, block, start: cursor, end: endAt, ...(lastBlock > block ? { endBlock: lastBlock } : {}), ...(open ? { note: open.label } : {}) };
+    const anchor = makeAnchor(doc.chapters, target);
+    return anchor ? { target, quote: anchor.text } : null;
   }
   const paragraph = paragraphs?.[block];
   const plain = paragraph === undefined ? "" : blockText(paragraph);
   // (nothing selected: the word at the cursor, as Word does; a paragraph without a word keeps a point)
-  const span = from === to ? wordAt(plain, cursor) : trimmed(plain, cursor, endAt);
+  const span = wordAt(plain, cursor);
   if (!span) {
     // (a paragraph without a word: the last word that precedes it; in a note, the nearest word of the note)
     if (open) {

@@ -185,6 +185,7 @@ comments:
     text: "une bête qui se réveille"       # the commented words; empty: a point, or a whole title
     around_after: ", et il serra"
     paragraph: 2                           # the rank of the paragraph in the scene when it was made (from 0), only a hint
+    span: 3                                # only when the passage runs over several paragraphs: how many
     done: true                             # the thread is closed (resolved); missing: open
     closed_by: Benjamin
     closed_at: 2026-10-12T10:00:00Z
@@ -197,6 +198,7 @@ comments:
 
 - `title`: `scene`, `chapter` or `project` when the comment is on a **title**: the title of the scene named by `scene`, the title of the chapter of `file`, or the title of the novel. With `text` empty it is about the whole title, otherwise about those words of the title. A comment on the title of the project has no `file`; one on the title of a chapter has no `scene`.
 - `note`: the label of the footnote (for example `n3`) when the passage is in a footnote of the scene instead of in its text.
+- A comment can be about a passage over **several paragraphs** of a scene or of a footnote: `span` says how many, and `text` holds them with a blank line between (`around_before` is in the first one, `around_after` in the last). A proposal you make from such a comment still stays inside one paragraph: make one per paragraph.
 - The passage is found like the place of a proposal: `around_before + text + around_after` is the text as it reads, once in the scene (`paragraph` tells two identical places apart). A passage that is not found any more makes the comment one "to attach": say so, do not guess.
 - A file that is missing, or an empty `comments` list, means there is no comment.
 

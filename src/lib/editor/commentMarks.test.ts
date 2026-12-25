@@ -99,3 +99,23 @@ describe("the passages of the comments, as marks of the editor", () => {
     expect(schema.marks.comment).toBeTruthy();
   });
 });
+
+describe("a passage over several paragraphs", () => {
+  it("is put in from its first paragraph to its last one, and read back", () => {
+    let state = create(["Il dit non.", "Elle sourit.", "Fin."]);
+    const wanted = [{ id: "c1", block: 0, start: 3, endBlock: 2, end: 3 }];
+    state = apply(state, reconcileMarks(state, wanted));
+    expect(commentRanges(state.doc)).toEqual(wanted);
+    expect(reconcileMarks(state, wanted)).toBeNull();
+    expect(docToBlocks(state.doc)).toEqual(["Il dit non.", "Elle sourit.", "Fin."]);
+  });
+
+  it("is what a passage becomes when its paragraph is cut in two, and what stays when a part is erased", () => {
+    let state = create(["Il dit non. Elle sourit."]);
+    state = apply(state, reconcileMarks(state, [{ id: "c1", block: 0, start: 3, end: 24 }]));
+    state = state.apply(state.tr.split(at(state, 0, 12)));
+    expect(commentRanges(state.doc)).toEqual([{ id: "c1", block: 0, start: 3, endBlock: 1, end: 12 }]);
+    state = state.apply(state.tr.delete(at(state, 1, 0), at(state, 1, 12, true)));
+    expect(commentRanges(state.doc)).toEqual([{ id: "c1", block: 0, start: 3, end: 12 }]);
+  });
+});

@@ -8,7 +8,7 @@ import { blockText } from "$lib/search/engine";
 import { locateAnchor, type Located } from "$lib/exchange/locate";
 import { newCommentId, idsOf, type Anchor, type Comment, type Reply } from "$lib/comments/model";
 import { parseComments, serializeComments } from "$lib/comments/format";
-import { makeAnchor, makeTitleAnchor, type TitleKind } from "$lib/comments/anchor";
+import { makeAnchor, makeTitleAnchor, trimSpan, type Span, type TitleKind } from "$lib/comments/anchor";
 import { followRange, type Replacement } from "$lib/comments/follow";
 import type { MarkRange } from "$lib/editor/commentMarks";
 import type { ImportedComment } from "$lib/import/comments";
@@ -138,7 +138,7 @@ class CommentsStore {
       const found = this.located.get(c.id);
       if (!found?.ok) continue;
       const p = found.place;
-      if (p.sceneId === sceneId && !p.title && p.note === note && p.block >= 0) out.push({ id: c.id, block: p.block, start: p.start, end: p.end });
+      if (p.sceneId === sceneId && !p.title && p.note === note && p.block >= 0) out.push({ id: c.id, block: p.block, start: p.start, end: p.end, ...(p.endBlock !== undefined ? { endBlock: p.endBlock } : {}) });
     }
     return out;
   }
@@ -157,7 +157,7 @@ class CommentsStore {
 
   private setAnchor(id: string, anchor: Anchor) {
     const same = (a: Anchor, b: Anchor) =>
-      a.file === b.file && a.scene === b.scene && a.aroundBefore === b.aroundBefore && a.text === b.text && a.aroundAfter === b.aroundAfter && a.note === b.note && a.paragraph === b.paragraph && a.title === b.title;
+      a.file === b.file && a.scene === b.scene && a.aroundBefore === b.aroundBefore && a.text === b.text && a.aroundAfter === b.aroundAfter && a.note === b.note && a.paragraph === b.paragraph && a.span === b.span && a.title === b.title;
     const current = this.get(id);
     if (current && !same(current.anchor, anchor)) this.update(id, (c) => ({ ...c, anchor }));
   }
@@ -184,7 +184,7 @@ class CommentsStore {
         this.trash.delete(r.id);
         this.list = [...this.list, back];
       }
-      const anchor = makeAnchor(doc.chapters, { sceneId, block: r.block, start: r.start, end: r.end, ...(note !== undefined ? { note } : {}) });
+      const anchor = makeAnchor(doc.chapters, { sceneId, block: r.block, start: r.start, end: r.end, ...(r.endBlock !== undefined ? { endBlock: r.endBlock } : {}), ...(note !== undefined ? { note } : {}) });
       if (anchor) this.setAnchor(r.id, anchor);
     }
     for (const id of held) if (!now.has(id)) this.discard(id);
@@ -221,12 +221,38 @@ class CommentsStore {
    */
   followChange(sceneId: string, note: string | undefined, block: number, change: Replacement): () => void {
     const moves: { id: string; to: { start: number; end: number } | null }[] = [];
+    // the passages over several paragraphs: only an end that is in the paragraph that changes moves (what is between them is read again)
+    const long: { id: string; first: number; last: number; start: number; end: number; to: { start: number; end: number } | null }[] = [];
+    const before = this.paragraphsOf(sceneId, note);
+    const count = before.length;
+    const length = blockText(before[block] ?? "").length;
     for (const c of this.list) {
       const found = this.located.get(c.id);
-      if (!found?.ok || found.place.sceneId !== sceneId || found.place.block !== block || found.place.note !== note || found.place.title) continue;
-      moves.push({ id: c.id, to: followRange({ start: found.place.start, end: found.place.end }, change) });
+      if (!found?.ok || found.place.sceneId !== sceneId || found.place.note !== note || found.place.title) continue;
+      const { block: first, endBlock: last = first, start, end } = found.place;
+      if (block < first || block > last) continue;
+      if (first === last) moves.push({ id: c.id, to: followRange({ start, end }, change) });
+      else {
+        const part = block === first ? { start, end: length } : block === last ? { start: 0, end } : null;
+        long.push({ id: c.id, first, last, start, end, to: part && followRange(part, change) });
+      }
     }
     return () => {
+      const now = this.paragraphsOf(sceneId, note);
+      const gone = count - now.length; // (1 when the paragraph was emptied by the change and taken out)
+      const after = change.start + change.newLength;
+      for (const m of long) {
+        let { first, last, start, end } = m;
+        if (gone > 0) {
+          last -= gone;
+          if (block === m.first) start = 0;
+          if (block === m.last) end = blockText(now[last] ?? "").length;
+        } else {
+          if (block === m.first) start = m.to ? m.to.start : after;
+          if (block === m.last) end = m.to ? m.to.end : change.start;
+        }
+        this.setSpan(m.id, sceneId, note, { block: first, start, endBlock: last, end });
+      }
       for (const m of moves) {
         if (!m.to) {
           this.discard(m.id);
@@ -285,12 +311,34 @@ class CommentsStore {
    * paragraph at the same rank (the last one when there are fewer). Told before; gives what to do after. */
   followParagraphs(sceneId: string, block: number, count: number, now: number): () => void {
     const moves: { id: string; rank: number }[] = [];
+    // the passages over several paragraphs that hold some of the replaced ones, or the place where new ones are put in
+    const long: { id: string; first: number; last: number; start: number; end: number }[] = [];
     for (const c of this.list) {
       const found = this.located.get(c.id);
       if (!found?.ok || found.place.sceneId !== sceneId || found.place.note !== undefined || found.place.title) continue;
-      if (found.place.block >= block && found.place.block < block + count) moves.push({ id: c.id, rank: found.place.block - block });
+      const { block: first, endBlock: last = first, start, end } = found.place;
+      if (first === last) {
+        if (first >= block && first < block + count) moves.push({ id: c.id, rank: first - block });
+      } else if (first < block + count && last >= block) long.push({ id: c.id, first, last, start, end });
     }
     return () => {
+      const texts = () => this.paragraphsOf(sceneId).map((paragraph) => blockText(paragraph));
+      // (where the paragraph of rank `rank` among the replaced ones goes: the new one of the same rank, the last one when there are fewer)
+      const newRank = (rank: number) => block + Math.min(rank, now - 1);
+      for (const m of long) {
+        const all = texts();
+        let { first, last, start, end } = m;
+        if (first >= block) {
+          first = now > 0 ? newRank(first - block) : block;
+          start = 0;
+        }
+        if (last >= block + count) last += now - count;
+        else {
+          last = now > 0 ? newRank(last - block) : block - 1;
+          end = (all[last] ?? "").length;
+        }
+        this.setSpan(m.id, sceneId, undefined, { block: first, start, endBlock: last, end });
+      }
       for (const m of moves) {
         if (now === 0) {
           this.discard(m.id);
@@ -304,6 +352,22 @@ class CommentsStore {
         if (anchor) this.setAnchor(m.id, anchor);
       }
     };
+  }
+
+  private paragraphsOf(sceneId: string, note?: string): string[] {
+    const scene = doc.findScene(sceneId);
+    return (note !== undefined ? scene?.notes?.find((n) => n.label === note)?.paragraphs : scene?.paragraphs) ?? [];
+  }
+
+  /** The anchor of a passage over several paragraphs made again after a change; the comment goes when nothing is left of its passage. */
+  private setSpan(id: string, sceneId: string, note: string | undefined, span: Span & { endBlock: number }) {
+    const kept = span.endBlock >= span.block ? trimSpan(this.paragraphsOf(sceneId, note).map((paragraph) => blockText(paragraph)), span) : null;
+    if (!kept) {
+      this.discard(id);
+      return;
+    }
+    const anchor = makeAnchor(doc.chapters, { sceneId, ...kept, ...(note !== undefined ? { note } : {}) });
+    if (anchor) this.setAnchor(id, anchor);
   }
 
   // ---- what the author does

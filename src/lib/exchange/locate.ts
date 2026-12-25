@@ -19,7 +19,8 @@ export type SceneLike = { id: string; title: string; kind?: string; paragraphs: 
 export type ChapterLike = { id: string; name?: string; filename?: string; unloaded: boolean; scenes: SceneLike[] };
 
 /** `note`: the label of the footnote the passage is in (B11); without it, the passage is in the text of the scene. */
-export type Place = { sceneId: string; block: number; start: number; end: number; note?: string; count?: number; title?: "chapter" | "scene" | "project"; call?: string };
+export type Place = { sceneId: string; block: number; start: number; end: number; endBlock?: number; note?: string; count?: number; title?: "chapter" | "scene" | "project"; call?: string };
+// (`endBlock`: the passage of a comment that runs over several paragraphs: `start` is in `block`, `end` in `endBlock`.)
 // (`count`: a change of whole paragraphs: the paragraphs from `block` on, that many of them, are replaced; 0 for a gap between two.)
 export type Located = { ok: true; place: Place } | { ok: false; reason: string };
 
@@ -234,7 +235,13 @@ export type Anchor = {
   title?: "scene" | "chapter" | "project";
   /** The paragraph it was in when the comment was made: it tells the same passage in two paragraphs apart. */
   paragraph?: number;
+  /** A passage over several paragraphs: how many (two or more). Its `text` then holds them with `PARAGRAPH_BREAK` between;
+   * `aroundBefore` is in the first one and `aroundAfter` in the last. */
+  span?: number;
 };
+
+/** What stands between the paragraphs of a passage that runs over several. */
+export const PARAGRAPH_BREAK = "\n\n";
 
 /** The place of a comment on a title: the whole title (start and end are 0), or the words of the title that it is about. */
 function inTitle(anchor: Anchor, title: string, base: Place): Located {
@@ -243,6 +250,30 @@ function inTitle(anchor: Anchor, title: string, base: Place): Located {
   if (at < 0) return { ok: false, reason: t("the words are no longer in the title") };
   const start = at + anchor.aroundBefore.length;
   return { ok: true, place: { ...base, start, end: start + anchor.text.length } };
+}
+
+/** A passage over `span` paragraphs: the words, with those around them, are looked for in each run of that many paragraphs. */
+function locateSpan(sceneId: string, blocks: string[], anchor: Anchor, span: number): Located {
+  const texts = blocks.map((b) => textWithCalls(b).replaceAll(CALL, ""));
+  const needle = anchor.aroundBefore + anchor.text + anchor.aroundAfter;
+  let hits: Place[] = [];
+  for (let block = 0; block + span <= texts.length; block++) {
+    const run = texts.slice(block, block + span);
+    const joined = run.join(PARAGRAPH_BREAK);
+    const lastAt = joined.length - run[span - 1].length; // (where the last paragraph starts)
+    for (let at = joined.indexOf(needle); at !== -1; at = joined.indexOf(needle, at + 1)) {
+      const start = at + anchor.aroundBefore.length;
+      const to = start + anchor.text.length;
+      // the passage starts in the first paragraph of the run and ends in the last one
+      if (start <= run[0].length && to >= lastAt) hits.push({ sceneId, block, start, endBlock: block + span - 1, end: to - lastAt });
+    }
+  }
+  if (hits.length > 1 && anchor.paragraph !== undefined) {
+    const near = hits.filter((h) => h.block === anchor.paragraph);
+    if (near.length === 1) hits = near;
+  }
+  if (hits.length !== 1) return { ok: false, reason: hits.length ? t("this passage appears several times in the scene") : t("the passage has changed since the comment") };
+  return { ok: true, place: { ...hits[0], ...(anchor.note !== undefined ? { note: anchor.note } : {}) } };
 }
 
 /**
@@ -269,12 +300,15 @@ export function locateAnchor(chapters: ChapterLike[], anchor: Anchor, projectTit
   if (!blocks) return { ok: false, reason: t("the footnote no longer exists") };
   const needle = anchor.aroundBefore + anchor.text + anchor.aroundAfter;
   if (!needle) return { ok: false, reason: t("there is no text to find the place") };
+  if (anchor.span !== undefined && anchor.span > 1) return locateSpan(scene.id, blocks, anchor, anchor.span);
   const lead = anchor.aroundBefore.length;
   let hits = hitsIn(blocks, needle, lead, anchor.text.length);
   if (hits.length > 1 && anchor.paragraph !== undefined) {
     const near = hits.filter((h) => h.block === anchor.paragraph);
     if (near.length === 1) hits = near;
   }
+  // (a version that did not know of `span` writes the file without it: the breaks of the words still tell how many paragraphs there are)
+  if (!hits.length && needle.includes(PARAGRAPH_BREAK)) return locateSpan(scene.id, blocks, anchor, needle.split(PARAGRAPH_BREAK).length);
   if (hits.length !== 1) return { ok: false, reason: hits.length ? t("this passage appears several times in the scene") : t("the passage has changed since the comment") };
   const h = hits[0];
   return { ok: true, place: { sceneId: scene.id, block: h.block, start: h.at + lead, end: h.at + lead + anchor.text.length, ...(anchor.note !== undefined ? { note: anchor.note } : {}) } };

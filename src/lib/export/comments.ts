@@ -18,7 +18,7 @@ export type CommentInput = {
   replies: { by: string; at: string; body: string }[];
   chapter: number;
   scene: number;
-  place: { block: number; start: number; end: number; note?: string; title?: "scene" | "chapter" | "project" };
+  place: { block: number; start: number; end: number; endBlock?: number; note?: string; title?: "scene" | "chapter" | "project" };
   /** The words of the passage, as the project reads them (empty for a whole title): checked against the document. */
   text: string;
 };
@@ -92,6 +92,9 @@ export function withComments(model: ExportDoc, items: CommentInput[]): { model: 
     const { place } = item;
     // the runs the passage is in, and the offset where the text of the project starts in them (the numbering of a title is not its text)
     let runs: Run[] | undefined;
+    // (those of the paragraph it ends in, when it runs over several)
+    let lastRuns: Run[] | undefined;
+    const lastBlock = place.endBlock ?? place.block;
     let lead = 0;
     let start = place.start;
     let end = place.end;
@@ -110,18 +113,29 @@ export function withComments(model: ExportDoc, items: CommentInput[]): { model: 
       }
     } else if (place.note !== undefined) {
       const note = notes.find((n) => n.at && n.at.chapter === item.chapter && n.at.scene === item.scene && n.at.label === place.note);
-      const k = note?.source ? note.source.indexOf(place.block) : -1;
-      runs = k >= 0 ? note!.paragraphs[k] : undefined;
+      const of = (paragraph: number) => {
+        const k = note?.source ? note.source.indexOf(paragraph) : -1;
+        return k >= 0 ? note!.paragraphs[k] : undefined;
+      };
+      runs = of(place.block);
+      lastRuns = of(lastBlock);
     } else {
-      runs = blocks.find((b) => b.at && b.at.chapter === item.chapter && b.at.scene === item.scene && b.at.paragraph === place.block)?.runs;
+      const of = (paragraph: number) => blocks.find((b) => b.at && b.at.chapter === item.chapter && b.at.scene === item.scene && b.at.paragraph === paragraph)?.runs;
+      runs = of(place.block);
+      lastRuns = of(lastBlock);
     }
-    if (!runs) {
+    const several = lastBlock > place.block;
+    if (!several) lastRuns = runs;
+    if (!runs || !lastRuns) {
       report.mismatch++;
       continue;
     }
     const whole = !!place.title && !item.text;
-    const words = originalText(runs).slice(lead + start, lead + end);
-    if (!whole && words !== item.text) {
+    // (over several paragraphs: what the first one and the last one hold of it)
+    const says = several
+      ? item.text.startsWith(originalText(runs).slice(start) + "\n\n") && item.text.endsWith("\n\n" + originalText(lastRuns).slice(0, end))
+      : originalText(runs).slice(lead + start, lead + end) === item.text;
+    if (!whole && !says) {
       report.mismatch++;
       continue;
     }
@@ -135,11 +149,11 @@ export function withComments(model: ExportDoc, items: CommentInput[]): { model: 
       ids.push(id);
       report.replies++;
     }
-    splitAt(runs, lead + end);
+    splitAt(lastRuns, lead + end);
     splitAt(runs, lead + start);
     const from = startIndex(runs, lead + start);
-    const to = endIndex(runs, lead + end, from);
-    runs.splice(to, 0, ...ids.map((id): Run => ({ text: "", comment: { id, end: true } })));
+    const to = endIndex(lastRuns, lead + end, several ? 0 : from);
+    lastRuns.splice(to, 0, ...ids.map((id): Run => ({ text: "", comment: { id, end: true } })));
     runs.splice(from, 0, ...ids.map((id): Run => ({ text: "", comment: { id } })));
     report.exported++;
   }

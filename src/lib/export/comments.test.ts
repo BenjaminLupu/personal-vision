@@ -86,3 +86,17 @@ describe("the comments of the project put in the exported document", () => {
     expect(none.report.titles).toBe(1);
   });
 });
+
+describe("a comment over several paragraphs in the exported document", () => {
+  it("starts in the first paragraph and ends in the last one", () => {
+    const { model, report } = withComments(exported(), [item({ place: { block: 0, start: 7, endBlock: 2, end: 7 }, text: "non.\n\nElle sourit et part vite.\n\nLe vent" })]);
+    expect(report).toMatchObject({ exported: 1, mismatch: 0 });
+    expect(shown(model, "Il dit")).toEqual(["Il dit ", "[0", "non."]);
+    expect(shown(model, "Le vent")).toEqual(["Le vent", "]0", " tourna."]);
+  });
+
+  it("is left out when its paragraphs do not say what it expects", () => {
+    const { report } = withComments(exported(), [item({ place: { block: 0, start: 7, endBlock: 2, end: 7 }, text: "autre chose\n\nLe vent" })]);
+    expect(report).toMatchObject({ exported: 0, mismatch: 1 });
+  });
+});

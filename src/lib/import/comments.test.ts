@@ -90,12 +90,32 @@ describe("the comments of a Word document", () => {
     expect(read.report.onTitles).toBe(1);
   });
 
-  it("keeps the first paragraph of a range over two", () => {
+  it("keeps a range over two paragraphs whole", () => {
     const found = at(2);
     expect(found.ok).toBe(true);
     if (!found.ok) return;
     const scene = chapters[0].scenes.find((s) => s.id === found.place.sceneId)!;
-    expect(blockText(scene.paragraphs[found.place.block]).slice(found.place.start, found.place.end)).toBe("mer était calme,");
+    expect(found.place.endBlock).toBe(found.place.block + 1);
+    expect(blockText(scene.paragraphs[found.place.block]).slice(found.place.start)).toBe("mer était calme,");
+    expect(blockText(scene.paragraphs[found.place.endBlock!]).slice(0, found.place.end)).toBe("le ciel");
+    expect(read.comments[2].anchor.text).toBe("mer était calme,\n\nle ciel");
+  });
+
+  it("keeps the first paragraph of a range that goes on into another scene", () => {
+    const other = model(
+      [
+        para("heading 1", [keep("Le départ")]),
+        para("heading 2", [keep("Le port")]),
+        para("Normal", [keep("Avant la nuit.")], [{ id: "0", end: false, at: 6 }]),
+        para("heading 2", [keep("La nuit")]),
+        para("Normal", [keep("Après.")], [{ id: "0", end: true, at: 5 }])
+      ],
+      [word("0", "Paul", "Deux scènes.")]
+    );
+    const project = buildImportWithRevisions(other, { interfaceLanguage: "fr" })!;
+    const [comment] = importedComments(other, project.result).comments;
+    expect(comment.anchor.text).toBe("la nuit.");
+    expect(comment.anchor.span).toBeUndefined();
   });
 
   it("keeps a comment that has no place, to be attached, in the scene nearest to it", () => {

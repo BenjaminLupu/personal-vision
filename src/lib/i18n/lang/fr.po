@@ -1688,9 +1688,6 @@ msgstr "Écrivez d’abord votre nom : les commentaires sont signés."
 msgid "Select a passage in the text, or put the cursor in a title, first."
 msgstr "Sélectionnez d’abord un passage dans le texte, ou placez le curseur dans un titre."
 
-msgid "Select a passage inside one paragraph."
-msgstr "Sélectionnez un passage à l’intérieur d’un seul paragraphe."
-
 msgid "Delete this comment?"
 msgstr "Supprimer ce commentaire ?"
 

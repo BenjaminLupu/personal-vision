@@ -184,3 +184,42 @@ describe("what is shown of a comment", () => {
     expect(dateLabel("not a date")).toBe("");
   });
 });
+
+describe("a comment over several paragraphs", () => {
+  const story = (paragraphs = ["Le vent tourna avant midi.", "Il *dit* non[^n1].", "", "Puis la nuit vint."]): ChapterLike[] => [
+    { id: "c", name: "Un", filename: "01-a.md", unloaded: false, scenes: [{ id: "s", title: "T", paragraphs, notes: [{ label: "n1", paragraphs: ["Une note.", "Sa suite."] }] }] }
+  ];
+  const span = { sceneId: "s", block: 0, start: 8, endBlock: 3, end: 7 };
+
+  it("keeps the words of each paragraph, with how many there are, and is found again", () => {
+    const a = makeAnchor(story(), span)!;
+    expect(a).toMatchObject({ text: "tourna avant midi.\n\nIl dit non.\n\n\n\nPuis la", paragraph: 0, span: 4 });
+    expect(locateAnchor(story(), a)).toEqual({ ok: true, place: { sceneId: "s", block: 0, start: 8, endBlock: 3, end: 7 } });
+  });
+
+  it("is written in the file and read back", () => {
+    const comment: Comment = { id: "c1", by: "Marie", at: "2026-12-25T10:00:00Z", body: "Trop long ?", anchor: makeAnchor(story(), span)!, replies: [] };
+    const text = serializeComments([comment]);
+    expect(text).toContain("span: 4");
+    expect(parseComments(text).comments).toEqual([comment]);
+  });
+
+  it("is told apart from the same words elsewhere, and is to be attached when one of its paragraphs changed", () => {
+    const twice = ["Oui.", "Non.", "Oui.", "Non."];
+    const a = makeAnchor(story(twice), { sceneId: "s", block: 2, start: 0, endBlock: 3, end: 4 })!;
+    expect(locateAnchor(story(twice), a)).toMatchObject({ ok: true, place: { block: 2, endBlock: 3 } });
+    const b = makeAnchor(story(), span)!;
+    expect(locateAnchor(story(["Le vent tourna avant midi.", "Il dit oui.", "", "Puis la nuit vint."]), b).ok).toBe(false);
+  });
+
+  it("is found all the same when an earlier version wrote the file without the number of paragraphs", () => {
+    const { span: _span, ...older } = makeAnchor(story(), span)!;
+    expect(locateAnchor(story(), older)).toMatchObject({ ok: true, place: { block: 0, start: 8, endBlock: 3, end: 7 } });
+  });
+
+  it("can be in a footnote of several paragraphs", () => {
+    const a = makeAnchor(story(), { sceneId: "s", note: "n1", block: 0, start: 4, endBlock: 1, end: 2 })!;
+    expect(a).toMatchObject({ text: "note.\n\nSa", span: 2, note: "n1" });
+    expect(locateAnchor(story(), a)).toMatchObject({ ok: true, place: { block: 0, start: 4, endBlock: 1, end: 2, note: "n1" } });
+  });
+});

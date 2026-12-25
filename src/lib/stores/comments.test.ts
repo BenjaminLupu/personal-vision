@@ -328,3 +328,61 @@ describe("the comments read from a Word document", () => {
     expect(comments.list[0].done).toBe(true);
   });
 });
+
+describe("a comment over several paragraphs, when proposals are accepted", () => {
+  // the passage "dit non. | Elle sourit" of the scene "s1"
+  const long = () => comments.add(makeAnchor(doc.chapters, { sceneId: "s1", block: 0, start: 3, endBlock: 1, end: 11 })!, "Les deux ?", "Marie");
+  const paragraphs = () => doc.chapters[0].scenes[0].paragraphs;
+
+  it("moves the end that is in the paragraph that changes", () => {
+    const id = long();
+    let settle = comments.followChange("s1", undefined, 1, { start: 5, end: 11, newLength: 3 });
+    paragraphs()[1] = "Elle rit et part vite.";
+    settle();
+    expect(comments.get(id)!.anchor.text).toBe("dit non.\n\nElle rit");
+    settle = comments.followChange("s1", undefined, 0, { start: 3, end: 10, newLength: 4 });
+    paragraphs()[0] = "Il rit !.";
+    settle();
+    expect(comments.get(id)!.anchor.text).toBe("rit !.\n\nElle rit");
+    expect(comments.located.get(id)).toMatchObject({ ok: true, place: { block: 0, start: 3, endBlock: 1, end: 8 } });
+  });
+
+  it("keeps to the paragraph that is left when the other one is emptied, and goes when nothing is left", () => {
+    const id = long();
+    let settle = comments.followChange("s1", undefined, 1, { start: 0, end: 25, newLength: 0 });
+    paragraphs().splice(1, 1);
+    settle();
+    expect(comments.get(id)!.anchor).toMatchObject({ text: "dit non." });
+    expect(comments.get(id)!.anchor.span).toBeUndefined();
+    settle = comments.followChange("s1", undefined, 0, { start: 0, end: 11, newLength: 0 });
+    paragraphs().splice(0, 1);
+    settle();
+    expect(comments.get(id)).toBeUndefined();
+  });
+
+  it("follows whole paragraphs that are replaced, put in, or erased", () => {
+    const id = long();
+    // a paragraph is put in the middle of the passage
+    let settle = comments.followParagraphs("s1", 1, 0, 1);
+    paragraphs().splice(1, 0, "Un silence.");
+    settle();
+    expect(comments.get(id)!.anchor).toMatchObject({ text: "dit non.\n\nUn silence.\n\nElle sourit", span: 3 });
+    // the last one is replaced: the passage ends at the end of the new one
+    settle = comments.followParagraphs("s1", 2, 1, 1);
+    paragraphs()[2] = "Elle rit.";
+    settle();
+    expect(comments.get(id)!.anchor.text).toBe("dit non.\n\nUn silence.\n\nElle rit.");
+    // the first two are erased
+    settle = comments.followParagraphs("s1", 0, 2, 0);
+    paragraphs().splice(0, 2);
+    settle();
+    expect(comments.get(id)!.anchor.text).toBe("Elle rit.");
+    expect(comments.located.get(id)).toMatchObject({ ok: true, place: { block: 0 } });
+  });
+
+  it("is made again from what the editor holds", () => {
+    const id = long();
+    comments.syncScene("s1", [{ id, block: 0, start: 0, endBlock: 1, end: 4 }], new Set([id]));
+    expect(comments.get(id)!.anchor).toMatchObject({ text: "Il dit non.\n\nElle", span: 2 });
+  });
+});

@@ -1,31 +1,62 @@
 // Making the anchor of a comment from what was selected: the passage, and the least words around it that tell it from every other
 // passage of the scene (or of the note). The same search that finds it later (`locateAnchor`) is the one that checks it here.
 import { blockText } from "$lib/search/engine";
-import { locateAnchor, sceneLabelOf, type Anchor, type ChapterLike } from "$lib/exchange/locate";
+import { locateAnchor, sceneLabelOf, PARAGRAPH_BREAK, type Anchor, type ChapterLike } from "$lib/exchange/locate";
 
 /** How many characters of context are tried around a passage, from the least to the most (the whole paragraph, at the end). */
 const CONTEXTS = [8, 16, 32, 64, 128, Infinity];
 
-/** What was selected: in the paragraph `block` of a scene (or of one of its notes), from `start` to `end` (a point when they are equal). */
-export type Target = { sceneId: string; block: number; start: number; end: number; note?: string };
+/** A passage in the paragraphs of a scene (or of one of its notes): from `start` in the paragraph `block` to `end` in the paragraph
+ * `endBlock` (the same one when not given). */
+export type Span = { block: number; start: number; end: number; endBlock?: number };
+
+/** What was selected, and where (a point when it starts where it ends, in one paragraph). */
+export type Target = Span & { sceneId: string; note?: string };
+
+/**
+ * A passage without what it only touches at its ends: a paragraph of which it holds no word (the selection went one step too far), and
+ * the spaces. `texts`: the text of the paragraphs, at their rank. Null when nothing but spaces is left.
+ */
+export function trimSpan(texts: string[], span: Span): Span | null {
+  let { block, start, end } = span;
+  let last = span.endBlock ?? block;
+  while (block < last && !(texts[block] ?? "").slice(start).trim()) {
+    block++;
+    start = 0;
+  }
+  while (last > block && !(texts[last] ?? "").slice(0, end).trim()) {
+    last--;
+    end = (texts[last] ?? "").length;
+  }
+  const head = (texts[block] ?? "").slice(start, block === last ? end : undefined);
+  if (block === last && !head.trim()) return null;
+  start += head.length - head.trimStart().length;
+  const tail = (texts[last] ?? "").slice(block === last ? start : 0, end);
+  end -= tail.length - tail.trimEnd().length;
+  return { block, start, end, ...(last > block ? { endBlock: last } : {}) };
+}
 
 /** The anchor of the passage, or null when the scene is not in the chapters. */
 export function makeAnchor(chapters: ChapterLike[], target: Target): Anchor | null {
   const named = sceneLabelOf(chapters, target.sceneId);
   const scene = chapters.flatMap((c) => c.scenes).find((s) => s.id === target.sceneId);
   if (!named || !scene) return null;
-  const markdown = target.note !== undefined ? scene.notes?.find((n) => n.label === target.note)?.paragraphs[target.block] : scene.paragraphs[target.block];
-  if (markdown === undefined) return null;
-  const plain = blockText(markdown);
-  const text = plain.slice(target.start, target.end);
-  const base: Anchor = { file: named.file, scene: named.label, aroundBefore: "", text, aroundAfter: "", paragraph: target.block, ...(target.note !== undefined ? { note: target.note } : {}) };
+  const paragraphs = target.note !== undefined ? scene.notes?.find((n) => n.label === target.note)?.paragraphs : scene.paragraphs;
+  const last = target.endBlock ?? target.block;
+  if (last < target.block || paragraphs?.[target.block] === undefined || paragraphs[last] === undefined) return null;
+  // the paragraphs of the passage, one after the other: `end` is counted in them all (in one paragraph, it is `target.end`)
+  const texts = paragraphs.slice(target.block, last + 1).map((paragraph) => blockText(paragraph));
+  const plain = texts.join(PARAGRAPH_BREAK);
+  const end = plain.length - texts[texts.length - 1].length + target.end;
+  const text = plain.slice(target.start, end);
+  const base: Anchor = { file: named.file, scene: named.label, aroundBefore: "", text, aroundAfter: "", paragraph: target.block, ...(last > target.block ? { span: texts.length } : {}), ...(target.note !== undefined ? { note: target.note } : {}) };
   for (const L of CONTEXTS) {
-    const anchor: Anchor = { ...base, aroundBefore: plain.slice(Math.max(0, target.start - L), target.start), aroundAfter: plain.slice(target.end, Math.min(plain.length, target.end + L)) };
+    const anchor: Anchor = { ...base, aroundBefore: plain.slice(Math.max(0, target.start - L), target.start), aroundAfter: plain.slice(end, Math.min(plain.length, end + L)) };
     const found = locateAnchor(chapters, anchor);
-    if (found.ok && found.place.block === target.block && found.place.start === target.start && found.place.end === target.end && found.place.note === target.note) return anchor;
+    if (found.ok && found.place.block === target.block && (found.place.endBlock ?? found.place.block) === last && found.place.start === target.start && found.place.end === target.end && found.place.note === target.note) return anchor;
   }
   // the same words in several places, even with the whole paragraph: the paragraph's place tells them apart; the whole paragraph is kept
-  return { ...base, aroundBefore: plain.slice(0, target.start), aroundAfter: plain.slice(target.end) };
+  return { ...base, aroundBefore: plain.slice(0, target.start), aroundAfter: plain.slice(end) };
 }
 
 export type TitleKind = "scene" | "chapter" | "project";

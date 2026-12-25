@@ -133,7 +133,7 @@ export async function exportDocx() {
           replies: c.replies.map((r) => ({ by: nameInWord(r), at: wordDate(r.at), body: r.body })),
           chapter,
           scene: doc.chapters[chapter].scenes.findIndex((s) => s.id === sceneId),
-          place: { block: place.block, start: place.start, end: place.end, ...(place.note !== undefined ? { note: place.note } : {}), ...(place.title ? { title: place.title } : {}) },
+          place: { block: place.block, start: place.start, end: place.end, ...(place.endBlock !== undefined ? { endBlock: place.endBlock } : {}), ...(place.note !== undefined ? { note: place.note } : {}), ...(place.title ? { title: place.title } : {}) },
           text: c.anchor.text
         });
       }

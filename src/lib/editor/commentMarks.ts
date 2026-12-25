@@ -7,10 +7,11 @@ import { schema } from "./schema";
 import { positionIn, textblocks } from "./positions";
 import type { SceneMap } from "$lib/revision/diff";
 
-/** A passage: in the paragraph `block` of the scene, from `start` to `end` (offsets in the text of the paragraph). */
-export type MarkRange = { id: string; block: number; start: number; end: number };
+/** A passage: from `start` in the paragraph `block` of the scene to `end` in the paragraph `endBlock` (the same one when not given);
+ * the offsets are in the text of their paragraph. */
+export type MarkRange = { id: string; block: number; start: number; end: number; endBlock?: number };
 
-/** Where each comment is in a document: the part of its passage in its first paragraph. */
+/** Where each comment is in a document: from its first marked character to its last one. */
 export function commentRanges(doc: PMNode): MarkRange[] {
   const out = new Map<string, MarkRange>();
   textblocks(doc).forEach(({ node }, block) => {
@@ -22,9 +23,12 @@ export function commentRanges(doc: PMNode): MarkRange[] {
         const id = String(mark.attrs.id);
         const seen = out.get(id);
         if (!seen) out.set(id, { id, block, start: offset, end: offset + length });
-        else if (seen.block === block) {
-          seen.start = Math.min(seen.start, offset);
+        else if ((seen.endBlock ?? seen.block) === block) {
           seen.end = Math.max(seen.end, offset + length);
+          if (seen.block === block) seen.start = Math.min(seen.start, offset);
+        } else {
+          seen.endBlock = block; // (the passage goes on in a later paragraph)
+          seen.end = offset + length;
         }
       }
       offset += length;
@@ -56,18 +60,20 @@ export function reconcileMarks(state: EditorState, wanted: MarkRange[], layout: 
   const blocks = textblocks(state.doc);
   for (const original of wanted) {
     let w = original;
+    const several = w.endBlock !== undefined && w.endBlock > w.block;
     if (layout) {
       // (the editor holds the text of a revision: the passage is where its words are now, and nowhere when they were taken out)
       const a = layout.toProposed(w.block, w.start);
-      const z = layout.toProposed(w.block, Math.max(w.end, w.start));
-      if (!a || !z || a.block !== z.block) continue;
-      w = { ...w, block: a.block, start: a.offset, end: z.offset };
+      const z = several ? layout.toProposed(w.endBlock!, w.end) : layout.toProposed(w.block, Math.max(w.end, w.start));
+      if (!a || !z || (several ? z.block < a.block : a.block !== z.block)) continue;
+      w = { id: w.id, block: a.block, start: a.offset, end: z.offset, ...(z.block > a.block ? { endBlock: z.block } : {}) };
     }
     if (present.has(w.id)) continue;
     const block = blocks[w.block];
-    if (!block) continue;
+    const last = blocks[w.endBlock ?? w.block];
+    if (!block || !last) continue;
     let from = block.pos + 1 + positionIn(block.node, w.start, false);
-    let to = block.pos + 1 + positionIn(block.node, Math.max(w.end, w.start), true);
+    let to = last.pos + 1 + positionIn(last.node, last === block ? Math.max(w.end, w.start) : w.end, true);
     if (to <= from) {
       // a point: the character after it, else the one before
       to = block.pos + 1 + positionIn(block.node, w.start + 1, true);

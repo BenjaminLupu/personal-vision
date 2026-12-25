@@ -28,6 +28,7 @@ function anchorOf(o: Record<string, unknown>): Anchor | null {
   if (kind) anchor.title = kind;
   if (str(o.note)) anchor.note = str(o.note);
   if (typeof o.paragraph === "number" && Number.isInteger(o.paragraph) && o.paragraph >= 0) anchor.paragraph = o.paragraph;
+  if (!kind && typeof o.span === "number" && Number.isInteger(o.span) && o.span >= 2) anchor.span = o.span;
   return anchor;
 }
 
@@ -95,6 +96,7 @@ export function serializeComments(comments: Comment[]): string {
       around_after: c.anchor.aroundAfter,
       ...(c.anchor.note !== undefined ? { note: c.anchor.note } : {}),
       ...(c.anchor.paragraph !== undefined ? { paragraph: c.anchor.paragraph } : {}),
+      ...(c.anchor.span ? { span: c.anchor.span } : {}),
       ...(c.done ? { done: true, ...(c.closed ? { closed_by: c.closed.by, closed_at: c.closed.at } : {}) } : {}),
       ...(c.replies.length ? { replies: c.replies.map(replyOut) } : {})
     }))

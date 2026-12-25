@@ -42,7 +42,7 @@ export async function revealComment(id: string | null) {
       view.dom.scrollIntoView({ block: "start", behavior: "instant" });
     } else {
       const from = positionOf(view.state, place.block, place.start, false);
-      const to = positionOf(view.state, place.block, place.end, true);
+      const to = positionOf(view.state, place.endBlock ?? place.block, place.end, true);
       if (from !== null && to !== null) {
         view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, Math.max(from, to))).scrollIntoView());
         const middle = view.coordsAtPos(from);
