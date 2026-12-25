@@ -265,6 +265,7 @@ All of these live in the **Structure** section of the **Formatting** tab. They a
 
 *Figure 10 — The preview of a note.*
 
+- **The keyboard never deletes a note.** The call counts as one character, but **Backspace** or **Delete** next to it only takes the cursor across it (so that you can write a comma between a word and its call), and a letter typed on a selected call goes before it. The **arrow keys** go across the call in one press. A note is deleted on purpose: right-click its number (**Delete the note**), or from the Footnotes tab. Selecting a whole passage that contains calls and deleting it removes them with the rest.
 - **Click** the number to open the note in the **Footnotes** tab (Ctrl+Alt+N does it from the keyboard; Esc brings the cursor back to the text).
 - In the **Footnotes** tab you see **one note at a time**: **New** (puts the call of a new note at the cursor), a counter ("3 of 90 notes"), previous/next arrows, a target button that takes the page back to the note's call, a link telling where the note is, the **note text** (editable; bold and italic; several paragraphs), and a bin.
 
