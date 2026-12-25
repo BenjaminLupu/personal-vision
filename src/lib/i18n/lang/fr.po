@@ -2406,3 +2406,34 @@ msgid "{n} space to fix"
 msgid_plural "{n} spaces to fix"
 msgstr[0] "{n} espace à corriger"
 msgstr[1] "{n} espaces à corriger"
+
+msgid "Typographic apostrophe"
+msgstr "Apostrophe typographique"
+
+msgid "Apostrophes"
+msgstr "Apostrophes"
+
+msgid "The apostrophe of the keyboard (') becomes the typographic one (’) as you type it after a letter or a digit."
+msgstr "L’apostrophe du clavier (') devient l’apostrophe typographique (’) quand vous la tapez après une lettre ou un chiffre."
+
+msgid "Rewrites the apostrophes of the keyboard as typographic ones, in the selection or, with none, in the scene or the note that has the cursor"
+msgstr "Remplace les apostrophes du clavier par des apostrophes typographiques, dans la sélection ou, sans sélection, dans la scène ou la note où se trouve le curseur"
+
+msgid "Rewrites the apostrophes of the keyboard as typographic ones, in the whole novel (after a question; it can be undone from the Search tab)"
+msgstr "Remplace les apostrophes du clavier par des apostrophes typographiques, dans tout le roman (après une question ; on peut l’annuler depuis l’onglet Chercher/remplacer)"
+
+msgid "No apostrophe to fix."
+msgstr "Aucune apostrophe à corriger."
+
+msgid "Typographic apostrophes"
+msgstr "Apostrophes typographiques"
+
+msgid "{n} apostrophe fixed"
+msgid_plural "{n} apostrophes fixed"
+msgstr[0] "{n} apostrophe corrigée"
+msgstr[1] "{n} apostrophes corrigées"
+
+msgid "{n} apostrophe to fix"
+msgid_plural "{n} apostrophes to fix"
+msgstr[0] "{n} apostrophe à corriger"
+msgstr[1] "{n} apostrophes à corriger"

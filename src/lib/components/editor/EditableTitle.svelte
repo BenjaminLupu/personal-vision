@@ -7,6 +7,7 @@
   import { setTitleRanges, rangeIn, offsetOf, type TitleRanges } from "$lib/editor/titleHighlights";
   import type { TitleKind } from "$lib/comments/anchor";
   import { typedEdit, ligatureEdit, ellipsisEdit, absorbsSpace, isDelimiter } from "$lib/editor/accents";
+  import { APOSTROPHE, typedApostrophe } from "$lib/typography/apostrophe";
   // A chapter or scene title: one line of plain text, edited in place. Empty
   // means "…", the default title (GUIDE.md, decision 84). Enter ends the edit
   // and calls `onenter`, which takes the cursor on into the text below.
@@ -158,6 +159,16 @@
       e.preventDefault();
       replaceRange(at.start, at.start, ".");
       replaceRange(at.start - 2, at.start + 1, "…");
+    } else if (e.data === "'" && typedApostrophe(before)) {
+      // the typographic apostrophe (two steps, so that undoing gives back the one typed; the ligature of the word before it, if it takes one)
+      e.preventDefault();
+      const lig = ligatureEdit(before);
+      if (lig) {
+        replaceRange(lig.from, at.start, lig.text + before.slice(lig.to) + APOSTROPHE);
+      } else {
+        replaceRange(at.start, at.start, "'");
+        replaceRange(at.start, at.start + 1, APOSTROPHE);
+      }
     } else if (isDelimiter(e.data)) {
       const edit = ligatureEdit(before);
       if (!edit) return;

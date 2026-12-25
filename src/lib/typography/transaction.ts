@@ -3,11 +3,18 @@ import type { EditorState, Transaction } from "prosemirror-state";
 import { Fragment } from "prosemirror-model";
 import { offsetIn, positionIn, textblocks, leafTextOf } from "$lib/editor/positions";
 import { schema } from "$lib/editor/schema";
-import { spacingEdits } from "./french";
+import { spacingEdits, type Edit } from "./french";
+import { apostropheEdits } from "./apostrophe";
 
 /** The transaction that puts the no-break spaces in a document (or only in the part between `range.from` and `range.to`); null when there
  * is nothing to change. The edits are made from the end, in one transaction: one step of the history. */
-export function spacingTransaction(state: EditorState, range?: { from: number; to: number }): { tr: Transaction; count: number } | null {
+export const spacingTransaction = (state: EditorState, range?: { from: number; to: number }) => rulesTransaction(state, spacingEdits, range);
+
+/** The same for the typographic apostrophes. */
+export const apostropheTransaction = (state: EditorState, range?: { from: number; to: number }) => rulesTransaction(state, apostropheEdits, range);
+
+/** The edits that a rule finds in the text of every paragraph of a document, made in one transaction (nothing when the rule finds none). */
+export function rulesTransaction(state: EditorState, rule: (text: string) => Edit[], range?: { from: number; to: number }): { tr: Transaction; count: number } | null {
   const found: { from: number; to: number; text: string }[] = [];
   for (const { node, pos } of textblocks(state.doc)) {
     const start = pos + 1;
@@ -20,7 +27,7 @@ export function spacingTransaction(state: EditorState, range?: { from: number; t
       high = offsetIn(node, Math.min(range.to, end) - start);
     }
     const text = node.textBetween(0, node.content.size, "", leafTextOf);
-    for (const e of spacingEdits(text)) {
+    for (const e of rule(text)) {
       if (e.from < low || e.to > high) continue;
       found.push({ from: start + positionIn(node, e.from, false), to: start + positionIn(node, e.to, true), text: e.text });
     }

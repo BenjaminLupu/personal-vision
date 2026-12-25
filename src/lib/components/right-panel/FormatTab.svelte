@@ -8,7 +8,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import NbspGlyph from "$lib/components/NbspGlyph.svelte";
   import { settings } from "$lib/stores/settings.svelte";
-  import { fixEverywhere, fixHere, putSpace } from "$lib/typography/apply";
+  import { curlEverywhere, curlHere, fixEverywhere, fixHere, putSpace } from "$lib/typography/apply";
   import { isEpigraph, isRaw } from "$lib/project/scenes";
 
   // Astérisme (GUIDE.md, B6): the scene at the cursor is cut in two there, with an asterism between.
@@ -126,130 +126,14 @@
     { label: "–", text: "–", atStart: "–", title: t("En dash") },
     { label: "«", text: "«" + NBSP, atStart: "«" + NBSP, title: t("Opening guillemet (and a space)") },
     { label: "»", text: NBSP + "»", atStart: NBSP + "»", title: t("Closing guillemet (and a space)") },
-    { label: "…", text: "…", atStart: "…", title: t("Ellipsis") }
+    { label: "…", text: "…", atStart: "…", title: t("Ellipsis") },
+    { label: "\u2019", text: "\u2019", atStart: "\u2019", title: t("Typographic apostrophe") }
   ]);
   const format = (kind: "strong" | "em" | "sup" | "scream") => {
     if (!activeEditor.toggle(kind)) toast.show(t("Put the cursor in the text first."));
   };
 </script>
 
-<div class="panel-section">
-  <div class="panel-section-label">{t("Text style")}</div>
-  {#if exchange.locked}<div class="lock-note">{t("Formatting waits until Claude has finished.")}</div>{/if}
-  <div class="format-buttons">
-    <button
-      class="format-btn"
-      style="font-weight:700"
-      title={t("Bold")}
-      aria-pressed={activeEditor.strong}
-      aria-label={t("Bold")}
-      disabled={exchange.locked}
-      onmousedown={keepFocus}
-      onclick={() => format("strong")}>{t("B")}</button
-    >
-    <button
-      class="format-btn"
-      style="font-style:italic"
-      title={t("Italic")}
-      aria-pressed={activeEditor.em}
-      aria-label={t("Italic")}
-      disabled={exchange.locked}
-      onmousedown={keepFocus}
-      onclick={() => format("em")}>I</button
-    >
-    <button
-      class="format-btn"
-      title={t("Superscript")}
-      aria-pressed={activeEditor.sup}
-      aria-label={t("Superscript")}
-      disabled={exchange.locked}
-      onmousedown={keepFocus}
-      onclick={() => format("sup")}><Icon name="superscript" size={17} /></button
-    >
-    <button
-      class="format-btn"
-      title={t("Scream")}
-      aria-pressed={activeEditor.scream}
-      aria-label={t("Scream")}
-      disabled={exchange.locked}
-      onmousedown={keepFocus}
-      onclick={() => format("scream")}><Icon name="megaphone" size={17} /></button
-    >
-    <button
-      class="format-btn"
-      title={t("Lower the voice")}
-      aria-pressed={activeEditor.lowered > 0}
-      aria-label={t("Lower the voice")}
-      disabled={exchange.locked}
-      onmousedown={keepFocus}
-      onclick={(e) => {
-        if (!activeEditor.lower(e.shiftKey ? -1 : 1)) toast.show(t("Put the cursor in the text first."));
-      }}><Icon name="voice-low" size={17} /></button
-    >
-  </div>
-</div>
-<div class="panel-section">
-  <div class="panel-section-label">{t("Special characters")}</div>
-  <div class="format-buttons wrap">
-    {#each [...LETTERS, ...marks] as mark (mark.label)}
-      <button
-        class="format-btn"
-        title={mark.title}
-        aria-label={mark.title}
-        disabled={exchange.locked}
-        onmousedown={keepFocus}
-        onclick={() => {
-          if (!activeEditor.insertText(mark.text, mark.atStart)) toast.show(t("Put the cursor in the text first."));
-        }}>{mark.label}</button
-      >
-    {/each}
-  </div>
-  <div class="lock-note">{t("From the keyboard: é* gives É, oe* gives Œ, -* gives –, --* gives —, \"* gives «, *\" gives », ... gives ….")}</div>
-</div>
-<div class="panel-section">
-  <div class="panel-section-label">{t("Non-breaking spaces")}</div>
-  <div class="format-buttons wrap">
-    <button
-      class="format-btn"
-      title={t("Thin non-breaking space (Ctrl+Alt+Shift+Space)")}
-      aria-label={t("Thin non-breaking space (Ctrl+Alt+Shift+Space)")}
-      disabled={exchange.locked}
-      onmousedown={keepFocus}
-      onclick={() => {
-        if (!putSpace("thin")) toast.show(t("Put the cursor in the text first."));
-      }}><NbspGlyph thin /></button
-    >
-    <button
-      class="format-btn"
-      title={t("Non-breaking space (Ctrl+Shift+Space)")}
-      aria-label={t("Non-breaking space (Ctrl+Shift+Space)")}
-      disabled={exchange.locked}
-      onmousedown={keepFocus}
-      onclick={() => {
-        if (!putSpace("plain")) toast.show(t("Put the cursor in the text first."));
-      }}><NbspGlyph /></button
-    >
-  </div>
-  <div class="switch-row">
-    <span id="opt-show-nbsp" class="switch-label">{t("Show them in the text")}</span>
-    <button
-      class="switch"
-      role="switch"
-      aria-checked={settings.showNbsp}
-      aria-labelledby="opt-show-nbsp"
-      title={settings.showNbsp ? t("Hide the no-break spaces") : t("Show the no-break spaces")}
-      onclick={() => settings.setShowNbsp(!settings.showNbsp)}
-    >
-      <span class="knob"></span>
-    </button>
-  </div>
-  <div class="lock-note">{t("A small dot marks each one: filled for the thin one, a ring for the ordinary one.")}</div>
-  <div class="format-buttons wrap tool">
-    <button class="btn" disabled={exchange.locked} onmousedown={keepFocus} onclick={() => fixHere()} title={t("Puts the no-break spaces where French typography wants them, in the selection or, with none, in the scene or the note that has the cursor")}>{t("Fix the selection or the scene")}</button>
-    <button class="btn" disabled={exchange.locked} onclick={() => void fixEverywhere()} title={t("Puts the no-break spaces where French typography wants them, in the whole novel (after a question; it can be undone from the Search tab)")}>{t("Fix the whole novel…")}</button>
-  </div>
-  <div class="lock-note">{t("Before ; ! ? : % € $ £, inside « », after a dash of dialogue or M. Mme Dr p. n°, in numbers (1 000), before an ellipsis.")}</div>
-</div>
 <div class="panel-section">
   <div class="panel-section-label">{t("Structure")}</div>
   <div class="format-buttons wrap">
@@ -339,6 +223,131 @@
       onclick={() => void addRawText()}><Icon name="raw" size={17} /></button
     >
   </div>
+</div>
+<div class="panel-section">
+  <div class="panel-section-label">{t("Text style")}</div>
+  {#if exchange.locked}<div class="lock-note">{t("Formatting waits until Claude has finished.")}</div>{/if}
+  <div class="format-buttons">
+    <button
+      class="format-btn"
+      style="font-weight:700"
+      title={t("Bold")}
+      aria-pressed={activeEditor.strong}
+      aria-label={t("Bold")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => format("strong")}>{t("B")}</button
+    >
+    <button
+      class="format-btn"
+      style="font-style:italic"
+      title={t("Italic")}
+      aria-pressed={activeEditor.em}
+      aria-label={t("Italic")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => format("em")}>I</button
+    >
+    <button
+      class="format-btn"
+      title={t("Superscript")}
+      aria-pressed={activeEditor.sup}
+      aria-label={t("Superscript")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => format("sup")}><Icon name="superscript" size={17} /></button
+    >
+    <button
+      class="format-btn"
+      title={t("Scream")}
+      aria-pressed={activeEditor.scream}
+      aria-label={t("Scream")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => format("scream")}><Icon name="megaphone" size={17} /></button
+    >
+    <button
+      class="format-btn"
+      title={t("Lower the voice")}
+      aria-pressed={activeEditor.lowered > 0}
+      aria-label={t("Lower the voice")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={(e) => {
+        if (!activeEditor.lower(e.shiftKey ? -1 : 1)) toast.show(t("Put the cursor in the text first."));
+      }}><Icon name="voice-low" size={17} /></button
+    >
+  </div>
+</div>
+<div class="panel-section">
+  <div class="panel-section-label">{t("Special characters")}</div>
+  <div class="format-buttons wrap">
+    {#each [...LETTERS, ...marks] as mark (mark.label)}
+      <button
+        class="format-btn"
+        title={mark.title}
+        aria-label={mark.title}
+        disabled={exchange.locked}
+        onmousedown={keepFocus}
+        onclick={() => {
+          if (!activeEditor.insertText(mark.text, mark.atStart)) toast.show(t("Put the cursor in the text first."));
+        }}>{mark.label}</button
+      >
+    {/each}
+  </div>
+  <div class="lock-note">{t("From the keyboard: é* gives É, oe* gives Œ, -* gives –, --* gives —, \"* gives «, *\" gives », ... gives ….")}</div>
+</div>
+<div class="panel-section">
+  <div class="panel-section-label">{t("Apostrophes")}</div>
+  <div class="lock-note">{t("The apostrophe of the keyboard (') becomes the typographic one (’) as you type it after a letter or a digit.")}</div>
+  <div class="format-buttons wrap tool">
+    <button class="btn" disabled={exchange.locked} onmousedown={keepFocus} onclick={() => curlHere()} title={t("Rewrites the apostrophes of the keyboard as typographic ones, in the selection or, with none, in the scene or the note that has the cursor")}>{t("Fix the selection or the scene")}</button>
+    <button class="btn" disabled={exchange.locked} onclick={() => void curlEverywhere()} title={t("Rewrites the apostrophes of the keyboard as typographic ones, in the whole novel (after a question; it can be undone from the Search tab)")}>{t("Fix the whole novel…")}</button>
+  </div>
+</div>
+<div class="panel-section">
+  <div class="panel-section-label">{t("Non-breaking spaces")}</div>
+  <div class="format-buttons wrap">
+    <button
+      class="format-btn"
+      title={t("Thin non-breaking space (Ctrl+Alt+Shift+Space)")}
+      aria-label={t("Thin non-breaking space (Ctrl+Alt+Shift+Space)")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => {
+        if (!putSpace("thin")) toast.show(t("Put the cursor in the text first."));
+      }}><NbspGlyph thin /></button
+    >
+    <button
+      class="format-btn"
+      title={t("Non-breaking space (Ctrl+Shift+Space)")}
+      aria-label={t("Non-breaking space (Ctrl+Shift+Space)")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => {
+        if (!putSpace("plain")) toast.show(t("Put the cursor in the text first."));
+      }}><NbspGlyph /></button
+    >
+  </div>
+  <div class="switch-row">
+    <span id="opt-show-nbsp" class="switch-label">{t("Show them in the text")}</span>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={settings.showNbsp}
+      aria-labelledby="opt-show-nbsp"
+      title={settings.showNbsp ? t("Hide the no-break spaces") : t("Show the no-break spaces")}
+      onclick={() => settings.setShowNbsp(!settings.showNbsp)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+  <div class="lock-note">{t("A small dot marks each one: filled for the thin one, a ring for the ordinary one.")}</div>
+  <div class="format-buttons wrap tool">
+    <button class="btn" disabled={exchange.locked} onmousedown={keepFocus} onclick={() => fixHere()} title={t("Puts the no-break spaces where French typography wants them, in the selection or, with none, in the scene or the note that has the cursor")}>{t("Fix the selection or the scene")}</button>
+    <button class="btn" disabled={exchange.locked} onclick={() => void fixEverywhere()} title={t("Puts the no-break spaces where French typography wants them, in the whole novel (after a question; it can be undone from the Search tab)")}>{t("Fix the whole novel…")}</button>
+  </div>
+  <div class="lock-note">{t("Before ; ! ? : % € $ £, inside « », after a dash of dialogue or M. Mme Dr p. n°, in numbers (1 000), before an ellipsis.")}</div>
 </div>
 
 <style>

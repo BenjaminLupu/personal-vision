@@ -7,6 +7,7 @@ import { Plugin, type EditorState, type Transaction } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
 import { schema } from "./schema";
 import { typedSpacing } from "$lib/typography/french";
+import { APOSTROPHE, typedApostrophe } from "$lib/typography/apostrophe";
 
 /** Part of the text of a line, `[from, to)`, to be replaced by `text`. */
 export type Edit = { from: number; to: number; text: string };
@@ -175,6 +176,18 @@ export function accentsPlugin(spacing: () => boolean = () => false): Plugin {
             const marks = view.state.storedMarks ?? line.$pos.marks();
             view.dispatch(closeHistory(view.state.tr.replaceWith(line.base + edit.from, from, schema.text(edit.text, marks))).scrollIntoView());
             const fix = wordTransaction(view.state, line.base + edit.from);
+            if (fix) view.dispatch(fix);
+            return true;
+          }
+        }
+        if (text === "'") {
+          // an apostrophe after a letter or a digit goes in as typed, then becomes the typographic one (two steps, so that undoing gives back the one typed)
+          const line = lineBefore(view.state, from);
+          if (line && typedApostrophe(line.text)) {
+            view.dispatch(view.state.tr.insertText(text, from, to));
+            const marks = view.state.doc.resolve(from).nodeAfter?.marks ?? [];
+            view.dispatch(closeHistory(view.state.tr.replaceWith(from, from + 1, schema.text(APOSTROPHE, marks))));
+            const fix = wordTransaction(view.state, from);
             if (fix) view.dispatch(fix);
             return true;
           }

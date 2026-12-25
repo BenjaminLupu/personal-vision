@@ -2,6 +2,7 @@
 // the ellipsis) for a plain field of the interface: the textareas of the comments. As an action: `use:accentsField`.
 import { absorbsSpace, ellipsisEdit, isDelimiter, ligatureEdit, typedEdit } from "./accents";
 import { typedSpacing } from "$lib/typography/french";
+import { APOSTROPHE, typedApostrophe } from "$lib/typography/apostrophe";
 import { frenchSpacingOn } from "$lib/typography/enabled";
 
 export function accentsField(field: HTMLTextAreaElement | HTMLInputElement) {
@@ -38,6 +39,16 @@ export function accentsField(field: HTMLTextAreaElement | HTMLInputElement) {
       e.preventDefault();
       if (lig) replaceRange(lig.from, at, lig.text + before.slice(lig.to, space.from) + space.text);
       else replaceRange(space.from, at, space.text);
+    } else if (e.data === "'" && typedApostrophe(before)) {
+      // the typographic apostrophe (two steps, so that undoing gives back the one typed; the ligature of the word before it, if it takes one)
+      e.preventDefault();
+      const lig = ligatureEdit(before);
+      if (lig) {
+        replaceRange(lig.from, at, lig.text + before.slice(lig.to) + APOSTROPHE);
+      } else {
+        replaceRange(at, at, "'");
+        replaceRange(at, at + 1, APOSTROPHE);
+      }
     } else if (isDelimiter(e.data)) {
       const edit = ligatureEdit(before);
       if (!edit) return;

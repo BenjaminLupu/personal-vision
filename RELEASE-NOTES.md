@@ -2,10 +2,12 @@
 
 ## Next build
 
-Not compiled yet. Its news is that **a comment can be made on several paragraphs at once**, and that **the no-break spaces of French typography are put for you**.
+Not compiled yet. Its news is that **a comment can be made on several paragraphs at once**, that **the no-break spaces of French typography are put for you**, and that **the apostrophe of the keyboard becomes the typographic one as you type**.
 
 ### What's new since 0.5.5
 
+- **The typographic apostrophe.** Typing the apostrophe of the keyboard (`'`) after a letter or a digit gives `’` (text, footnotes, titles, comments; Ctrl+Z gives back the one typed; after a space or at the start of a line it is left as typed). A **’** button in the Special characters palette, and, in the Formatting tab, a new **Apostrophes** section with **Fix the selection or the scene** and **Fix the whole novel…** (with a question first; undone from the Search tab): ’ after a letter, a digit or a closing sign, ‘ ’ around a word between single quotes. There is no project option to turn the rule off yet.
+- **Formatting tab: Structure first.** The **Structure** buttons are now at the top of the tab, before the text style. Nothing else about them changed.
 - **The end of the book can be scrolled up.** After the last text the page now has a long blank (three quarters of the height of the window), so that you can bring the last lines to the top of the screen when the cursor is at the bottom. It is only space: no empty lines are added to the text, and it is in no count and no export.
 - **The grey band of the navigation follows your cursor.** It marks the scene (or the title) that holds the cursor as long as the cursor is on screen; once the cursor is out of sight, it follows the scrolling of the page, as before. When the page opens on the marker "where I am" (project opening, Ctrl+Alt+R), the scene of the marker is banded at once, instead of after the first scroll.
 - **A comment over several paragraphs.** Select a passage that runs from one paragraph to another, then **New** in the Comments tab (or the menu, or Ctrl+Alt+M): the comment is attached to the whole passage, which is underlined in every paragraph it covers, with a single bubble at its end. Before, the program refused ("Select a passage inside one paragraph"). Within a scene, or within a footnote: a passage never goes from one scene to another.
