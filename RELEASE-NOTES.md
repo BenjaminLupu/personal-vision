@@ -6,6 +6,7 @@ Not compiled yet. Its news is that **a comment can be made on several paragraphs
 
 ### What's new since 0.5.5
 
+- **One change left: the arrows of the Changes tab stay active.** With a single proposed change, the previous/next arrows used to be greyed out; they now take the page to that change (as they do with several).
 - **The keyboard no longer deletes a note by accident.** Backspace or Delete next to the call of a note takes the cursor across it and deletes nothing (you can write a comma between a word and its call); a letter typed on a selected call goes before it; the arrow keys go across the call in one press (the call used to be selected first, and the cursor disappeared). A note is deleted by right-clicking its number, or from the Footnotes tab.
 - **The typographic apostrophe.** Typing the apostrophe of the keyboard (`'`) after a letter or a digit gives `’` (text, footnotes, titles, comments; Ctrl+Z gives back the one typed; after a space or at the start of a line it is left as typed). A **’** button in the Special characters palette, and, in the Formatting tab, a new **Apostrophes** section with **Fix the selection or the scene** and **Fix the whole novel…** (with a question first; undone from the Search tab): ’ after a letter, a digit or a closing sign, ‘ ’ around a word between single quotes. There is no project option to turn the rule off yet.
 - **Formatting tab: Structure first.** The **Structure** buttons are now at the top of the tab, before the text style. Nothing else about them changed.

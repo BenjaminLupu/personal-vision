@@ -408,7 +408,7 @@ PersonalVision has one idea for revision, borrowed from "Track Changes": **nothi
 *Figure 15 — The Changes tab. A proposal shows the text **Before** (struck, red) and **After** (green), the reason given, and the Accept/Refuse buttons.*
 
 - The switch at the top, **Propose changes**, is explained in [5.4](#54-propose-changes-revising-your-own-text).
-- Below, **Proposed changes**: who proposed (e.g. "By Claude (PersonalVision skill)", "By Alex Morgan (PersonalVision)", "By Marie (Word)"), how long ago, and the counter "1 of 3 changes" with previous/next arrows. Moving through them takes the page to each one.
+- Below, **Proposed changes**: who proposed (e.g. "By Claude (PersonalVision skill)", "By Alex Morgan (PersonalVision)", "By Marie (Word)"), how long ago, and the counter "1 of 3 changes" with previous/next arrows. Moving through them takes the page to each one; with a single change left, an arrow takes the page back to it.
 - For the selected proposal: its place ("Chapter 1 · scene 1 'Before dawn'"), **Before** and **After**, and the author's **Reason** when there is one.
 - **✓ (Accept)** applies the change. **✗ (Refuse)** keeps the text as it was. **Accept all** and **Refuse all** do all of them after asking you to confirm.
 - **No longer apply**: proposals whose passage has changed since they were made (you edited the text meanwhile) are never applied; they are listed here with the reason, and **Ignore them** clears the list. **Refused batches** lists the groups of proposals you refused.

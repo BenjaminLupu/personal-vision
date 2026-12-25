@@ -98,11 +98,11 @@
       </div>
     {/if}
     <div class="nav-count">
-      <button class="nav-arrow" title={t("Previous change")} aria-label={t("Previous change")} disabled={placed.length < 2} onclick={() => move(-1)}>
+      <button class="nav-arrow" title={t("Previous change")} aria-label={t("Previous change")} disabled={!placed.length} onclick={() => move(-1)}>
         <Icon name="left" size={15} />
       </button>
       <div class="count" aria-live="polite"><b>{index}</b> {t("of")} <b>{placed.length}</b> {tn(placed.length, "change", "changes")}</div>
-      <button class="nav-arrow" title={t("Next change")} aria-label={t("Next change")} disabled={placed.length < 2} onclick={() => move(1)}>
+      <button class="nav-arrow" title={t("Next change")} aria-label={t("Next change")} disabled={!placed.length} onclick={() => move(1)}>
         <Icon name="right" size={15} />
       </button>
     </div>
