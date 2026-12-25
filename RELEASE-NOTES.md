@@ -2,7 +2,7 @@
 
 ## Next build
 
-Not compiled yet. Its news is that **a comment can be made on several paragraphs at once**.
+Not compiled yet. Its news is that **a comment can be made on several paragraphs at once**, and that **the no-break spaces of French typography are put for you**.
 
 ### What's new since 0.5.5
 
@@ -16,11 +16,15 @@ Not compiled yet. Its news is that **a comment can be made on several paragraphs
 
 - **A new icon for the marker "where I am".** An oval laid flat with a small notched flag planted in it replaces the arrow down onto a line: in the margin of the page, on titles, in the navigation header and in its rows. Same colours, same sizes, same behaviour.
 
+- **French typography: the no-break spaces.** Typing `;` `!` `?` puts a **thin no-break space** before them (with or without a typed space); a colon takes a **no-break space** in place of the space typed before it (`12:30` and `http://` are left alone). It acts only on a text in French, in the text, the footnotes and the boxes of the comments, and is turned off with the new option **French typography as you type** (Project tab, on by default).
+- **Formatting tab › Non-breaking spaces.** A button for the thin one and one for the ordinary one (**Ctrl+Alt+Shift+Space** and **Ctrl+Shift+Space** too); a switch **Show them in the text**, which marks each one with a small dot (filled for the thin one, a ring for the ordinary one; off by default, a choice of the computer); and a tool, **Fix the selection or the scene** (one step of the history) and **Fix the whole novel…** (with a question first; undone from the Search tab), that puts the spaces where French typography wants them: before `; ! ? : % € $ £`, inside « », after a dash of dialogue, before an ellipsis after a space, in numbers (1 000), after M. Mme Dr… and p. n° art.…
+
 ### Good to know
 
 - **The comments file** gets a line `span:` (the number of paragraphs) for these comments only. **0.5.5 and older do not understand it**: they show such a comment under "To be attached", with its words, and this version finds it again as long as its words have not changed.
 - **The skill has changed a little** (its description of the comments): save it again from the Claude tab if you want Claude to know of it.
 - A text typed in a **new paragraph in the middle of the passage** is not underlined until you open the project again.
+- **The typing rule and the tool do not touch titles.** The tool is strict: it also changes a no-break space that you put yourself (thin before `:` becomes ordinary, ordinary before `?` becomes thin). Text from outside (an accepted proposal, a Word import, a paste) is left as it is.
 - The limits listed under 0.1.1 to 0.5.5 still apply, except those that were lifted.
 
 ## 0.5.5 — test build (29 November 2026)
