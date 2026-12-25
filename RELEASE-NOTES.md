@@ -1,8 +1,8 @@
 # PersonalVision — release notes
 
-## Next build
+## 0.6.0 — test build (25 December 2026)
 
-Not compiled yet. Its news is that **a comment can be made on several paragraphs at once**, that **the no-break spaces of French typography are put for you**, and that **the apostrophe of the keyboard becomes the typographic one as you type**.
+Twenty-second test build of the portable program, delivered as **`PersonalVision - 0.6.0.exe`** (Windows). Its news is that **a comment can be made on several paragraphs at once**, that **the no-break spaces of French typography are put for you**, that **the apostrophe of the keyboard becomes the typographic one as you type**, that **a note goes with the text that carries it**, and that **the Word exports go to an `exports` folder of the project**.
 
 ### What's new since 0.5.5
 
@@ -34,6 +34,8 @@ Not compiled yet. Its news is that **a comment can be made on several paragraphs
 - **The skill has changed a little** (its description of the comments): save it again from the Claude tab if you want Claude to know of it.
 - A text typed in a **new paragraph in the middle of the passage** is not underlined until you open the project again.
 - **The typing rule and the tool do not touch titles.** The tool is strict: it also changes a no-break space that you put yourself (thin before `:` becomes ordinary, ordinary before `?` becomes thin). Text from outside (an accepted proposal, a Word import, a paste) is left as it is.
+- **Nothing else changes in the files of a project** besides the comments file line above: a project used with 0.5.5 opens as it is.
+- There is no macOS build of 0.6.0 (the last one is that of 0.5.0).
 - The limits listed under 0.1.1 to 0.5.5 still apply, except those that were lifted.
 
 ## 0.5.5 — test build (29 November 2026)
