@@ -14,6 +14,8 @@ Not compiled yet. Its news is that **a comment can be made on several paragraphs
 
 - **Footnotes: "New" puts the call where your cursor was.** After a note had been opened, "New" in the Footnotes tab put the call at the start of the scene instead of at the cursor (the tab gave the focus to the note as it opened). Fixed; the Note button of the Formatting tab works in that case too.
 
+- **A new icon for the marker "where I am".** An oval laid flat with a small notched flag planted in it replaces the arrow down onto a line: in the margin of the page, on titles, in the navigation header and in its rows. Same colours, same sizes, same behaviour.
+
 ### Good to know
 
 - **The comments file** gets a line `span:` (the number of paragraphs) for these comments only. **0.5.5 and older do not understand it**: they show such a comment under "To be attached", with its words, and this version finds it again as long as its words have not changed.

@@ -624,17 +624,17 @@ PersonalVision is made to live in a folder synchronised by OneDrive (or any simi
 
 ### 8.2 The marker "where I am"
 
-A double-click in the **left margin** of the page, beside a line, drops a small **arrow pointing down onto a line** there ("I stopped here"): your bookmark, to pick the work up where you left it. A double-click in the margin at the height of a **title** (of a scene, of a chapter or of a part) puts it on that title.
+A double-click in the **left margin** of the page, beside a line, drops a small **flag planted in an oval** there ("I stopped here"): your bookmark, to pick the work up where you left it. A double-click in the margin at the height of a **title** (of a scene, of a chapter or of a part) puts it on that title.
 
-![The marker, an arrow in the left margin beside a line](images/marker.png)
+![The marker, a flag planted in an oval, in the left margin beside a line](images/marker.png)
 
 *Figure 22 — The marker, in the left margin.*
 
-- **There is one marker at a time**: a new double-click moves it. Double-click the arrow, or right-click it and choose **Delete**, to remove it (the same right-click menu is on the arrow button of the navigation header and on the arrows of its rows). It is dark blue in the text (light blue in the dark theme), and does not change under the pointer.
+- **There is one marker at a time**: a new double-click moves it. Double-click the flag, or right-click it and choose **Delete**, to remove it (the same right-click menu is on the flag button of the navigation header and on the flags of its rows). It is dark blue in the text (light blue in the dark theme), and does not change under the pointer.
 - **It follows the text** as you write, and disappears if the character it sits on is erased (it comes back with Ctrl+Z). On a title, it follows the title when you rename it, and goes if the title is deleted.
-- **It is also shown in the navigation panel**, on the left of the row of the scene (or the raw text) that holds it, where the dot of the scene that has the cursor is: the arrow is **brown** while the cursor is in that scene (the dot is then not drawn), strong blue otherwise; click it to go there. While there is a marker, an **arrow button** also appears in the header of the panel, right after the word NAVIGATION.
-- **Ctrl+Alt+R**, **Menu › Go to the marker** and these two arrows take the page to it; the navigation scrolls to its row too (centred, when the row was out of view).
-- **The project opens at the marker** the next time you open it, when it has one. Each time the page comes to the marker (a command, or the opening of the project), its arrow in the margin **fades out and back once**, quickly, to draw the eye. On a title, the cursor goes to the start of the title.
+- **It is also shown in the navigation panel**, on the left of the row of the scene (or the raw text) that holds it, where the dot of the scene that has the cursor is: the flag is **brown** while the cursor is in that scene (the dot is then not drawn), strong blue otherwise; click it to go there. While there is a marker, a **flag button** also appears in the header of the panel, right after the word NAVIGATION.
+- **Ctrl+Alt+R**, **Menu › Go to the marker** and these two flags take the page to it; the navigation scrolls to its row too (centred, when the row was out of view).
+- **The project opens at the marker** the next time you open it, when it has one. Each time the page comes to the marker (a command, or the opening of the project), its flag in the margin **fades out and back once**, quickly, to draw the eye. On a title, the cursor goes to the start of the title.
 - It cannot be placed on text that is only a proposal (accept or refuse that first).
 - It is stored in `resources/bookmark.yaml` in the project.
 
