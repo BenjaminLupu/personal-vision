@@ -185,6 +185,9 @@ class DocumentStore {
    * page with later headings above the reading line; measuring would then mark a
    * later chapter, not the one that was clicked.) */
   readingPinned = $state(false);
+  /** The row that is tinted as the reading position even while the position is pinned: the one that the marker "where I am" has taken the
+   * page to (no click on it marks it, as a click in the navigation does). Forgotten when the reader scrolls. */
+  readingTintedId = $state<string | null>(null);
 
   numbering = $state<Numbering>(DEFAULT_NUMBERING);
   project = $state<ProjectMeta | null>(null);
@@ -600,6 +603,7 @@ class DocumentStore {
     this.clipboard = null;
     this.readingId = null;
     this.readingPinned = false;
+    this.readingTintedId = null;
     this.navigating = false;
     this.endDrag();
   }

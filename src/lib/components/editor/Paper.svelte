@@ -85,16 +85,41 @@
     return () => watcher.disconnect();
   });
 
-  // Reading position: the last chapter title or scene title that has passed a
-  // line a third of the way down the page. The navigation marks it, apart from
-  // the cursor's own position (terracotta), so the reader always sees where
-  // the page is in the novel, scrolling or not.
+  /** The row of the navigation that holds the text cursor, when the cursor is on screen: the title it is in, or the scene whose text it is in.
+   * Null when the cursor is not in the paper (a note, a field…), or out of sight, or in the title of the project. */
+  function cursorReading(box: DOMRect): string | null {
+    const sel = getSelection();
+    const node = sel?.focusNode;
+    const el = node instanceof Element ? node : (node?.parentElement ?? null);
+    if (!sel || !el || !editorEl?.contains(el)) return null;
+    const range = sel.getRangeAt(0).cloneRange();
+    range.collapse(false);
+    // (a collapsed range has no box at the start of an empty line: the paragraph or the title is then the place)
+    const rect = range.getClientRects()[0] ?? el.closest("p, h1, h2, .title-text")?.getBoundingClientRect();
+    if (!rect || rect.bottom < box.top || rect.top > box.top + editorEl.clientHeight) return null;
+    const title = el.closest<HTMLElement>("h1[id], h2[id]");
+    if (title) return title.id.slice(3);
+    if (!el.closest(".body") || !doc.currentSceneId) return null;
+    const owner = doc.chapterOf(doc.currentSceneId);
+    // (the rows of a raw text and of a text without scenes are those of their chapter)
+    if (owner && (owner.raw || doc.findScene(doc.currentSceneId)?.kind === "body")) return owner.id;
+    return doc.currentSceneId;
+  }
+
+  // Reading position, marked in the navigation (apart from the dot of the cursor's own scene): the scene or the chapter that holds the cursor
+  // while the cursor is on screen; else the last chapter title or scene title that has passed a line a third of the way down the page. So
+  // the reader always sees where the page is in the novel, scrolling or not, and the cursor wins as long as it can be seen.
   let readingFrame = 0;
   function updateReading() {
     cancelAnimationFrame(readingFrame);
     readingFrame = requestAnimationFrame(() => {
       if (!editorEl || doc.navigating || doc.readingPinned) return; // a navigation sets it to its destination
       const box = editorEl.getBoundingClientRect();
+      const atCursor = cursorReading(box);
+      if (atCursor) {
+        doc.readingId = atCursor;
+        return;
+      }
       const line = box.top + editorEl.clientHeight * 0.33;
       const heads = editorEl.querySelectorAll<HTMLElement>("h1[id], h2[id]");
       let found: HTMLElement | undefined;
@@ -110,6 +135,7 @@
   function unpin() {
     if (!doc.readingPinned) return;
     doc.readingPinned = false;
+    doc.readingTintedId = null;
     updateReading();
   }
   const SCROLL_KEYS = ["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "];
@@ -118,7 +144,15 @@
     // the page changes when chapters are mounted or unmounted, and when a navigation ends
     void mountedChapters.length;
     void doc.navigating;
+    void doc.currentSceneId; // (the cursor goes to another scene)
+    void doc.currentChapterId;
     updateReading();
+  });
+
+  // the cursor moves (typing, arrows, a click): the reading position follows it
+  $effect(() => {
+    document.addEventListener("selectionchange", updateReading);
+    return () => document.removeEventListener("selectionchange", updateReading);
   });
 
   // Going back: a chapter inserted above the one being read would push the

@@ -30,6 +30,7 @@ async function showRow(rowId: string) {
   })();
   doc.readingId = rowId;
   doc.readingPinned = true;
+  doc.readingTintedId = rowId;
   await tick();
   if (hidden && row && list) {
     const r = row.getBoundingClientRect();

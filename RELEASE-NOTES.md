@@ -6,6 +6,7 @@ Not compiled yet. Its news is that **a comment can be made on several paragraphs
 
 ### What's new since 0.5.5
 
+- **The grey band of the navigation follows your cursor.** It marks the scene (or the title) that holds the cursor as long as the cursor is on screen; once the cursor is out of sight, it follows the scrolling of the page, as before. When the page opens on the marker "where I am" (project opening, Ctrl+Alt+R), the scene of the marker is banded at once, instead of after the first scroll.
 - **A comment over several paragraphs.** Select a passage that runs from one paragraph to another, then **New** in the Comments tab (or the menu, or Ctrl+Alt+M): the comment is attached to the whole passage, which is underlined in every paragraph it covers, with a single bubble at its end. Before, the program refused ("Select a passage inside one paragraph"). Within a scene, or within a footnote: a passage never goes from one scene to another.
 - **A selection that only touches a paragraph does not count it.** If you drag a little too far, so that the selection reaches the start of the next paragraph without taking a word of it, the comment stays on the paragraph you meant.
 - **It follows the text.** Typing, cutting a paragraph in two with Enter, and accepting a proposal that changes a paragraph of the passage all keep the comment on what is left of its words; it goes only when nothing is left (undoing brings it back).

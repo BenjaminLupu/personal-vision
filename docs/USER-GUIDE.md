@@ -107,7 +107,7 @@ You can move the window by dragging the title bar, and maximise it by double-cli
 What you see, from top to bottom:
 
 - **The project title** (first line, in bold). Click it to go to the top of the page and edit the title.
-- **Chapters and scenes.** Click any of them and the page jumps there instantly, with the cursor at the beginning. A small dot marks the scene where your cursor is; a light grey band follows the place you are *reading* as you scroll.
+- **Chapters and scenes.** Click any of them and the page jumps there instantly, with the cursor at the beginning. A small dot marks the scene where your cursor is; a light grey band marks the place you are *reading*: the scene that holds your cursor as long as the cursor is on screen, otherwise the place the page has scrolled to. When the marker "where I am" takes the page somewhere (when the project opens, Ctrl+Alt+R), the band is on its scene at once.
 - **Epigraphs** appear as a line with quotation marks and their first words in grey italics (see [2.3](#23-asterisms-raw-texts-footnotes-and-lists)). **Asterisms** appear as a centred "\*" between two scenes, and **raw texts** (text not yet placed in a scene; see [2.3](#23-asterisms-raw-texts-footnotes-and-lists)) as a line of grey italics with their first words.
 - **Counters** (the coloured pills on the right of a scene): the number of notes (purple), proposed changes (blue), comments (amber) and search results (yellow) in that scene. Clicking a pill takes you to the first one. Which counters are shown is chosen with the **Counters** menu at the foot of the panel:
 
