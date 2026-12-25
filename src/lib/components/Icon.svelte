@@ -23,7 +23,6 @@
   import Trash from "@lucide/svelte/icons/trash-2";
   import SquareDashed from "@lucide/svelte/icons/square-dashed";
   import Quote from "@lucide/svelte/icons/quote";
-  import ArrowDownToLine from "@lucide/svelte/icons/arrow-down-to-line";
   import List from "@lucide/svelte/icons/list";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Copy from "@lucide/svelte/icons/copy";
@@ -35,6 +34,7 @@
   import VoiceLow from "@lucide/svelte/icons/volume-1";
   import NoteGlyph from "$lib/components/NoteGlyph.svelte";
   import ClaudeGlyph from "$lib/components/ClaudeGlyph.svelte";
+  import MarkerGlyph from "$lib/components/MarkerGlyph.svelte";
 
   // Single entry point for icons (see GUIDE.md, Stack technique): every other
   // component asks <Icon name="..."/> for a picto, never a library import
@@ -63,7 +63,7 @@
     trash: Trash,
     raw: SquareDashed,
     quote: Quote,
-    marker: ArrowDownToLine,
+    marker: MarkerGlyph,
     list: List,
     folder: FolderOpen,
     copy: Copy,
