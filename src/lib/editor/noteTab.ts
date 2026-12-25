@@ -90,7 +90,8 @@ export function toggleNotesTab() {
 
 /** A note for the scene of the cursor: its call is put at the cursor (at the start of the scene when the cursor is elsewhere). */
 export function createNote() {
-  const view = activeEditor.view && !activeEditor.inNote ? activeEditor.view : null;
+  // (the pane of the notes takes the focus as it opens: the cursor is the one the text kept, not the start of the scene)
+  const view = activeEditor.textView;
   let sceneId = view ? activeEditor.sceneIdOf(view) : null;
   if (!sceneId) {
     sceneId = doc.currentSceneId || doc.chapters.flatMap((c) => c.scenes)[0]?.id || null;

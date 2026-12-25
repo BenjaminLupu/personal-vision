@@ -168,6 +168,12 @@ class ActiveEditor {
   }
   /** The editor of a scene used last (the one the buttons go back to when the pane of a note closes). */
   private sceneView: EditorView | null = null;
+  /** The editor of the text where the cursor is: the one in use, or, when a note has the focus (the pane takes it as it opens), the scene
+   * editor used last, with the cursor that it kept; null when there is none on the page. */
+  get textView(): EditorView | null {
+    if (this.view && !this.inNote) return this.view;
+    return this.sceneView && [...this.views.values()].includes(this.sceneView) ? this.sceneView : null;
+  }
   /** The editor is going away (scene folded, chapter unmounted). */
   detach(view: EditorView) {
     if (this.view === view) {
@@ -197,7 +203,7 @@ class ActiveEditor {
   }
   /** Note: puts the call of a new footnote at the end of the selection (B11). Its note is made, empty, when the scene is reported to the document. */
   insertNote(): boolean {
-    const view = this.view;
+    const view = this.textView;
     if (!view) return false;
     const sceneId = [...this.views].find(([, v]) => v === view)?.[0];
     if (!sceneId) return false;
