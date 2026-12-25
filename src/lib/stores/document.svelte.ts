@@ -210,6 +210,8 @@ class DocumentStore {
   language = $state<TextLanguage>("fr");
   /** The editor underlines misspelled words (option of the project, on by default). */
   spellcheck = $state(true);
+  /** The editors put the no-break spaces of French typography as the author types (option of the project, on by default; only for a text in French). */
+  frenchTypography = $state(true);
   /** The chapter level is hidden: the option is on and the project really has one chapter (a project that
    * has several — edited from outside — keeps showing them). */
   hideChapters = $derived(this.noChapters && this.chapters.length <= 1);
@@ -301,6 +303,13 @@ class DocumentStore {
     this.metaVersion++;
     this.onChange?.();
   }
+  setFrenchTypography(on: boolean) {
+    if ((!this.project && !this.demo) || on === this.frenchTypography) return;
+    this.frenchTypography = on;
+    this.metaDirty = true;
+    this.metaVersion++;
+    this.onChange?.();
+  }
   setSpellcheck(on: boolean) {
     if ((!this.project && !this.demo) || on === this.spellcheck) return;
     this.spellcheck = on;
@@ -309,7 +318,7 @@ class DocumentStore {
     this.onChange?.();
   }
   /** The settings file was read (or changed outside the app): take what it says. */
-  applyMeta(settings: { title: string; chapterTitles: boolean; partTitles?: boolean; noChapters?: boolean; chapterCounter?: boolean; partCounter?: boolean; sceneCounter?: boolean; countSigns?: boolean; countWords?: boolean; language?: TextLanguage; spellcheck?: boolean }, text: string | null) {
+  applyMeta(settings: { title: string; chapterTitles: boolean; partTitles?: boolean; noChapters?: boolean; chapterCounter?: boolean; partCounter?: boolean; sceneCounter?: boolean; countSigns?: boolean; countWords?: boolean; language?: TextLanguage; spellcheck?: boolean; frenchTypography?: boolean }, text: string | null) {
     this.projectTitle = settings.title;
     this.chapterTitles = settings.chapterTitles;
     this.partTitles = settings.partTitles !== false;
@@ -321,6 +330,7 @@ class DocumentStore {
     this.countWords = settings.countWords === true;
     this.language = settings.language === "en" ? "en" : "fr";
     this.spellcheck = settings.spellcheck !== false;
+    this.frenchTypography = settings.frenchTypography !== false;
     this.metaSavedText = text;
     this.metaDirty = false;
   }
@@ -580,6 +590,7 @@ class DocumentStore {
     this.countWords = false;
     this.language = "fr";
     this.spellcheck = true;
+    this.frenchTypography = true;
     this.metaSavedText = null;
     this.metaDirty = false;
     this.chapters = [];

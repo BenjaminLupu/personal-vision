@@ -122,9 +122,9 @@ export async function showMessage(text: string, title: string): Promise<void> {
 }
 
 /** Asks before a global replacement; a plain browser confirm outside the app. */
-export async function confirmReplaceAll(message: string): Promise<boolean> {
+export async function confirmReplaceAll(message: string, title = t("Replace all"), okLabel = t("Replace")): Promise<boolean> {
   if (!inTauri()) return window.confirm(message);
-  return ask(message, { title: t("Replace all"), kind: "warning", okLabel: t("Replace"), cancelLabel: t("Cancel") });
+  return ask(message, { title, kind: "warning", okLabel, cancelLabel: t("Cancel") });
 }
 
 /** Writes the first chapter of a new project into an empty folder (the folder is then opened). */

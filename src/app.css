@@ -525,6 +525,32 @@ textarea {
   background: var(--accent);
 }
 
+/* THE NO-BREAK SPACES, when the author asks to see them (the class `show-nbsp` on the body, from the Formatting tab): a small dot in the middle of
+   the space, filled for the thin one (U+202F), a ring for the ordinary one (U+00A0). The text is not changed, nor the width of the line. */
+.show-nbsp .ProseMirror .nb {
+  position: relative;
+}
+.show-nbsp .ProseMirror .nb::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: var(--nb-dot);
+  pointer-events: none;
+}
+.show-nbsp .ProseMirror .nb-plain::after {
+  box-sizing: border-box;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  background: none;
+  border: 1px solid var(--nb-dot);
+}
+
 /* THE SIGNAL OF ATTENTION: when the page, a pane or a button takes the author to a target (the call of a note, the bubble of a comment, the
    marker "where I am"), a ring of the colour of the target opens around it and fades, once, in half a second. Nothing changes in size or in
    place. One recipe for all of them: `attention()` (lib/attention.ts) puts the class `attn` on the target for the length of the ring, and

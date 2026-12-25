@@ -27,6 +27,8 @@
   --chg-soft: #e1e8f8;
   /* the marker "where I am" (B45): its target is pale in the text, and darker under the pointer; in the navigation it is always the dark blue (no change under the pointer) */
   --marker-hover: #0d3562;
+  /* the dot that marks a no-break space in the text, when it is shown: a quiet blue */
+  --nb-dot: #6f9bd6;
   --tint: 20%; /* the strength of the tint behind a bubble or an arrow that is the current one or under the pointer (and of the signal of attention.ts) */
   --warn: #a86a12;
   /* footnotes: the call in the text, the label of the note and the count in the navigation (violet: apart from the
@@ -75,6 +77,7 @@
   --chg-soft: #2b3552;
   /* the dark theme: a clearer blue, the pale one is hardly seen on the dark sheet; the marker in the text goes lighter under the pointer */
   --marker-hover: #d9e3ff;
+  --nb-dot: #86aee6;
   --warn: #e0b45c;
   --note: #b79be6;
   --note-soft: #3a2f4d;

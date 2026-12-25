@@ -2342,3 +2342,67 @@ msgid "{n} comment of Claude is added."
 msgid_plural "{n} comments of Claude are added."
 msgstr[0] "{n} commentaire de Claude est ajouté."
 msgstr[1] "{n} commentaires de Claude sont ajoutés."
+
+msgid "Non-breaking spaces"
+msgstr "Espaces insécables"
+
+msgid "Thin non-breaking space (Ctrl+Alt+Shift+Space)"
+msgstr "Espace fine insécable (Ctrl+Alt+Maj+Espace)"
+
+msgid "Non-breaking space (Ctrl+Shift+Space)"
+msgstr "Espace insécable (Ctrl+Maj+Espace)"
+
+msgid "Show them in the text"
+msgstr "Les montrer dans le texte"
+
+msgid "Hide the no-break spaces"
+msgstr "Masquer les espaces insécables"
+
+msgid "Show the no-break spaces"
+msgstr "Afficher les espaces insécables"
+
+msgid "A small dot marks each one: filled for the thin one, a ring for the ordinary one."
+msgstr "Un petit point marque chacune : plein pour la fine, un anneau pour l’ordinaire."
+
+msgid "Puts the no-break spaces where French typography wants them, in the selection or, with none, in the scene or the note that has the cursor"
+msgstr "Met les espaces insécables là où la typographie française les demande, dans la sélection ou, sans sélection, dans la scène ou la note où se trouve le curseur"
+
+msgid "Fix the selection or the scene"
+msgstr "Corriger la sélection ou la scène"
+
+msgid "Puts the no-break spaces where French typography wants them, in the whole novel (after a question; it can be undone from the Search tab)"
+msgstr "Met les espaces insécables là où la typographie française les demande, dans tout le roman (après une question ; on peut l’annuler depuis l’onglet Chercher/remplacer)"
+
+msgid "Fix the whole novel…"
+msgstr "Corriger tout le roman…"
+
+msgid "Before ; ! ? : % € $ £, inside « », after a dash of dialogue or M. Mme Dr p. n°, in numbers (1 000), before an ellipsis."
+msgstr "Avant ; ! ? : % € $ £, dans les « », après un tiret de dialogue ou M. Mme Dr p. n°, dans les nombres (1 000), avant des points de suspension."
+
+msgid "French typography as you type"
+msgstr "Typographie française automatique"
+
+msgid "Puts the no-break space before ; ! ? : as you type. Only for a text in French."
+msgstr "Met l’espace insécable avant ; ! ? : pendant la frappe. Seulement pour un texte en français."
+
+msgid "Turn French typography off"
+msgstr "Désactiver la typographie française"
+
+msgid "Turn French typography on"
+msgstr "Activer la typographie française"
+
+msgid "No space to fix."
+msgstr "Aucune espace à corriger."
+
+msgid "Fix"
+msgstr "Corriger"
+
+msgid "{n} space fixed"
+msgid_plural "{n} spaces fixed"
+msgstr[0] "{n} espace corrigée"
+msgstr[1] "{n} espaces corrigées"
+
+msgid "{n} space to fix"
+msgid_plural "{n} spaces to fix"
+msgstr[0] "{n} espace à corriger"
+msgstr[1] "{n} espaces à corriger"

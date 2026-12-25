@@ -142,6 +142,24 @@
     </button>
   </div>
 
+  <div class="option">
+    <div class="option-text">
+      <span id="opt-french-typography" class="option-label">{t("French typography as you type")}</span>
+      <span class="option-hint">{t("Puts the no-break space before ; ! ? : as you type. Only for a text in French.")}</span>
+    </div>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={doc.frenchTypography}
+      aria-labelledby="opt-french-typography"
+      title={usable ? (doc.frenchTypography ? t("Turn French typography off") : t("Turn French typography on")) : t("Open a project to set its options")}
+      disabled={!usable}
+      onclick={() => doc.setFrenchTypography(!doc.frenchTypography)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+
 </div>
 
 <div class="panel-section">

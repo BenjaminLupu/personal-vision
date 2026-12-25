@@ -6,6 +6,9 @@
   import { exchange } from "$lib/stores/exchange.svelte";
   import { doc } from "$lib/stores/document.svelte";
   import Icon from "$lib/components/Icon.svelte";
+  import NbspGlyph from "$lib/components/NbspGlyph.svelte";
+  import { settings } from "$lib/stores/settings.svelte";
+  import { fixEverywhere, fixHere, putSpace } from "$lib/typography/apply";
   import { isEpigraph, isRaw } from "$lib/project/scenes";
 
   // Astérisme (GUIDE.md, B6): the scene at the cursor is cut in two there, with an asterism between.
@@ -204,6 +207,50 @@
   <div class="lock-note">{t("From the keyboard: é* gives É, oe* gives Œ, -* gives –, --* gives —, \"* gives «, *\" gives », ... gives ….")}</div>
 </div>
 <div class="panel-section">
+  <div class="panel-section-label">{t("Non-breaking spaces")}</div>
+  <div class="format-buttons wrap">
+    <button
+      class="format-btn"
+      title={t("Thin non-breaking space (Ctrl+Alt+Shift+Space)")}
+      aria-label={t("Thin non-breaking space (Ctrl+Alt+Shift+Space)")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => {
+        if (!putSpace("thin")) toast.show(t("Put the cursor in the text first."));
+      }}><NbspGlyph thin /></button
+    >
+    <button
+      class="format-btn"
+      title={t("Non-breaking space (Ctrl+Shift+Space)")}
+      aria-label={t("Non-breaking space (Ctrl+Shift+Space)")}
+      disabled={exchange.locked}
+      onmousedown={keepFocus}
+      onclick={() => {
+        if (!putSpace("plain")) toast.show(t("Put the cursor in the text first."));
+      }}><NbspGlyph /></button
+    >
+  </div>
+  <div class="switch-row">
+    <span id="opt-show-nbsp" class="switch-label">{t("Show them in the text")}</span>
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={settings.showNbsp}
+      aria-labelledby="opt-show-nbsp"
+      title={settings.showNbsp ? t("Hide the no-break spaces") : t("Show the no-break spaces")}
+      onclick={() => settings.setShowNbsp(!settings.showNbsp)}
+    >
+      <span class="knob"></span>
+    </button>
+  </div>
+  <div class="lock-note">{t("A small dot marks each one: filled for the thin one, a ring for the ordinary one.")}</div>
+  <div class="format-buttons wrap tool">
+    <button class="btn" disabled={exchange.locked} onmousedown={keepFocus} onclick={() => fixHere()} title={t("Puts the no-break spaces where French typography wants them, in the selection or, with none, in the scene or the note that has the cursor")}>{t("Fix the selection or the scene")}</button>
+    <button class="btn" disabled={exchange.locked} onclick={() => void fixEverywhere()} title={t("Puts the no-break spaces where French typography wants them, in the whole novel (after a question; it can be undone from the Search tab)")}>{t("Fix the whole novel…")}</button>
+  </div>
+  <div class="lock-note">{t("Before ; ! ? : % € $ £, inside « », after a dash of dialogue or M. Mme Dr p. n°, in numbers (1 000), before an ellipsis.")}</div>
+</div>
+<div class="panel-section">
   <div class="panel-section-label">{t("Structure")}</div>
   <div class="format-buttons wrap">
     <button
@@ -326,6 +373,19 @@
   .format-btn:disabled {
     opacity: 0.4;
     pointer-events: none;
+  }
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 10px 0 4px;
+  }
+  .switch-label {
+    color: var(--text);
+  }
+  .tool {
+    margin-top: 12px;
   }
   .lock-note {
     font-size: 12px;

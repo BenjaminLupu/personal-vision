@@ -1,6 +1,8 @@
 // The typing rules of `accents.ts` ("é*" gives "É", "oe*" gives "œ", "-*" an en dash, guillemets, "coeur " gives "cœur ", three dots give
 // the ellipsis) for a plain field of the interface: the textareas of the comments. As an action: `use:accentsField`.
 import { absorbsSpace, ellipsisEdit, isDelimiter, ligatureEdit, typedEdit } from "./accents";
+import { typedSpacing } from "$lib/typography/french";
+import { frenchSpacingOn } from "$lib/typography/enabled";
 
 export function accentsField(field: HTMLTextAreaElement | HTMLInputElement) {
   /** Writes `text` in place of the characters `start` to `end`, as typing would, so that the browser's own undo gives them back. */
@@ -29,6 +31,13 @@ export function accentsField(field: HTMLTextAreaElement | HTMLInputElement) {
       e.preventDefault();
       replaceRange(at, at, ".");
       replaceRange(at - 2, at + 1, "…");
+    } else if (";!?:".includes(e.data) && frenchSpacingOn() && typedSpacing(before, e.data)) {
+      // the space of the sign (and the ligature of the word before it, if it takes one)
+      const space = typedSpacing(before, e.data)!;
+      const lig = ligatureEdit(before.slice(0, space.from));
+      e.preventDefault();
+      if (lig) replaceRange(lig.from, at, lig.text + before.slice(lig.to, space.from) + space.text);
+      else replaceRange(space.from, at, space.text);
     } else if (isDelimiter(e.data)) {
       const edit = ligatureEdit(before);
       if (!edit) return;

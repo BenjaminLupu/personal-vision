@@ -6,6 +6,7 @@
 import { Plugin, type EditorState, type Transaction } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
 import { schema } from "./schema";
+import { typedSpacing } from "$lib/typography/french";
 
 /** Part of the text of a line, `[from, to)`, to be replaced by `text`. */
 export type Edit = { from: number; to: number; text: string };
@@ -140,8 +141,9 @@ export function dotsTransaction(state: EditorState, pos: number): Transaction | 
   return closeHistory(tr);
 }
 
-/** The typing rules, for the editors of the text and of the notes. */
-export function accentsPlugin(): Plugin {
+/** The typing rules, for the editors of the text and of the notes. `spacing` says whether the no-break spaces of French typography are put as
+ * ; ! ? : are typed (the option of the project). */
+export function accentsPlugin(spacing: () => boolean = () => false): Plugin {
   return new Plugin({
     props: {
       handleTextInput(view, from, to, text) {
@@ -162,6 +164,18 @@ export function accentsPlugin(): Plugin {
             view.dispatch(view.state.tr.insertText(text, from, to)); // the third dot goes in…
             const dots = dotsTransaction(view.state, from + 1); // …then the three dots become one character
             if (dots) view.dispatch(dots);
+            return true;
+          }
+        }
+        if (";!?:".includes(text) && text.length === 1 && spacing()) {
+          // the space of the sign is put in, as one step of the history of its own; the word before it is finished too (a ligature)
+          const line = lineBefore(view.state, from);
+          const edit = line && typedSpacing(line.text, text);
+          if (line && edit) {
+            const marks = view.state.storedMarks ?? line.$pos.marks();
+            view.dispatch(closeHistory(view.state.tr.replaceWith(line.base + edit.from, from, schema.text(edit.text, marks))).scrollIntoView());
+            const fix = wordTransaction(view.state, line.base + edit.from);
+            if (fix) view.dispatch(fix);
             return true;
           }
         }

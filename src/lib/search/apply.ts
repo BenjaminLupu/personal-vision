@@ -13,7 +13,7 @@ import { SceneMap, diffBlocks } from "$lib/revision/diff";
 import { toast } from "$lib/stores/toast.svelte";
 import * as api from "$lib/project/api";
 import { callLabels } from "$lib/project/notes";
-import { blockText, makeReplacer, type Hit } from "./engine";
+import { blockText, makeReplacer, type Hit, type Replacer } from "./engine";
 import { replaceInScene } from "./replace";
 import { reveal } from "./reveal";
 
@@ -97,6 +97,28 @@ export async function replaceAll() {
   if (refusedWhileLocked()) return;
   const run = replacer();
   if (!run) return;
+  await replaceEverywhere(run, {
+    title: t("Replace all"),
+    ok: t("Replace"),
+    none: t("No match to replace."),
+    plan: (total, chapters) => t("{done} in {chapters}.", { done: tn(total, "{n} replacement", "{n} replacements"), chapters: tn(chapters, "{n} chapter", "{n} chapters") }),
+    done: (total, chapters) => t("{done} in {chapters}.", { done: tn(total, "{n} replacement made", "{n} replacements made"), chapters: tn(chapters, "{n} chapter", "{n} chapters") })
+  });
+}
+
+/** What a replacement in the whole novel says: the title and the button of the question, and the messages. */
+export type EverywhereWords = {
+  title: string;
+  ok: string;
+  none: string;
+  plan: (total: number, chapters: number) => string;
+  done: (total: number, chapters: number) => string;
+};
+
+/** Replaces, in every scene and note of the loaded chapters, what `run` finds, after a question that says how many replacements and where; the
+ * last one can be undone (`undoGlobal`). Used by "Replace all" and by the tool of the no-break spaces. */
+export async function replaceEverywhere(run: Replacer, words: EverywhereWords) {
+  if (refusedWhileLocked()) return;
   activeEditor.flushAll();
   const changes: SceneChange[] = [];
   const chapters = new Set<string>();
@@ -123,14 +145,11 @@ export async function replaceAll() {
     }
   }
   if (!total) {
-    toast.show(t("No match to replace."));
+    toast.show(words.none);
     return;
   }
-  const message =
-    t("{done} in {chapters}.", { done: tn(total, "{n} replacement", "{n} replacements"), chapters: tn(chapters.size, "{n} chapter", "{n} chapters") }) +
-    "\n\n" +
-    t("You will be able to undo the last global replacement.");
-  if (!(await api.confirmReplaceAll(message))) return;
+  const message = words.plan(total, chapters.size) + "\n\n" + t("You will be able to undo the last global replacement.");
+  if (!(await api.confirmReplaceAll(message, words.title, words.ok))) return;
   activeEditor.flushAll(); // typing during the question
   const noteText = (c: SceneChange, n: NoteChange) => doc.findScene(c.sceneId)?.notes?.find((x) => x.label === n.label)?.paragraphs ?? [];
   const fresh = changes.filter((c) => {
@@ -143,7 +162,7 @@ export async function replaceAll() {
   }
   lastGlobal = fresh;
   search.hasGlobalUndo = fresh.length > 0;
-  toast.show(t("{done} in {chapters}.", { done: tn(total, "{n} replacement made", "{n} replacements made"), chapters: tn(chapters.size, "{n} chapter", "{n} chapters") }));
+  toast.show(words.done(total, chapters.size));
 }
 
 /** Annuler le dernier remplacement global: every scene it changed gets its text back, unless it was

@@ -13,6 +13,8 @@
   import Paper from "$lib/components/editor/Paper.svelte";
   import { commentSelection } from "$lib/comments/compose";
   import { toggleNotesTab } from "$lib/editor/noteTab";
+  import { settings } from "$lib/stores/settings.svelte";
+  import { putSpace } from "$lib/typography/apply";
   import { revealBookmark } from "$lib/bookmark/reveal";
   import NoteBubble from "$lib/components/editor/NoteBubble.svelte";
   import ImportDialog from "./ImportDialog.svelte";
@@ -20,6 +22,11 @@
   import RightPanel from "$lib/components/right-panel/RightPanel.svelte";
 
   let mainEl: HTMLDivElement | undefined = $state();
+
+  // the no-break spaces are shown in the text by a dot, when the author asks (Formatting tab)
+  $effect(() => {
+    document.body.classList.toggle("show-nbsp", settings.showNbsp);
+  });
 
   // Claude has finished: the modifications panel opens by itself, and a notice says how many there are.
   // (The author taking the text back, or a lock that ran out, is not a finish: nothing opens by itself.)
@@ -99,6 +106,11 @@
       // Ctrl+F: the search tab opens, with the selected text as the query
       e.preventDefault();
       search.open();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "Space" && (e.target as HTMLElement | null)?.closest?.(".ProseMirror, .title-text")) {
+      // Ctrl+Shift+Space: a no-break space at the cursor (as in Word); with Alt too, a thin one
+      if (putSpace(e.altKey ? "thin" : "plain")) e.preventDefault();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === "m") {

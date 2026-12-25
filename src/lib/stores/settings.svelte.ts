@@ -4,6 +4,7 @@
 
 const AUTHOR = "pv-author";
 const LANGUAGE = "pv-language";
+const SHOW_NBSP = "pv-show-nbsp";
 
 export type Language = "fr" | "en";
 /** The languages the interface can be shown in. English is offered once its translation exists. */
@@ -43,6 +44,13 @@ class SettingsStore {
   author = $state(read(AUTHOR));
   language = $state<Language>(LANGUAGES.some((l) => l.code === read(LANGUAGE) && l.available) ? (read(LANGUAGE) as Language) : languageOf(systemLanguages()));
 
+  /** The no-break spaces are marked in the text by a small dot (a choice of this device, off by default). */
+  showNbsp = $state(read(SHOW_NBSP) === "1");
+
+  setShowNbsp(on: boolean) {
+    this.showNbsp = on;
+    write(SHOW_NBSP, on ? "1" : "0");
+  }
   setAuthor(value: string) {
     this.author = value;
     write(AUTHOR, value);
