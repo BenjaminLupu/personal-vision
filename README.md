@@ -70,3 +70,9 @@ cd src-tauri && cargo test --lib    # tests of the Rust side
 ## Built with
 
 [Tauri 2](https://tauri.app/) (Rust) · [SvelteKit](https://svelte.dev/) with Svelte 5 · [ProseMirror](https://prosemirror.net/) · TypeScript.
+
+## License and credits
+
+PersonalVision is released under the [MIT License](LICENSE).
+
+The French dictionary of the Dictionary tab is made of data from the [Grammalecte](https://grammalecte.net/) project: the *Lexique des formes fléchies du français* (Dicollecte, by Olivier R., MPL 2.0) and the *myThes* thesaurus of synonyms (Frédéric Labbé, completed by Laurent Godard and Dicollecte, LGPL 2.1 or later). The data keeps its own licences; the details are in `LICENSES.txt`, inside `src-tauri/resources/dictionary-fr.zip`.
